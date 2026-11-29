@@ -45,12 +45,14 @@ const orcRem = r => { const o = String(r?.orcamento ?? '').trim(); return o && o
 // Filtros fixos da tabela; sem: deixa um recorte de fora (os indicadores mostram todas as opções dele).
 function filtrosFixosRemessas(sem = '') {
     const { situacao, tipo, prazo } = estadoRemessas
+    const abertas = situacao === 'ABERTAS' || situacao === 'ANTIGAS'
     const doPrazo = [
-        ...(situacao === 'ABERTAS' ? [{ op: '!=', value: 'ENCERRADA' }] : situacao === 'ENCERRADAS' ? [{ op: '=', value: 'ENCERRADA' }] : []),
+        ...(abertas ? [{ op: '!=', value: 'ENCERRADA' }] : situacao === 'ENCERRADAS' ? [{ op: '=', value: 'ENCERRADA' }] : []),
         ...(prazo && sem !== 'prazo' ? [{ op: '=', value: prazo }] : [])
     ]
     return {
         ...(doPrazo.length ? { prazo_situacao: doPrazo } : {}),
+        ...(abertas ? { antiga: { op: '=', value: situacao === 'ANTIGAS' ? 'S' : 'N' } } : {}),
         ...(tipo && sem !== 'tipo' ? { tipo: { op: '=', value: tipo } } : {})
     }
 }
@@ -58,7 +60,8 @@ function filtrosFixosRemessas(sem = '') {
 // Layout financeiro (.fin-tela): tabela padrão (busca, ordem e funil por coluna) e os indicadores na bandeja da direita.
 async function telaRemessasRetorno(abrirId = null) {
     if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
-    const situacoes = [['ABERTAS', 'Abertas'], ['ENCERRADAS', 'Encerradas'], ['TODAS', 'Todas']]
+    // Antigas: comodatos de 2023 trazidos na saída do Omie (antiga = 'S'), fora das abertas e dos lembretes.
+    const situacoes = [['ABERTAS', 'Abertas'], ['ANTIGAS', 'Antigas (2023)'], ['ENCERRADAS', 'Encerradas'], ['TODAS', 'Todas']]
     const aberto = estadoRemessas.painel
     estadoRemessas.dados.clear()
     estadoRemessas.selecao.clear()
