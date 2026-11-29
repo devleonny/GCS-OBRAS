@@ -686,6 +686,10 @@
 }
 .orcamento-origem { color: #43574a; font-size: 11px; }
 
+/* Item que já saiu em requisição: não pode ser removido nem reduzido. */
+.orcamento-enviado { color: #8a4b00; font-size: 11px; font-weight: 600; }
+.orcamento-qtde-bloqueada { outline: 2px solid #B12425; color: #B12425; }
+
 #bodyOrcamento > tr:first-child .orcamento-item-plano {
   border-radius: 8px 8px 0 0;
   overflow: hidden;

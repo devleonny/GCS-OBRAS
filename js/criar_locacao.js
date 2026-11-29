@@ -285,12 +285,12 @@ async function enviarDadosLocacao() {
     // O id fica no rascunho antes do envio: tentar de novo atualiza o mesmo orçamento.
     baseOrcamento(orcamentoBase)
 
-    const { success } = await enviar(`dados_orcamentos/${orcamentoBase.id}`, orcamentoBase) || {}
+    const { success, mensagem } = await enviar(`dados_orcamentos/${orcamentoBase.id}`, orcamentoBase) || {}
 
     // Falhou: o rascunho fica (antes era apagado mesmo sem salvar).
     if (!success) {
         removerPopup()
-        return popup({ mensagem: 'Falha no salvamento, tente de novo em alguns minutos. O orçamento em edição foi mantido.' })
+        return popup({ mensagem: mensagem || 'Falha no salvamento, tente de novo em alguns minutos. O orçamento em edição foi mantido.' })
     }
 
     // Deixa o PDF pronto no cache, em segundo plano (sem await).

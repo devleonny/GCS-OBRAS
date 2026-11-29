@@ -16,6 +16,85 @@ function acompanharCabecalhoOrcamento() {
 // composição de verdade, então nada aqui busca preço ou histórico dele em dados_composicoes.
 const ehItemAvulso = item => item?.avulso === true || /AVULSO/i.test(String(item?.codigo ?? ''))
 
+// Itens que já saíram em requisição (gcs SCRIPTS/orcamento_itens_enviados.js): podem aumentar, mas não
+// podem ser removidos nem ficar abaixo do mínimo. O servidor repete a trava no salvar.
+let itensEnviadosOrc = { id: null, itens: {} }
+
+async function carregarItensEnviados() {
+    const id = baseOrcamento()?.id || null
+    if (!id) return itensEnviadosOrc = { id: null, itens: {} }
+    // Falha aqui não impede a edição: o salvar confere de novo no servidor.
+    try {
+        const { token } = JSON.parse(localStorage.getItem('acesso') || '{}')
+        const resposta = await fetch(`${api}/orcamentos/itens-enviados`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ id })
+        })
+        if (!resposta.ok) throw new Error(`Falha ao consultar requisições (${resposta.status})`)
+        const { itens } = await resposta.json()
+        itensEnviadosOrc = { id, itens: itens || {} }
+    } catch (erro) {
+        console.error('[criar orçamento] itens enviados', erro)
+        if (itensEnviadosOrc.id !== id) itensEnviadosOrc = { id, itens: {} }
+    }
+}
+
+function itemEnviadoOrc(codigo) {
+    const id = baseOrcamento()?.id
+    return id && itensEnviadosOrc.id === id ? itensEnviadosOrc.itens[String(codigo)] || null : null
+}
+
+// Quantidade total por código, somando principal e componentes de grupos (como gerarDadosComposicoes).
+function quantidadesEsquema(esquema = {}) {
+    const total = {}
+    const somar = (codigo, qtde) => total[codigo] = (total[codigo] || 0) + (Number(qtde) || 0)
+    for (const [codigo, item] of Object.entries(esquema || {})) {
+        if (!item.principal_removido) somar(codigo, item.qtde)
+        for (const [filho, dados] of Object.entries(item.agrupamento || {})) somar(filho, dados.qtde)
+    }
+    return total
+}
+
+// Mensagem quando a troca de "antes" por "depois" derruba item já requisitado; null = pode.
+function bloqueioItensEnviados(antes, depois) {
+    const id = baseOrcamento()?.id
+    if (!id || itensEnviadosOrc.id !== id) return null
+    const qAntes = quantidadesEsquema(antes)
+    const qDepois = quantidadesEsquema(depois)
+    const presos = Object.entries(itensEnviadosOrc.itens).filter(([codigo, { minimo }]) =>
+        (qDepois[codigo] || 0) < minimo - 0.000001 && (qDepois[codigo] || 0) < (qAntes[codigo] || 0))
+    if (!presos.length) return null
+    const lista = presos.slice(0, 8).map(([codigo, { minimo, descricao }]) =>
+        `<b>${codigo}</b> ${escaparAtributo(descricao || '')}: mínimo ${minimo}`)
+    if (presos.length > 8) lista.push(`e mais ${presos.length - 8}`)
+    return `Item já requisitado não pode ser removido nem reduzido.<br>${lista.join('<br>')}<br>Para reduzir, ajuste ou exclua a requisição antes.`
+}
+
+// Ao sair do campo: quantidade recusada volta para a que está no orçamento.
+function restaurarQtdeBloqueada(input, qtde) {
+    const mensagem = input.dataset.bloqueio
+    if (!mensagem) return
+    delete input.dataset.bloqueio
+    input.classList.remove('orcamento-qtde-bloqueada')
+    input.value = qtde ?? ''
+    calcularSubtotais()
+    popup({ mensagem })
+}
+
+function marcarQtdeBloqueada(input, mensagem) {
+    if (!input?.dataset) return
+    if (mensagem) input.dataset.bloqueio = mensagem
+    else delete input.dataset.bloqueio
+    input.classList?.toggle('orcamento-qtde-bloqueada', !!mensagem)
+}
+
+function qtdeDaChaveOrcamento(chave) {
+    const [master, slave] = chave.includes('_') ? chave.split('_') : [chave, null]
+    const item = baseOrcamento()?.esquema_composicoes?.[master]
+    return slave ? item?.agrupamento?.[slave]?.qtde : item?.principal_removido ? '' : item?.qtde
+}
+
 const substituicoes = (lpu) => {
     return [
         {
@@ -308,6 +387,11 @@ async function confirmarExclusaoRevisao() {
     if (!orcamento?.revisoes?.historico?.[revisao])
         return
 
+    const proxima = Object.keys(orcamento.revisoes.historico).find(r => r !== revisao)
+    const campo = campoComposicoesRevisao(orcamento)
+    const bloqueio = proxima && bloqueioItensEnviados(orcamento[campo], orcamento.revisoes.historico[proxima])
+    if (bloqueio) return popup({ mensagem: `A revisão ${proxima} não pode assumir o lugar desta.<br>${bloqueio}` })
+
     delete orcamento.revisoes.historico[revisao]
     const chavesRevisoes = Object.keys(orcamento?.revisoes?.historico || {})
     const RX = chavesRevisoes[0]
@@ -330,6 +414,11 @@ async function alterarRevisao() {
 
     const orcamento = baseOrcamento()
     if (!Object.hasOwn(orcamento.revisoes?.historico || {}, revisao)) return
+    const bloqueio = bloqueioItensEnviados(orcamento[campoComposicoesRevisao(orcamento)], orcamento.revisoes.historico[revisao])
+    if (bloqueio) {
+        document.querySelector('[name="revisao"]').value = orcamento.revisoes.atual || ''
+        return popup({ mensagem: bloqueio })
+    }
     sincronizarRevisaoAtual(orcamento)
     orcamento[campoComposicoesRevisao(orcamento)] = structuredClone(orcamento.revisoes.historico[revisao])
     orcamento.revisoes.atual = revisao
@@ -429,6 +518,10 @@ async function confirmarClonagem() {
 
         const { dados_composicoes, esquema_composicoes } = oClone
 
+        const bloqueio = bloqueioItensEnviados(baseOrcamento()?.esquema_composicoes, esquema_composicoes || dados_composicoes)
+        if (bloqueio)
+            return popup({ mensagem: `Este orçamento não pode ser trocado pelo clone.<br>${bloqueio}` })
+
         const orcamento = {
             ...baseOrcamento(),
             dados_composicoes,
@@ -488,7 +581,7 @@ async function alterarTabelaLPU(tabelaLPU) {
 
 async function carregarTabelasOrcamento(resposta = 'S') {
 
-    //await pesquisarRequisicoes()
+    await carregarItensEnviados()
 
     let orcamentoBase = baseOrcamento()
     lpuATIVA = String(orcamentoBase.lpu_ativa).toLowerCase()
@@ -586,7 +679,6 @@ function carregarLinhaOrcamento(produto) {
     const { agrupamento } = produto || {}
     const codigoMaster = produto.codigo
     const editavel = controles?.criarOrcamento?.editavel || false
-    const { requisicoesExistentes } = controles?.criarOrcamento || {}
 
     if (produto._chaveOrcamento) {
         return `<tr><td style="padding: 0;"><div class="orcamento-item-plano">
@@ -649,8 +741,11 @@ function carregarLinhaOrcamento(produto) {
             ? `${codigoMaster}_${codigo}`
             : codigo)
 
-        const qtdeReq = requisicoesExistentes?.[codigo]
-        const bloqReq = qtdeReq && qtde >= qtdeReq
+        // Já requisitado: a lixeira some quando tirar esta linha deixaria o item abaixo do mínimo.
+        const enviado = itemEnviadoOrc(codigo)
+        const bloqReq = enviado
+            && (quantidadesEsquema(baseOrcamento()?.esquema_composicoes)[codigo] || 0) - (Number(qtde) || 0) < enviado.minimo - 0.000001
+        const avisoEnviado = `Já requisitado: ${enviado?.enviado}. A quantidade do item não pode ficar abaixo de ${enviado?.minimo}.`
 
         // Ajuste de preço;
         const dif = custo_original
@@ -678,6 +773,7 @@ function carregarLinhaOrcamento(produto) {
                 <span name="descricao">${descricao || 'N/A'}</span>
                 ${linkDatasheetItem(DATASHEETS_ITEM?.[String(codigo)])}
                 ${produto._grupoOrigem ? `<small class="orcamento-origem">Componente do grupo ${escaparAtributo(produto._grupoOrigem)}</small>` : ''}
+                ${enviado ? `<small class="orcamento-enviado" title="${avisoEnviado}">Já requisitado: ${enviado.enviado} · mínimo ${enviado.minimo}</small>` : ''}
                 <b><span name="tipo" style="font-size: 0.7rem">${tipo}</span></b>
                 <div name="descVD" style="${horizontal}; display: none; gap: 2px;">
                     <textarea placeholder="CNPJ" oninput="totalOrcamento()" name="cnpj">${cnpj || ''}</textarea>
@@ -689,7 +785,7 @@ function carregarLinhaOrcamento(produto) {
             <div name="medida">${unidade || 'UN'}</div>
 
             <div>
-                <input name="quantidade" ${bloqReq ? 'readOnly' : ''} oninput="atualizarQtde('${chave}', this)" type="number" value="${qtde}" ${editavel ? '' : 'readOnly'}>
+                <input name="quantidade" oninput="atualizarQtde('${chave}', this)" onblur="restaurarQtdeBloqueada(this, qtdeDaChaveOrcamento('${chave}'))" type="number" value="${qtde}" ${editavel ? '' : 'readOnly'}>
             </div>
 
             <div style="${horizontal}; justify-content: start; gap: 1rem;">
@@ -732,6 +828,7 @@ function atualizarQtde(chave, input) {
 
     const qtde = Number(input.value)
     const orcamento = baseOrcamento()
+    const esquemaAntes = structuredClone(orcamento.esquema_composicoes || {})
     const [codigoMaster, codigoSlave] = chave.includes('_')
         ? chave.split('_')
         : [chave, null]
@@ -748,6 +845,14 @@ function atualizarQtde(chave, input) {
 
     } else { // Master
         orcamento.esquema_composicoes[codigoMaster].qtde = qtde
+    }
+
+    // Abaixo do já requisitado: não grava; ao sair do campo a quantidade volta (pode estar no meio da digitação).
+    const bloqueio = bloqueioItensEnviados(esquemaAntes, orcamento.esquema_composicoes)
+    marcarQtdeBloqueada(input, bloqueio)
+    if (bloqueio) {
+        orcamento.esquema_composicoes = esquemaAntes
+        return
     }
 
     baseOrcamento(orcamento)
@@ -996,6 +1101,7 @@ async function removerItemOrcamento(chave) {
         const orcamento = baseOrcamento()
         const principal = orcamento.esquema_composicoes?.[codigoMaster]
         if (!principal) return
+        const esquemaAntes = structuredClone(orcamento.esquema_composicoes)
         if (codigoSlave) {
             delete principal.agrupamento[codigoSlave]
             if (principal.principal_removido && !Object.keys(principal.agrupamento).length)
@@ -1004,6 +1110,11 @@ async function removerItemOrcamento(chave) {
             principal.principal_removido = true
         } else {
             delete orcamento.esquema_composicoes[codigoMaster]
+        }
+        const bloqueio = bloqueioItensEnviados(esquemaAntes, orcamento.esquema_composicoes)
+        if (bloqueio) {
+            orcamento.esquema_composicoes = esquemaAntes
+            return popup({ mensagem: bloqueio })
         }
         baseOrcamento(orcamento)
         controles.criarOrcamento.base = Object.values(orcamento.esquema_composicoes)
@@ -1197,6 +1308,11 @@ async function enviarDadosOrcamento() {
 
         } else {
 
+            // Pode ter sido requisição criada durante a edição: atualiza os itens presos na tela.
+            await carregarItensEnviados()
+            if (controles?.criarOrcamento?.body && document.getElementById('bodyOrcamento'))
+                await paginacao('criarOrcamento')
+
             popup({ mensagem: mensagemFalha || 'Falha no salvamento, tente de novo em alguns minutos' })
 
         }
@@ -1354,7 +1470,7 @@ function linhasComposicoesOrcamento(produto) {
         </td>
         <td>${produto?.unidade || ''}</td>
         <td>
-            <input id="prod_${codigo}" type="number" value="${escaparAtributo(quantidadeOrcamento)}" oninput="incluirItem('${codigo}', this.value, this)">
+            <input id="prod_${codigo}" type="number" value="${escaparAtributo(quantidadeOrcamento)}" oninput="incluirItem('${codigo}', this.value, this)" onblur="restaurarQtdeBloqueada(this, qtdeDaChaveOrcamento('${codigo}'))">
         </td>
         <td>
             <div style="${horizontal}; justify-content: space-between; gap:">
@@ -1545,10 +1661,19 @@ async function incluirItem(codigo, novaQuantidade, disparador) {
         if (consultasQuantidadeOrcamento.get(codigo) !== consulta) return
         const orcamento = baseOrcamento()
         orcamento.esquema_composicoes ??= {}
-        orcamento.esquema_composicoes[codigo] = {
+        const novoItem = {
             ...orcamento.esquema_composicoes[codigo], codigo, descricao, custo, tipo, unidade,
             qtde: novaQuantidade, agrupamento: filhos
         }
+        // Já requisitado: redução não entra (nem dos componentes, que são refeitos pela composição).
+        const bloqueio = bloqueioItensEnviados(orcamento.esquema_composicoes, { ...orcamento.esquema_composicoes, [codigo]: novoItem })
+        marcarQtdeBloqueada(disparador, bloqueio)
+        if (bloqueio) {
+            if (disparador && document.activeElement !== disparador)
+                restaurarQtdeBloqueada(disparador, qtdeDaChaveOrcamento(codigo))
+            return
+        }
+        orcamento.esquema_composicoes[codigo] = novoItem
         baseOrcamento(orcamento)
         controles.criarOrcamento.base = Object.values(orcamento.esquema_composicoes)
         await preservarPosicaoCatalogo(() => paginacao('criarOrcamento'), codigo, disparador)
@@ -1556,43 +1681,4 @@ async function incluirItem(codigo, novaQuantidade, disparador) {
         if (consultasQuantidadeOrcamento.get(codigo) === consulta)
             popup({ mensagem: erro.message || 'Falha ao atualizar quantidade.' })
     }
-}
-
-async function pesquisarRequisicoes() {
-
-    const { dados_orcam } = baseOrcamento()
-    const contrato = dados_orcam?.contrato
-
-    if (!contrato)
-        return
-
-    controles.criarOrcamento ??= {}
-
-    // Primeira vez que é carregado;
-    if (!controles.criarOrcamento?.requisicoesExistentes) {
-
-        const requisicoes = await pesquisarDB({
-            base: 'requisicoes',
-            filtros: {
-                departamento: { op: 'codigo', value: contrato }
-            }
-        })
-
-        const quantidadesProdutos = {}
-
-        for (const { requisicao } of requisicoes.resultados) {
-
-            for (const [codigo, { qtde_enviar }] of Object.entries(requisicao)) {
-
-                quantidadesProdutos[codigo] ??= 0
-                quantidadesProdutos[codigo] += qtde_enviar
-
-            }
-
-        }
-
-        controles.criarOrcamento.requisicoesExistentes = quantidadesProdutos
-
-    }
-
 }
