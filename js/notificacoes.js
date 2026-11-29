@@ -217,7 +217,7 @@ async function abrirCaixaNotificacoes() {
             titulo: 'Notificações',
             elemento: `
                 <div class="caixa-notificacoes" id="caixaNotificacoes">
-                    <div class="notificacoes-abas" role="tablist"></div>
+                    <div class="notificacoes-abas" onchange="trocarAbaNotificacoes(event.target.value)"></div>
                     <div class="notificacoes-lista"></div>
                 </div>`,
             botoes
@@ -240,10 +240,16 @@ function renderizarCaixaNotificacoes() {
     const caixa = document.getElementById('caixaNotificacoes')
     if (!caixa) return
     const { aba, naoLidas } = caixaNotificacoes
-    const botaoAba = (id, rotulo) => `
-        <button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'ativa' : ''}" onclick="trocarAbaNotificacoes('${id}')">${rotulo}</button>`
-    caixa.querySelector('.notificacoes-abas').innerHTML =
-        botaoAba('novos', `Novos${naoLidas ? ` <b>${naoLidas}</b>` : ''}`) + botaoAba('lidos', 'Lidos')
+    // Mesmas pílulas dos formulários de correção e ocorrência (js/campos_gcs.js).
+    caixa.querySelector('.notificacoes-abas').innerHTML = toggleOpcoesHtml({
+        name: 'abaNotificacoes',
+        opcoes: [
+            { valor: 'novos', texto: naoLidas ? `Novos (${naoLidas})` : 'Novos' },
+            { valor: 'lidos', texto: 'Lidos' }
+        ],
+        valor: aba,
+        desmarcavel: false
+    })
 
     const itens = caixaNotificacoes[aba].map(n => `
         <div class="notificacao-item ${n.lida_em ? '' : 'nao-lida'} ${!n.acao?.tipo || n.acao.tipo === 'caixa' ? 'sem-destino' : ''}" onclick="clicarNotificacao('${n.id}')">
