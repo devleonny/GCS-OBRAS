@@ -28,22 +28,26 @@
     flex-direction: column;
     gap: 6px;
     width: 100%;
-    min-width: min(460px, 86vw);
-    max-height: 60dvh;
+    min-width: min(560px, 86vw);
+    height: 60dvh; /* fixa: não estica nem recua conforme os avisos */
     padding: 10px;
     box-sizing: border-box;
     text-align: left;
 }
 
-/* Alternador Novos / Lidos: fica fixo, só a lista rola. Altura mínima para a janela não pular ao trocar. */
+/* Alternador Novos / Lidos: fica fixo, só a lista rola. */
 .notificacoes-abas { flex-shrink: 0; }
 
 .notificacoes-lista {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    min-height: min(240px, 40dvh);
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    contain: inline-size; /* o texto dos avisos não muda a largura da janela */
+    overflow-wrap: anywhere;
 }
 
 .notificacoes-lista .notificacao-item { flex-shrink: 0; }

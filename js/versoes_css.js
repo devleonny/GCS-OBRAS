@@ -35,7 +35,7 @@ const VERSOES_CSS = {
     "lembrete_combustivel": "4bbad5d0",
     "logistica": "b488b0ff",
     "mapa": "565b7d1b",
-    "notificacoes": "ae7f4c1b",
+    "notificacoes": "c351f8f9",
     "ocorrencias": "8994055e",
     "orcamento": "8a945da2",
     "os": "423f800a",
