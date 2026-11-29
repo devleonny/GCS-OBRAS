@@ -136,7 +136,7 @@ function marcarStatusPedido() {
     if (aviso) aviso.style.display = pendente ? '' : 'none'
 
     // No pedido pendente, mantém visíveis apenas o status e este aviso.
-    for (const seletor of ['#departamento', '#pedido', '#valor', '#linha-oc-pedido', '#empresa', '#limite_faturamento_dia', '#condicao_pedido', '#comentario_status']) {
+    for (const seletor of ['#departamento', '#pedido', '#valor', '#linha-oc-pedido', '#empresa_pedido', '#limite_faturamento_dia', '#condicao_pedido', '#comentario_status']) {
         const campo = document.querySelector(seletor)
         const linha = campo?.closest('.linha-padrao')
         if (linha) linha.style.display = pendente ? 'none' : ''
@@ -188,7 +188,8 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
     // Ponte (gcs /condicao-pagamento-empresa), só no que o pedido ainda não tem: condição de pagamento
     // (pedido antigo: o texto "3x" / "30 dias") e empresa a faturar vêm dos Dados do Cliente do
     // orçamento e, sem eles, do cadastro da empresa do cliente; o limite de faturamento, da empresa.
-    let condicao = normalizarCondicaoPag(condicao_pagamento) || normalizarCondicaoPag(pagamento)
+    const condicaoPropria = normalizarCondicaoPag(condicao_pagamento) || normalizarCondicaoPag(pagamento)
+    let condicao = condicaoPropria
     const doOrcamento = [], daEmpresaCampos = []
     let nomeEmpresaCliente = ''
     if (!condicao || !empresa || limite_faturamento_dia == null) {
@@ -217,6 +218,9 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
         doOrcamento.length ? `Do orçamento: ${doOrcamento.join(', ')}.` : '',
         daEmpresaCampos.length ? `Do cadastro da empresa ${nomeEmpresaCliente}: ${daEmpresaCampos.join(', ')}.` : ''
     ].filter(Boolean).join(' ')
+    // Pedido já salvo sem condição: alguém escolheu "Não informar" e a sugestão não liga o toggle de novo.
+    const jaCompleto = !!registro.id && !ehPromessaPedido(String(pedido || '').trim(), valor)
+    const informarCondicao = !!(jaCompleto ? condicaoPropria : condicao)
     condicao = { ...(condicao || { modo: 'MESES', parcelas: 1, base: 'EMISSAO' }) }
     if (!condicao.forma) condicao.forma = '15'
 
@@ -276,14 +280,9 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
             </div>`
         },
         {
-            texto: 'Empresa a faturar',
-            elemento: `
-                <select id="empresa">
-                    <option value="" ${empresas.includes(empresa) ? '' : 'selected'}>Selecione</option>
-                    ${EMPRESAS_FATURAMENTO.filter(([v]) => empresas.includes(v))
-                        .map(([v, t]) => `<option value="${v}" ${empresa == v ? 'selected' : ''}>${t}</option>`).join('')}
-                </select>
-            `
+            // Mesmo toggle dos Dados do Cliente do orçamento; obrigatória (no pedido pendente a linha some).
+            texto: 'Empresa a faturar <b style="color: #d9534f;">*</b>',
+            elemento: `<div id="empresa_pedido" onchange="this.classList.remove('ce-invalido')">${toggleOpcoesHtml({ name: 'empresa_pedido', opcoes: EMPRESAS_FATURAMENTO.filter(([v]) => empresas.includes(v)).map(([valor, texto]) => ({ valor, texto })), valor: codigoEmpresaFat(empresa), desmarcavel: false, compacto: true })}</div>`
         },
         {
             texto: 'Limite de faturamento (dia)',
@@ -299,8 +298,9 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
             // Condição completa: vai para a NF-e (duplicatas com os vencimentos) e para as faturas a receber.
             texto: 'Condição de pagamento',
             elemento: `
-            <div style="${vertical}; gap: 3px; width: 100%;" id="condicao_pedido">
-                ${htmlCondicaoPag(condicao)}
+            <div class="ce-bloco orc-condicao" onchange="toggleCondicaoPedido(event, this)">
+                ${toggleOpcoesHtml({ name: 'condicaoPedidoAtiva', opcoes: [{ valor: 'N', texto: 'Não informar' }, { valor: 'S', texto: 'Informar' }], valor: informarCondicao ? 'S' : 'N', desmarcavel: false, compacto: true })}
+                <div id="condicao_pedido" style="display: ${informarCondicao ? 'block' : 'none'}; width: 100%;">${htmlCondicaoPag(condicao)}</div>
             </div>
             ${origemCondicao ? `<small style="color: #6b7a71;">${escaparAtributo(origemCondicao)}</small>` : ''}
             `
@@ -341,6 +341,13 @@ async function condicaoPagamentoEmpresa(departamento) {
     }
 }
 
+// Liga/desliga a condição de pagamento (as mudanças dos selects dela também sobem até aqui).
+function toggleCondicaoPedido(evento, caixa) {
+    if (evento?.target?.name !== 'condicaoPedidoAtiva') return
+    const area = caixa.querySelector('#condicao_pedido')
+    if (area) area.style.display = lerToggle(caixa, 'condicaoPedidoAtiva') === 'S' ? 'block' : 'none'
+}
+
 async function salvarPedido(id) {
 
     try {
@@ -350,7 +357,8 @@ async function salvarPedido(id) {
         const comentario_status = document.getElementById('comentario_status')
         const valor = document.getElementById('valor')
         const pedido = document.getElementById('pedido')
-        const empresa = document.getElementById('empresa')
+        const caixaEmpresa = document.getElementById('empresa_pedido')
+        const empresa = lerToggle(caixaEmpresa, 'empresa_pedido')
         const linhaOc = document.getElementById('linha-oc-pedido')
         const arquivosOc = document.getElementById('oc_pedido')
 
@@ -384,10 +392,19 @@ async function salvarPedido(id) {
             return popup({ mensagem: `A OC ${escaparAtributo(pedido.value)} já está lançada neste orçamento. Edite o pedido existente (valor total da OC): venda e serviço saem como rodadas do mesmo pedido.` })
 
         // Sem empresa pré-escolhida: antes vinha AC e o pedido saía como AC sem ninguém decidir.
-        if (!pendente && !empresa.value)
-            return popup({ mensagem: 'Escolha a empresa a faturar.' })
+        if (!pendente && !empresa) {
+            caixaEmpresa?.classList.remove('ce-invalido')
+            void caixaEmpresa?.offsetWidth
+            caixaEmpresa?.classList.add('ce-invalido')
+            caixaEmpresa?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            return popup({ mensagem: 'Escolha a <b>Empresa a faturar</b> antes de salvar.' })
+        }
 
-        const leituraCondicao = lerCondicaoPag(document.querySelector('#condicao_pedido [data-condicao-pag]'))
+        // Condição de pagamento só entra se o usuário ligou o toggle.
+        const areaCondicao = document.getElementById('condicao_pedido')
+        const leituraCondicao = lerToggle(areaCondicao?.parentElement, 'condicaoPedidoAtiva') === 'S'
+            ? lerCondicaoPag(areaCondicao.querySelector('[data-condicao-pag]'))
+            : { condicao: null, erros: [] }
         const condicao = leituraCondicao.condicao
         if (!pendente && leituraCondicao.erros.length)
             return popup({ mensagem: `Condição de pagamento: ${leituraCondicao.erros[0]}` })
@@ -408,7 +425,7 @@ async function salvarPedido(id) {
             limite_faturamento_dia,
             valor: pendente || !valor.value ? null : Number(valor.value),
             pedido: pedido.value,
-            empresa: pendente ? null : empresa.value || null
+            empresa: pendente ? null : empresa
         }
 
         await enviar(`pedidos/${id}`, dados)
