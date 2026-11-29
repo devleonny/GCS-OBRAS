@@ -23,7 +23,7 @@ const VERSOES_CSS = {
     "excel_layout": "de02bfa0",
     "festas": "81ec7e62",
     "financeiro": "863979a1",
-    "fiscal": "607b3df5",
+    "fiscal": "8ce24357",
     "fluxo_caixa": "d88b3015",
     "fluxo_kanban": "c12bfd02",
     "gcsobras": "44971554",

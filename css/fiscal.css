@@ -93,49 +93,14 @@
     color: #5b6b61;
 }
 
-/* Remessas a retornar (js/remessas_retorno.js): página num quadro branco (o fundo da página é escuro). */
-.rem-quadro {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(16, 40, 26, 0.12);
-}
-.rem-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0; }
-.rem-quadro { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.rem-cartoes .fis-cartao { min-width: 0; gap: 0; padding: 10px 14px 12px; border-radius: 10px; transition: background 0.15s, box-shadow 0.15s; }
-.rem-cartoes .fis-cartao b { font-size: 1.7rem; line-height: 1.15; }
-.rem-cartoes .fis-cartao .rem-cartao-rotulo { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cor); }
-.fis-cartao.rem-cartao-ativo { background: color-mix(in srgb, var(--cor) 10%, white); box-shadow: 0 0 0 2px var(--cor); }
-
-.rem-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rem-filtros .fis-input { width: auto; }
-.rem-filtros .rem-busca { flex: 1; min-width: 220px; }
-.rem-segmentos { display: inline-flex; padding: 3px; background: #eef2ef; border-radius: 8px; }
-.rem-segmentos button {
-    margin: 0; padding: 5px 14px; font-size: 0.8rem; font-weight: 600; color: #4f6357;
-    cursor: pointer; background: transparent; border: 0; border-radius: 6px;
-}
-.rem-segmentos button.ativo { color: #1f2a24; background: #fff; box-shadow: 0 1px 2px rgba(16, 40, 26, 0.15); }
-.rem-explica { font-size: 0.75rem; line-height: 1.45; color: #6b7a71; }
-
-.rem-rolagem { max-height: 65vh; border-color: #e1e8e3; border-radius: 10px; }
-.rem-tabela th { padding: 8px 10px; background: #f6f8f7; border-bottom: 1px solid #e2e8e4; }
-.rem-tabela td { padding: 9px 10px; vertical-align: middle; }
-.rem-tabela tbody tr { cursor: pointer; }
-.rem-tabela tbody tr td:first-child { box-shadow: inset 4px 0 0 var(--cor); padding-left: 14px; }
-.rem-tabela tbody tr:hover td { background: #f3f8f5; }
-.rem-tabela td small, .rem-prazo small { display: block; color: #6b7a71; font-size: 0.72rem; }
-.rem-tabela td b { color: #1f2a24; }
-.rem-destinatario { min-width: 16rem; }
-.rem-nota { white-space: nowrap; }
-.rem-prazo { white-space: nowrap; }
+/* Remessas a retornar (js/remessas_retorno.js): layout financeiro, indicadores na bandeja (.fis-cred-inds). */
+.rem-tela .fluxo-chave-empresa button { margin: 0; }
+.rem-tela .rem-ind-titulo { padding: 10px 8px 2px; font-size: 11px; font-weight: 700; color: #44544a; }
+.rem-tela button.fis-cred-ind.rem-ind-ativo { background: color-mix(in srgb, var(--cor) 14%, white); }
+.rem-tela .fin-acao { flex: none; }
+.rem-tela .fis-cred-inds > .rem-explica { padding: 12px 8px 4px; font-size: 11px; line-height: 1.4; color: #6b7a71; }
 .rem-tipo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 0.78rem; color: #2d3a32; }
 .rem-tipo::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--cor); }
-.rem-orc { padding: 1px 6px; font-size: 0.75rem; font-weight: 600; color: #2d3a32; background: #eef2ef; border-radius: 4px; white-space: nowrap; }
-.rem-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* Painel da remessa: usa o visual da nota (.fis-nota); aqui só o que é dela. */
 .rem-detalhe { width: min(880px, 92vw); }
@@ -1688,14 +1653,6 @@ textarea.fis-input {
 .fis-assist-rodape .fis-separador { flex: 1 1 auto; background: none; }
 .fis-assist-rodape .fis-botao { padding: 8px 18px; font-size: 0.85rem; }
 
-@media (max-width: 640px) {
-    .rem-quadro { padding: 10px; gap: 10px; }
-    .rem-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-    .rem-cartoes .fis-cartao { padding: 6px 10px 8px; }
-    .rem-cartoes .fis-cartao b { font-size: 1.2rem; }
-    .rem-segmentos { flex: 1 1 100%; }
-    .rem-segmentos button { flex: 1; }
-}
 
 /* NF-e / NFS-e Emitidas no layout da janela do Financeiro (.fin-tela): contadores viram chips no topo. */
 .fis-emitidas .fin-janela-topo { gap: 6px 22px; }

@@ -31,90 +31,448 @@ const BAIXAS_REMESSA = {
     OUTRO: 'Outro motivo'
 }
 
-const estadoRemessas = { situacao: 'ABERTAS', tipo: '', prazo: '', busca: '', lista: [], resumo: [], timer: null }
+// Recortes da bandeja/topo (viram filtros fixos da tabela) e marcadas (valem entre páginas): id -> linha.
+const estadoRemessas = { situacao: 'ABERTAS', tipo: '', prazo: '', painel: true, dados: new Map(), selecao: new Map(), assinatura: null, somas: null }
+const BASE_REMESSAS = 'vw_fiscal_remessas'
+const POR_PAGINA_REMESSAS = 50
+const TOTAIS_REMESSAS = ['valor', 'valor_retornado', 'valor_pendente']
 const podeEditarRemessas = () => pode('vendas.remessas.editar')
 const escRem = v => escaparAtributo(v ?? '')
 const dataRem = v => v ? new Date(String(v).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : ''
 // O departamento de algumas notas do Omie vem como o texto 'null'.
 const orcRem = r => { const o = String(r?.orcamento ?? '').trim(); return o && o.toLowerCase() !== 'null' ? o : '' }
 
+// Filtros fixos da tabela; sem: deixa um recorte de fora (os indicadores mostram todas as opções dele).
+function filtrosFixosRemessas(sem = '') {
+    const { situacao, tipo, prazo } = estadoRemessas
+    const doPrazo = [
+        ...(situacao === 'ABERTAS' ? [{ op: '!=', value: 'ENCERRADA' }] : situacao === 'ENCERRADAS' ? [{ op: '=', value: 'ENCERRADA' }] : []),
+        ...(prazo && sem !== 'prazo' ? [{ op: '=', value: prazo }] : [])
+    ]
+    return {
+        ...(doPrazo.length ? { prazo_situacao: doPrazo } : {}),
+        ...(tipo && sem !== 'tipo' ? { tipo: { op: '=', value: tipo } } : {})
+    }
+}
+
+// Layout financeiro (.fin-tela): tabela padrão (busca, ordem e funil por coluna) e os indicadores na bandeja da direita.
 async function telaRemessasRetorno(abrirId = null) {
-    // Tudo num quadro branco (a página tem fundo escuro): contadores, filtros e a lista.
+    if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
     const situacoes = [['ABERTAS', 'Abertas'], ['ENCERRADAS', 'Encerradas'], ['TODAS', 'Todas']]
+    const aberto = estadoRemessas.painel
+    estadoRemessas.dados.clear()
+    estadoRemessas.selecao.clear()
+    estadoRemessas.assinatura = null
+    estadoRemessas.somas = null
     tela.innerHTML = `
-        <div class="pagina-conteudo fis-pagina">
-            <div class="cabecalho-pagina"><h2>Remessas a retornar</h2></div>
-            <div class="rem-quadro">
-                <div class="fis-cartoes rem-cartoes" data-cartoes-remessas></div>
-                <div class="rem-filtros">
-                    <div class="rem-segmentos">
-                        ${situacoes.map(([k, t]) => `<button type="button" class="${estadoRemessas.situacao === k ? 'ativo' : ''}"
-                            onclick="estadoRemessas.situacao = '${k}'; telaRemessasRetorno()">${t}</button>`).join('')}
+        <div class="fis-pagina fin-tela fin-uma-linha rem-tela">
+            <section class="fin-janela">
+                <header class="fin-janela-topo">
+                    <h2>Remessas a retornar</h2>
+                    <div class="fluxo-chave-empresa" data-situacoes-remessas>
+                        ${situacoes.map(([k, t]) => `<button type="button" data-situacao="${k}" onclick="filtrarSituacaoRemessas('${k}')">${t}</button>`).join('')}
                     </div>
-                    <select class="fis-input" onchange="estadoRemessas.tipo = this.value; carregarRemessas()">
-                        ${opcoesFis([['', 'Todos os tipos'], ...Object.entries(TIPOS_REMESSA).map(([k, t]) => [k, t.texto])], estadoRemessas.tipo)}
-                    </select>
-                    <input class="fis-input rem-busca" placeholder="Nº, destinatário, CNPJ, ORC ou item…" value="${escRem(estadoRemessas.busca)}"
-                        oninput="clearTimeout(estadoRemessas.timer); estadoRemessas.busca = this.value; estadoRemessas.timer = setTimeout(carregarRemessas, 400)">
+                    <div class="fin-barra">
+                        <button type="button" onclick="baixarExcelRemessas()" title="Com linhas marcadas, baixa só as marcadas; sem marcação, todas as dos filtros aplicados">${iconeFin('excel')} Excel</button>
+                    </div>
+                </header>
+                <div class="fin-corpo${aberto ? '' : ' recolhido'}" data-corpo-remessas>
+                    <div class="fin-tabela-area" data-tabela-remessas></div>
+                    <div class="fin-lateral fis-cred-lateral">
+                        <button type="button" class="fin-recolher" onclick="alternarPainelRemessas()" aria-expanded="${aberto}"
+                            title="${aberto ? 'Recolher' : 'Mostrar'} os indicadores">${iconeFin('seta')}</button>
+                        <aside class="fin-painel fis-cred-painel">
+                            <div class="fin-painel-cabeca" title="Indicadores: seguem os filtros da tabela">
+                                <span class="fin-avatar">Σ</span>
+                                <div class="fin-painel-texto"><b>Indicadores</b><small>Seguem os filtros da tabela. Clique para filtrar.</small></div>
+                            </div>
+                            <div class="fis-cred-inds" data-indicadores-remessas><small>Calculando…</small></div>
+                        </aside>
+                    </div>
                 </div>
-                <small class="rem-explica">
-                    Demonstração volta em <b>60 dias</b>, conserto em <b>180 dias</b> e comodato/locação no fim do contrato.
-                    Sem retorno no prazo, o ICMS suspenso fica devido com multa e juros. Remessa não conta como faturamento.
-                </small>
-                <div data-lista-remessas></div>
-            </div>
+            </section>
         </div>`
-    await carregarRemessas()
+    marcarSituacaoRemessas()
+    const area = document.querySelector('[data-tabela-remessas]')
+    overlayAguarde()
+    try {
+        // A rota sincroniza as remessas novas e os retornos (tipo inexistente: não traz a lista, quem lista é a tabela).
+        await apiFiscal('remessas', { tipo: '-' }).catch(err => console.error(err))
+        if (!area.isConnected) return removerOverlay()
+        delete controles.remessas
+        const selecao = textos => ({
+            tipoPesquisa: 'select',
+            opcoes: Object.keys(textos),
+            rotulos: Object.fromEntries(Object.entries(textos).map(([k, t]) => [k, t.texto]))
+        })
+        area.innerHTML = await modTab({
+            base: BASE_REMESSAS,
+            pag: 'remessas',
+            body: 'bodyRemessas',
+            criarLinha: 'criarLinhaRemessa',
+            caber: true,
+            limite: POR_PAGINA_REMESSAS,
+            funcaoAdicional: ['aposCarregarRemessas'],
+            filtrosFixos: filtrosFixosRemessas(),
+            ordenar: [{ path: 'prazo', direcao: 'asc' }, { path: 'emissao', direcao: 'desc' }],
+            colunas: {
+                '': {},
+                'Prazo': { chave: 'prazo', tipoPesquisa: 'data' },
+                'Dias': { chave: 'dias_restantes', tipoPesquisa: 'valor' },
+                'Situação do prazo': { chave: 'prazo_situacao', ...selecao(PRAZOS_REMESSA) },
+                'Retorno': { chave: 'situacao', ...selecao(SITUACOES_REMESSA) },
+                'Destinatário': { chave: 'destinatario_nome', principal: true },
+                'Empresa': { chave: 'app', tipoPesquisa: 'select', opcoes: ['AC', 'HNK', 'HNW', 'IAC'] },
+                'Nota': { chave: 'numero' },
+                'Tipo': { chave: 'tipo', ...selecao(TIPOS_REMESSA) },
+                'Orçamento': { chave: 'orcamento' },
+                'Valor': { chave: 'valor', tipoPesquisa: 'valor' },
+                'Retornado': { chave: 'valor_retornado', tipoPesquisa: 'valor' },
+                'Pendente': { chave: 'valor_pendente', tipoPesquisa: 'valor' },
+                'Itens': { chave: 'itens.*.descricao' },
+                'CNPJ/CPF': { chave: 'destinatario_documento' },
+                'UF': { chave: 'destinatario_uf' },
+                'Emissão': { chave: 'emissao', tipoPesquisa: 'data' },
+                'CFOP': { chave: 'cfop' },
+                'Origem': { chave: 'origem', tipoPesquisa: 'select', opcoes: ['GCS', 'OMIE'], rotulos: { GCS: 'GCS', OMIE: 'Omie' } }
+            }
+        })
+        area.querySelector('.modtab')?.insertAdjacentHTML('beforeend', '<div class="fin-rodape" data-rodape-remessas></div>')
+        area.querySelector('.modtab')?.insertAdjacentHTML('afterbegin', '<div class="fin-aviso-selecao" data-aviso-remessas hidden></div>')
+        await paginacao('remessas')
+        removerOverlay()
+    } catch (err) {
+        removerOverlay()
+        console.error(err)
+        popup({ mensagem: `Falha ao abrir as remessas: ${escRem(mensagemErroEst(err))}` })
+    }
     if (abrirId) abrirRemessaRetorno(abrirId)
 }
 
+// Recarrega a tabela (depois de salvar/baixar ou trocar o recorte).
 async function carregarRemessas() {
-    const alvo = document.querySelector('[data-lista-remessas]')
-    if (!alvo) return
-    try {
-        const { remessas = [], resumo = [] } = await apiFiscal('remessas', {
-            situacao: estadoRemessas.situacao, tipo: estadoRemessas.tipo || null, busca: estadoRemessas.busca || null
-        })
-        estadoRemessas.lista = remessas
-        estadoRemessas.resumo = resumo
-        desenharCartoesRemessas()
-        desenharListaRemessas()
-    } catch (err) {
-        alvo.innerHTML = `<div class="fis-alerta">${escRem(mensagemErroEst(err))}</div>`
-    }
+    estadoRemessas.dados.clear()
+    estadoRemessas.assinatura = null
+    if (!controles.remessas || !document.getElementById('bodyRemessas')) return
+    controles.remessas.filtrosFixos = filtrosFixosRemessas()
+    await paginacao('remessas')
 }
 
-function desenharCartoesRemessas() {
-    const alvo = document.querySelector('[data-cartoes-remessas]')
-    if (!alvo) return
-    const por = Object.fromEntries(estadoRemessas.resumo.map(r => [r.prazo_situacao, r]))
-    const cartao = chave => {
-        const r = por[chave] || {}
-        const ativo = estadoRemessas.prazo === chave
-        return `
-            <button type="button" class="fis-cartao${ativo ? ' rem-cartao-ativo' : ''}" style="--cor: ${PRAZOS_REMESSA[chave].cor}"
-                onclick="filtrarPrazoRemessas('${chave}')" title="${ativo ? 'Clique para tirar o filtro' : 'Filtrar a lista'}">
-                <span class="rem-cartao-rotulo">${PRAZOS_REMESSA[chave].texto}</span>
-                <b>${r.quantidade || 0}</b>
-                <span>${r.valor ? `${dinheiro(r.valor)} pendente` : '&nbsp;'}</span></button>`
-    }
-    alvo.innerHTML = ['VENCIDA', 'A_VENCER', 'SEM_PRAZO', 'NO_PRAZO'].map(cartao).join('')
+async function recortarRemessas() {
+    estadoRemessas.selecao.clear()
+    marcarSituacaoRemessas()
+    if (controles.remessas) controles.remessas.pagina = 1
+    overlayAguarde()
+    try { await carregarRemessas() } finally { removerOverlay() }
 }
 
+function marcarSituacaoRemessas() {
+    document.querySelectorAll('[data-situacoes-remessas] button').forEach(b => b.classList.toggle('ativo', b.dataset.situacao === estadoRemessas.situacao))
+}
+
+function filtrarSituacaoRemessas(situacao) {
+    estadoRemessas.situacao = situacao
+    if (situacao === 'ENCERRADAS') estadoRemessas.prazo = ''
+    return recortarRemessas()
+}
+
+// Prazo só existe nas abertas: clicado em Encerradas, volta para Abertas.
 function filtrarPrazoRemessas(chave) {
     estadoRemessas.prazo = estadoRemessas.prazo === chave ? '' : chave
-    if (estadoRemessas.prazo && estadoRemessas.situacao === 'ENCERRADAS') {
-        estadoRemessas.situacao = 'ABERTAS'
-        return telaRemessasRetorno()
-    }
-    desenharCartoesRemessas()
-    desenharListaRemessas()
+    if (estadoRemessas.prazo && estadoRemessas.situacao === 'ENCERRADAS') estadoRemessas.situacao = 'ABERTAS'
+    return recortarRemessas()
 }
 
-function prazoTextoRemessa(r) {
-    if (r.prazo_situacao === 'ENCERRADA') return r.prazo ? `<small>${dataRem(r.prazo)}</small>` : ''
-    if (!r.prazo) return `<small>${r.tipo === 'COMODATO' ? 'informe o fim do contrato' : 'sem prazo'}</small>`
-    return `${dataRem(r.prazo)}<small>${quandoRemessa(r)}</small>`
+function filtrarTipoRemessas(chave) {
+    estadoRemessas.tipo = estadoRemessas.tipo === chave ? '' : chave
+    return recortarRemessas()
+}
+
+function limparRecortesRemessas() {
+    estadoRemessas.prazo = ''
+    estadoRemessas.tipo = ''
+    return recortarRemessas()
+}
+
+function alternarPainelRemessas() {
+    const corpo = document.querySelector('[data-corpo-remessas]')
+    if (!corpo) return
+    estadoRemessas.painel = corpo.classList.contains('recolhido')
+    corpo.classList.toggle('recolhido', !estadoRemessas.painel)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(estadoRemessas.painel))
+    if (botao) botao.title = `${estadoRemessas.painel ? 'Recolher' : 'Mostrar'} os indicadores`
+}
+
+function criarLinhaRemessa(r) {
+    estadoRemessas.dados.set(String(r.id), r)
+    const id = escRem(r.id)
+    const prazo = PRAZOS_REMESSA[r.prazo_situacao] || {}
+    const tipo = TIPOS_REMESSA[r.tipo] || {}
+    const situacao = SITUACOES_REMESSA[r.situacao] || {}
+    const vazio = '<span class="fin-vazio">—</span>'
+    const itens = (Array.isArray(r.itens) ? r.itens : []).map(i => i.descricao).filter(Boolean).join(' · ')
+    const corta = t => `<td class="fin-obs" title="${escRem(t)}"><span class="fin-obs-txt">${t ? escRem(t) : vazio}</span></td>`
+    const dias = r.prazo_situacao !== 'ENCERRADA' && r.dias_restantes != null ? Number(r.dias_restantes) : null
+    return `
+        <tr class="fin-linha" onclick="if (!event.target.closest('input')) abrirRemessaRetorno('${id}')" title="Abrir a remessa">
+            <td class="fin-col-marcar">
+                <input type="checkbox" class="fin-marcar" data-marcar-remessa value="${id}" ${estadoRemessas.selecao.has(String(r.id)) ? 'checked' : ''}
+                    onclick="event.stopPropagation(); marcarRemessa(this)" aria-label="Marcar remessa">
+            </td>
+            <td class="fin-centro">${dataRem(r.prazo) || vazio}</td>
+            <td class="fin-centro ${dias != null && dias < 0 ? 'fis-negativo' : ''}" title="${dias == null ? '' : escRem(quandoRemessa(r))}">${dias == null ? vazio : dias}</td>
+            <td>${etiquetaEst(prazo.texto || r.prazo_situacao, prazo.cor)}</td>
+            <td>${etiquetaEst(situacao.texto || r.situacao, situacao.cor)}</td>
+            ${corta(r.destinatario_nome || '')}
+            <td class="fin-centro">${escRem(r.app)}</td>
+            <td class="fin-centro fin-doc"><b>${escRem(r.numero)}</b></td>
+            <td><span class="rem-tipo" style="--cor: ${tipo.cor || '#64748b'}">${escRem(tipo.texto || r.tipo)}</span></td>
+            <td class="fin-centro">${escRem(orcRem(r)) || vazio}</td>
+            <td class="fis-num">${dinheiro(r.valor)}</td>
+            <td class="fis-num">${Number(r.valor_retornado) ? dinheiro(r.valor_retornado) : vazio}</td>
+            <td class="fis-num"><b>${Number(r.valor_pendente) ? dinheiro(r.valor_pendente) : vazio}</b></td>
+            ${corta(itens)}
+            <td>${docFormatadoFis(r.destinatario_documento)}</td>
+            <td class="fin-centro">${escRem(r.destinatario_uf)}</td>
+            <td class="fin-centro">${dataRem(r.emissao)}</td>
+            <td class="fin-centro">${escRem(r.cfop)}</td>
+            <td class="fin-centro">${r.origem === 'GCS' ? 'GCS' : 'Omie'}</td>
+        </tr>`
+}
+
+async function aposCarregarRemessas() {
+    const tabela = document.getElementById('bodyRemessas')?.closest('table')
+    if (!tabela) return
+    const th = tabela.querySelector('thead tr:first-child th:first-child')
+    if (th && !th.querySelector('[data-marcar-todas-remessas]'))
+        th.innerHTML = '<input type="checkbox" class="fin-marcar" data-marcar-todas-remessas title="Marcar todas desta página" onclick="event.stopPropagation(); marcarTodasRemessas(this)">'
+    const filtro = tabela.querySelector('thead tr:nth-child(2) th:first-child')
+    if (filtro?.querySelector('img')) filtro.innerHTML = ''
+    if (!tabela.tFoot) {
+        const chaves = Object.values(controles.remessas?.colunas || {}).map(c => c.chave || '')
+        const linha = tabela.createTFoot().insertRow()
+        linha.className = 'fin-totais'
+        chaves.forEach(chave => {
+            const td = linha.insertCell()
+            if (TOTAIS_REMESSAS.includes(chave)) { td.dataset.totalRemessas = chave; td.className = 'fis-num' }
+        })
+        const enchimento = document.createElement('tbody')
+        enchimento.className = 'fin-enchimento'
+        enchimento.innerHTML = `<tr><td colspan="${chaves.length}"></td></tr>`
+        tabela.insertBefore(enchimento, tabela.tFoot)
+    }
+    await cabecalhoAvancadoTabela('remessas', { prefKey: 'remessas_retorno' })
+    document.querySelectorAll('#bodyRemessas [data-marcar-remessa]').forEach(c => { c.checked = estadoRemessas.selecao.has(c.value) })
+    desenharRodapeRemessas()
+    desenharSelecaoRemessas()
+    await indicadoresRemessas()
+}
+
+// Bandeja e pé da tabela: somas no servidor, com os filtros das colunas (só recalcula quando o filtro muda).
+async function indicadoresRemessas() {
+    const ctrl = controles.remessas
+    if (!ctrl) return
+    const filtros = fixos => combinarFiltros(ctrl.filtros, fixos) || {}
+    const assinatura = JSON.stringify(filtros(ctrl.filtrosFixos))
+    if (assinatura === estadoRemessas.assinatura) return
+    estadoRemessas.assinatura = assinatura
+    const somar = (path, f) => contarPorCampo({ base: BASE_REMESSAS, path, modo: 'soma', filtros: f }).catch(() => null)
+    const porOpcao = (recorte, campo, chaves) => Promise.all(chaves.map(k =>
+        somar('valor_pendente', combinarFiltros(filtros(filtrosFixosRemessas(recorte)), { [campo]: { op: '=', value: k } }))))
+    const prazos = ['VENCIDA', 'A_VENCER', 'SEM_PRAZO', 'NO_PRAZO']
+    const tipos = Object.keys(TIPOS_REMESSA)
+    const [somas, porPrazo, porTipo] = await Promise.all([
+        Promise.all(TOTAIS_REMESSAS.map(c => somar(c, filtros(ctrl.filtrosFixos)))),
+        porOpcao('prazo', 'prazo_situacao', prazos),
+        porOpcao('tipo', 'tipo', tipos)
+    ])
+    const alvo = document.querySelector('[data-indicadores-remessas]')
+    if (assinatura !== estadoRemessas.assinatura || !alvo) return
+    estadoRemessas.somas = Object.fromEntries(TOTAIS_REMESSAS.map((c, i) => [c, somas[i] == null ? null : Number(somas[i].total || 0)]))
+    const qtd = r => r == null ? '—' : Number(r.todos || 0).toLocaleString('pt-BR')
+    const total = r => r == null ? '—' : dinheiro(Number(r.total) || 0)
+    const ind = (texto, r, cor, acao, ativo) => `
+        <button type="button" class="fis-cred-ind${ativo ? ' rem-ind-ativo' : ''}" style="--cor: ${cor}" onclick="${acao}" aria-pressed="${!!ativo}"
+            title="${ativo ? 'Clique para tirar o filtro' : 'Clique para filtrar a tabela'}">
+            <span>${texto}</span><b>${qtd(r)}</b><small>${total(r)} pendente</small></button>`
+    const { prazo, tipo } = estadoRemessas
+    alvo.innerHTML = `
+        <div class="fis-cred-ind" style="--cor: #334155"><span>Remessas no filtro</span><b>${qtd(somas[0])}</b>
+            <small>${total(somas[2])} pendente</small></div>
+        ${prazo || tipo ? `<button type="button" class="fin-acao" onclick="limparRecortesRemessas()" title="Voltar a todos os prazos e tipos">${iconeFin('fechar')}<span>Limpar indicadores</span></button>` : ''}
+        <div class="rem-ind-titulo">Prazo</div>
+        ${prazos.map((k, i) => ind(PRAZOS_REMESSA[k].texto, porPrazo[i], PRAZOS_REMESSA[k].cor, `filtrarPrazoRemessas('${k}')`, prazo === k)).join('')}
+        <div class="rem-ind-titulo">Tipo</div>
+        ${tipos.map((k, i) => ind(TIPOS_REMESSA[k].texto, porTipo[i], TIPOS_REMESSA[k].cor, `filtrarTipoRemessas('${k}')`, tipo === k)).join('')}
+        <small class="rem-explica">Demonstração volta em <b>60 dias</b>, conserto em <b>180 dias</b> e comodato/locação no fim do contrato.
+            Sem retorno no prazo, o ICMS suspenso fica devido com multa e juros. Remessa não conta como faturamento.</small>`
+    escreverTotaisRemessas()
+}
+
+// Pé das colunas de valor: com marcadas, soma só elas; sem marcação, o filtro inteiro.
+function escreverTotaisRemessas() {
+    const n = estadoRemessas.selecao.size
+    document.querySelectorAll('[data-total-remessas]').forEach(td => {
+        const chave = td.dataset.totalRemessas
+        const v = n
+            ? [...estadoRemessas.selecao.values()].reduce((s, r) => s + (Number(r?.[chave]) || 0), 0)
+            : estadoRemessas.somas?.[chave]
+        td.title = n ? `Soma das ${n} remessa(s) marcada(s). Desmarque todas para ver o total do filtro.` : 'Total de todas as remessas do filtro'
+        td.classList.toggle('fin-total-selecao', n > 0)
+        td.innerHTML = `<span class="fin-sigma">Σ</span> ${v == null ? '…' : dinheiro(Math.round(v * 100) / 100)}`
+    })
+}
+
+// ------------------------------------------------------------ seleção (caixinhas)
+function marcarRemessa(caixa) {
+    if (caixa.checked) estadoRemessas.selecao.set(caixa.value, estadoRemessas.dados.get(caixa.value) || {})
+    else estadoRemessas.selecao.delete(caixa.value)
+    desenharSelecaoRemessas()
+}
+
+function marcarTodasRemessas(caixa) {
+    document.querySelectorAll('#bodyRemessas [data-marcar-remessa]').forEach(c => {
+        c.checked = caixa.checked
+        if (caixa.checked) estadoRemessas.selecao.set(c.value, estadoRemessas.dados.get(c.value) || {})
+        else estadoRemessas.selecao.delete(c.value)
+    })
+    desenharSelecaoRemessas()
+}
+
+function limparSelecaoRemessas() {
+    estadoRemessas.selecao.clear()
+    document.querySelectorAll('#bodyRemessas [data-marcar-remessa]').forEach(c => { c.checked = false })
+    desenharSelecaoRemessas()
+}
+
+// Todas as linhas do filtro aplicado (todas as páginas).
+async function linhasFiltroRemessas() {
+    const ctrl = controles.remessas
+    const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
+    const linhas = []
+    let pagina = 1, paginas = 1
+    do {
+        const r = await pesquisarDB({ base: BASE_REMESSAS, filtros, ordenar: ctrl.ordenar, pagina, limite: 2000 })
+        linhas.push(...(r?.resultados || []))
+        paginas = Number(r?.paginas) || 1
+        pagina++
+    } while (pagina <= paginas && pagina <= 50)
+    return linhas
+}
+
+async function selecionarFiltroRemessas() {
+    if (!controles.remessas) return
+    overlayAguarde()
+    try {
+        ;(await linhasFiltroRemessas()).forEach(r => estadoRemessas.selecao.set(String(r.id), r))
+        document.querySelectorAll('#bodyRemessas [data-marcar-remessa]').forEach(c => { c.checked = estadoRemessas.selecao.has(c.value) })
+        desenharSelecaoRemessas()
+        removerOverlay()
+    } catch (err) {
+        removerOverlay()
+        popup({ mensagem: `Falha ao marcar as remessas do filtro: ${escRem(mensagemErroEst(err))}` })
+    }
+}
+
+function desenharSelecaoRemessas() {
+    const pagina = [...document.querySelectorAll('#bodyRemessas [data-marcar-remessa]')]
+    const marcadas = pagina.filter(c => c.checked).length
+    const paginaToda = pagina.length > 0 && marcadas === pagina.length
+    const todas = document.querySelector('[data-marcar-todas-remessas]')
+    if (todas) {
+        todas.checked = paginaToda
+        todas.indeterminate = marcadas > 0 && marcadas < pagina.length
+    }
+    const aviso = document.querySelector('[data-aviso-remessas]')
+    if (aviso) {
+        const n = estadoRemessas.selecao.size
+        const total = Number(document.getElementById('resultados_remessas')?.textContent) || 0
+        const plural = q => `${q.toLocaleString('pt-BR')} ${q === 1 ? 'remessa' : 'remessas'}`
+        const limpar = '<a href="#" onclick="event.preventDefault(); limparSelecaoRemessas()">limpar a seleção</a>'
+        aviso.hidden = !(n && paginaToda)
+        aviso.innerHTML = aviso.hidden ? '' : n < total
+            ? `Você selecionou ${plural(n)}. Você pode ${limpar} ou <a href="#" onclick="event.preventDefault(); selecionarFiltroRemessas()">selecionar todas as ${plural(total)} deste filtro</a>`
+            : `Você selecionou ${n === total ? 'todas as ' : ''}${plural(n)}${n === total ? ' deste filtro' : ''}. Você pode ${limpar}`
+    }
+    escreverTotaisRemessas()
+}
+
+// ------------------------------------------------------------ rodapé e Excel
+function desenharRodapeRemessas() {
+    const alvo = document.querySelector('[data-rodape-remessas]')
+    const ctrl = controles.remessas
+    if (!alvo || !ctrl) return
+    const total = Number(document.getElementById('resultados_remessas')?.textContent) || 0
+    const paginas = Math.max(1, Number(ctrl.total) || 1)
+    const pagina = Math.min(ctrl.pagina || 1, paginas)
+    const inicio = total ? (pagina - 1) * POR_PAGINA_REMESSAS + 1 : 0
+    const fim = Math.min(total, pagina * POR_PAGINA_REMESSAS)
+    const botao = (texto, destino, ativo, titulo = '') =>
+        `<button type="button" ${ativo ? `onclick="irPaginaRemessas(${destino})"` : 'disabled'} ${titulo ? `title="${titulo}"` : ''}>${texto}</button>`
+    alvo.innerHTML = `
+        <span class="fin-rodape-info"><span>${inicio} - ${fim} de ${total.toLocaleString('pt-BR')} ${total === 1 ? 'remessa' : 'remessas'}</span>${filtrosAtivosRodapeCab(ctrl.pag)}</span>
+        <div class="fin-paginas">
+            ${botao('|‹', 1, pagina > 1, 'Primeira página')}
+            ${botao('‹ anterior', pagina - 1, pagina > 1)}
+            <label>Página <input type="number" min="1" max="${paginas}" value="${pagina}" onchange="irPaginaRemessas(this.value)"></label>
+            <span>de ${paginas.toLocaleString('pt-BR')}</span>
+            ${botao('próximo ›', pagina + 1, pagina < paginas)}
+            ${botao('›|', paginas, pagina < paginas, 'Última página')}
+        </div>`
+}
+
+async function irPaginaRemessas(n) {
+    const ctrl = controles.remessas
+    if (!ctrl) return
+    const pagina = Math.min(Math.max(1, parseInt(n) || 1), Math.max(1, Number(ctrl.total) || 1))
+    if (pagina === ctrl.pagina) return desenharRodapeRemessas()
+    ctrl.pagina = pagina
+    await paginacao('remessas')
+}
+
+async function baixarExcelRemessas() {
+    const ctrl = controles.remessas
+    if (!ctrl) return
+    overlayAguarde()
+    try {
+        const marcadas = [...estadoRemessas.selecao.values()].filter(r => r?.id)
+        const linhas = marcadas.length ? marcadas : await linhasFiltroRemessas()
+        const { situacao, tipo, prazo } = estadoRemessas
+        const recorte = [{ ABERTAS: 'Abertas', ENCERRADAS: 'Encerradas', TODAS: 'Todas' }[situacao], PRAZOS_REMESSA[prazo]?.texto, TIPOS_REMESSA[tipo]?.texto].filter(Boolean).join(' · ')
+        const data = v => v ? new Date(`${String(v).slice(0, 10)}T12:00:00Z`) : null
+        const moeda = (titulo, chave) => ({ titulo, largura: 15, tipo: 'moeda', soma: true, valor: r => Number(r[chave]) || 0 })
+        await baixarExcelRelatorioGCS({
+            titulo: 'Remessas a retornar',
+            resumo: `${linhas.length} ${linhas.length === 1 ? 'remessa' : 'remessas'}`,
+            filtrosTexto: marcadas.length ? `Remessas marcadas na tela: ${marcadas.length}` : `${recorte} · Filtros: ${descreverFiltrosFin(ctrl).replace('nenhum (todas as faturas)', 'nenhum')}`,
+            linhas,
+            colunas: [
+                { titulo: 'Prazo', largura: 12, tipo: 'data', valor: r => data(r.prazo) },
+                { titulo: 'Dias', largura: 8, centro: true, valor: r => r.prazo_situacao === 'ENCERRADA' ? '' : r.dias_restantes ?? '' },
+                { titulo: 'Situação do prazo', largura: 20, valor: r => PRAZOS_REMESSA[r.prazo_situacao]?.texto || '' },
+                { titulo: 'Retorno', largura: 16, valor: r => SITUACOES_REMESSA[r.situacao]?.texto || '' },
+                { titulo: 'Destinatário', largura: 38, quebra: true, valor: r => r.destinatario_nome || '' },
+                { titulo: 'CNPJ/CPF', largura: 20, valor: r => docFormatadoFis(r.destinatario_documento) },
+                { titulo: 'UF', largura: 6, centro: true, valor: r => r.destinatario_uf || '' },
+                { titulo: 'Empresa', largura: 9, centro: true, valor: r => r.app || '' },
+                { titulo: 'Nota', largura: 10, centro: true, valor: r => r.numero || '' },
+                { titulo: 'Emissão', largura: 12, tipo: 'data', valor: r => data(r.emissao) },
+                { titulo: 'Tipo', largura: 18, valor: r => TIPOS_REMESSA[r.tipo]?.texto || '' },
+                { titulo: 'Orçamento', largura: 12, valor: r => orcRem(r) },
+                { titulo: 'Itens', largura: 46, quebra: true, valor: r => (Array.isArray(r.itens) ? r.itens : []).map(i => `${i.quantidade ?? ''} × ${i.descricao || ''}`).join('; ') },
+                moeda('Valor', 'valor'), moeda('Retornado', 'valor_retornado'), moeda('Pendente', 'valor_pendente'),
+                { titulo: 'CFOP', largura: 8, centro: true, valor: r => r.cfop || '' },
+                { titulo: 'Origem', largura: 9, centro: true, valor: r => r.origem === 'GCS' ? 'GCS' : 'Omie' },
+                { titulo: 'Observação', largura: 34, quebra: true, valor: r => r.observacao || '' }
+            ]
+        })
+    } catch (err) {
+        console.error(err)
+        popup({ mensagem: `Falha ao gerar o Excel: ${escRem(mensagemErroEst(err))}` })
+    } finally {
+        removerOverlay()
+    }
 }
 
 function quandoRemessa(r) {
@@ -126,46 +484,10 @@ function quandoRemessa(r) {
 // Cor da lateral do cabeçalho do painel (mesmas classes da nota: .fis-nota-topo.ok/.andando/...).
 const TOM_PRAZO_REMESSA = { VENCIDA: 'erro', A_VENCER: 'andando', SEM_PRAZO: 'rascunho', NO_PRAZO: 'ok', ENCERRADA: 'neutro' }
 
-function desenharListaRemessas() {
-    const alvo = document.querySelector('[data-lista-remessas]')
-    if (!alvo) return
-    const lista = estadoRemessas.prazo ? estadoRemessas.lista.filter(r => r.prazo_situacao === estadoRemessas.prazo) : estadoRemessas.lista
-    if (!lista.length) {
-        alvo.innerHTML = '<div class="fis-escolha-vazio">Nenhuma remessa neste filtro.</div>'
-        return
-    }
-    alvo.innerHTML = `
-        <div class="fis-tabela-rolagem rem-rolagem">
-            <table class="fis-tabela rem-tabela">
-                <thead><tr><th>Destinatário</th><th>Nota</th><th>Tipo</th><th>Orçamento</th>
-                    <th class="fis-num">Pendente</th><th>Prazo</th><th>Situação</th></tr></thead>
-                <tbody>${lista.map(r => {
-                    const prazo = PRAZOS_REMESSA[r.prazo_situacao] || {}
-                    const tipo = TIPOS_REMESSA[r.tipo] || {}
-                    const situacao = r.prazo_situacao === 'ENCERRADA'
-                        ? etiquetaEst(SITUACOES_REMESSA[r.situacao]?.texto, SITUACOES_REMESSA[r.situacao]?.cor)
-                        : `${etiquetaEst(prazo.texto, prazo.cor)}${r.situacao === 'PARCIAL' ? etiquetaEst('Retorno parcial', '#2563eb') : ''}`
-                    return `
-                    <tr onclick="abrirRemessaRetorno('${escRem(r.id)}')" style="--cor: ${prazo.cor || '#64748b'}" title="Abrir a remessa">
-                        <td class="fis-descricao rem-destinatario"><b>${escRem(r.destinatario_nome)}</b><small>${docFormatadoFis(r.destinatario_documento)}${r.destinatario_uf ? ` · ${escRem(r.destinatario_uf)}` : ''}</small></td>
-                        <td class="rem-nota"><b>${escRem(r.app)} ${escRem(r.numero)}</b><small>${dataRem(r.emissao)} · ${r.origem === 'GCS' ? 'GCS' : 'Omie'} · CFOP ${escRem(r.cfop)}</small></td>
-                        <td><span class="rem-tipo" style="--cor: ${tipo.cor || '#64748b'}">${escRem(tipo.texto || r.tipo)}</span></td>
-                        <td>${orcRem(r) ? `<span class="rem-orc">${escRem(orcRem(r))}</span>` : '<small>—</small>'}</td>
-                        <td class="fis-num"><b>${dinheiro(r.valor_pendente)}</b>${Number(r.valor_retornado) > 0 ? `<small>de ${dinheiro(r.valor)}</small>` : ''}</td>
-                        <td class="rem-prazo">${prazoTextoRemessa(r)}</td>
-                        <td><div class="rem-etiquetas">${situacao}</div></td>
-                    </tr>`
-                }).join('')}</tbody>
-            </table>
-        </div>
-        ${lista.length >= 1000 ? '<small class="fis-secao-info">Mostrando as 1.000 primeiras: use a busca para achar as demais.</small>' : ''}`
-}
-
 async function buscarRemessa(id) {
-    let r = estadoRemessas.lista.find(x => x.id === id)
+    const r = estadoRemessas.dados.get(String(id))
     if (r) return r
     const { remessas = [] } = await apiFiscal('remessas', { situacao: 'TODAS' })
-    estadoRemessas.lista = remessas
     return remessas.find(x => x.id === id) || null
 }
 
