@@ -14,7 +14,7 @@ const VERSOES_CSS = {
     "comunicados": "c9e16f77",
     "conciliacao": "84427012",
     "controle_faturamento": "61291e34",
-    "criar_orcamento": "8419d711",
+    "criar_orcamento": "8aa9a4fb",
     "custos": "0fbcf30d",
     "dashboard_chamados": "928a2e8b",
     "enderecos": "1165f40a",
