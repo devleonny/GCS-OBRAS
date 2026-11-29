@@ -966,35 +966,47 @@ span[name="titulo"] {
     border: solid 1px #696969;
 }
 
-.balao-nf label {
+.balao1 {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11px;
+    color: #4f6058;
+    overflow-wrap: anywhere;
+}
+
+.balao1 label {
     cursor: pointer;
 }
 
-.balao1 {
-    border-radius: 5px 0 0 5px;
-    cursor: pointer;
-    margin-left: 5px;
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    justify-content: start;
-    width: 90%;
-    border: solid 1px #bababa;
-    background-color: #ebebeb;
-    padding: 5px;
+.balao1 .balao-nf-categoria {
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.3px;
+}
+
+.balao1 .balao-nf-numero,
+.balao1 .balao-nf-total {
+    font-size: 12px;
+    font-weight: 600;
+    color: #22332a;
+    font-variant-numeric: tabular-nums;
 }
 
 .balao2 {
-    cursor: pointer;
+    flex: 0 0 44px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-top-right-radius: 5px;
-    border-bottom-right-radius: 5px;
-    width: 20%;
-    background-color: #B12425;
+    background-color: #4f6859;
     color: white;
-    padding: 5px;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .etiquetas {
@@ -2309,11 +2321,19 @@ input[type="file"]#input-anexos:hover {
 
 .balao-nf {
     cursor: pointer;
-    width: stretch;
-    border-radius: 5px;
+    width: 100%;
+    box-sizing: border-box;
     display: flex;
-    flex-direction: row;
-    justify-content: space-evenly;
+    align-items: stretch;
+    border: 1px solid #c9d8ce;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #f7faf8;
+}
+
+.balao-nf:hover {
+    border-color: #4f6859;
+    background-color: #eef4f0;
 }
 
 .nomeUsuario {

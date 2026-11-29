@@ -221,42 +221,6 @@
     object-fit: contain;
 }
 
-.detalhes-orcamento .balao-nf {
-    width: 100%;
-    box-sizing: border-box;
-    justify-content: space-between;
-    border: 1px solid #c9d8ce;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #f7faf8;
-}
-
-.detalhes-orcamento .balao1 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    padding: 8px 10px;
-    background: transparent;
-    color: #22332a;
-    overflow-wrap: anywhere;
-}
-
-.detalhes-orcamento .balao2 {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-    background: #4f6859;
-    color: white;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.detalhes-orcamento .balao-nf:hover {
-    border-color: #4f6859;
-    background: #eef4f0;
-}
-
 .opcoes-orcamento {
     gap: 1px;
     display: grid;

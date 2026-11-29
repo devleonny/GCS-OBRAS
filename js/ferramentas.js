@@ -80,7 +80,7 @@ function conversorDt(dt, formato = 'br') {
 const pdfDanfe = ({ id, n_nota, categoria, total = null, d_emi_inicial, origem }) => {
 
     const labelTotal = total
-        ? `<label>${dinheiro(total)}</label>`
+        ? `<label class="balao-nf-total">${dinheiro(total)}</label>`
         : ''
 
     const abrir = origem === 'GCS'
@@ -90,8 +90,8 @@ const pdfDanfe = ({ id, n_nota, categoria, total = null, d_emi_inicial, origem }
     return `
         <div class="balao-nf" onclick="${abrir}">
             <div class="balao1">
-                <label>${n_nota}</label>
-                <label><b>${categoria}</b></label>
+                <label class="balao-nf-numero">Nota ${n_nota}</label>
+                <label class="balao-nf-categoria">${categoria || ''}</label>
                 ${labelTotal}
                 ${d_emi_inicial || ''}
             </div>
