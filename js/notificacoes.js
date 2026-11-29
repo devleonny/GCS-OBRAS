@@ -180,54 +180,100 @@ function quandoNotificacao(iso) {
     return data.toLocaleDateString('pt-BR')
 }
 
+// Duas abas: Novos (não lidos) e Lidos. Abre em Novos; o aviso clicado passa para Lidos.
+const LIMITE_CAIXA_NOTIFICACOES = 100
+const caixaNotificacoes = { aba: 'novos', novos: [], lidos: [], naoLidas: 0 }
+
 async function abrirCaixaNotificacoes() {
     overlayAguarde()
     try {
-        const { notificacoes = [], naoLidas = 0 } = await chamarNotificacoes('listar', { limite: 60 })
-        estadoNotificacoes.naoLidas = naoLidas
+        const [novas, lidas] = await Promise.all([
+            chamarNotificacoes('listar', { limite: LIMITE_CAIXA_NOTIFICACOES, lidas: false }),
+            chamarNotificacoes('listar', { limite: LIMITE_CAIXA_NOTIFICACOES, lidas: true })
+        ])
+        // O filtro no cliente garante a separação mesmo se o servidor ainda não filtrar.
+        Object.assign(caixaNotificacoes, {
+            aba: 'novos',
+            novos: (novas.notificacoes || []).filter(n => !n.lida_em),
+            lidos: (lidas.notificacoes || []).filter(n => n.lida_em),
+            naoLidas: novas.naoLidas || 0
+        })
+        estadoNotificacoes.naoLidas = caixaNotificacoes.naoLidas
         renderizarSinoNotificacoes()
-        window.listaCaixaNotificacoes = new Map(notificacoes.map(n => [String(n.id), n]))
+        removerOverlay()
 
-        const itens = notificacoes.map(n => `
-            <div class="notificacao-item ${n.lida_em ? '' : 'nao-lida'} ${!n.acao?.tipo || n.acao.tipo === 'caixa' ? 'sem-destino' : ''}" onclick="clicarNotificacao('${n.id}')">
-                <div class="notificacao-item-topo">
-                    <b>${escaparAtributo(n.titulo)}</b>
-                    <small>${quandoNotificacao(n.criado_em)}</small>
-                </div>
-                ${n.corpo ? `<span>${escaparAtributo(n.corpo)}</span>` : ''}
-            </div>`).join('')
+        const aberta = document.getElementById('caixaNotificacoes')
+        if (aberta) {
+            renderizarCaixaNotificacoes()
+            return trazerJanelaParaFrente(aberta)
+        }
 
         const botoes = [{ texto: 'Desativar neste aparelho', img: 'cancel', funcao: 'desativarNotificacoes()' }]
         if (pode('sistema.enviar_notificacao'))
             botoes.push({ texto: 'Enviar aviso', img: 'baixar', funcao: 'formularioEnviarNotificacao()' })
-        if (naoLidas)
+        if (caixaNotificacoes.naoLidas)
             botoes.push({ texto: 'Marcar todas como lidas', img: 'concluido', funcao: 'marcarTodasNotificacoesLidas()' })
-
-        const conteudo = `
-            <div class="caixa-notificacoes" id="caixaNotificacoes">
-                ${itens || '<p class="notificacoes-vazio">Nenhuma notificação por enquanto.</p>'}
-            </div>`
-
-        removerOverlay()
-        const aberta = document.getElementById('caixaNotificacoes')
-        if (aberta) {
-            aberta.outerHTML = conteudo
-            return trazerJanelaParaFrente(document.getElementById('caixaNotificacoes'))
-        }
-        popup({ titulo: 'Notificações', elemento: conteudo, botoes })
+        popup({
+            titulo: 'Notificações',
+            elemento: `
+                <div class="caixa-notificacoes" id="caixaNotificacoes">
+                    <div class="notificacoes-abas" role="tablist"></div>
+                    <div class="notificacoes-lista"></div>
+                </div>`,
+            botoes
+        })
+        renderizarCaixaNotificacoes()
     } catch (erro) {
         removerOverlay()
         popup({ mensagem: `Falha ao carregar as notificações: ${escaparAtributo(erro.message)}` })
     }
 }
 
+function trocarAbaNotificacoes(aba) {
+    caixaNotificacoes.aba = aba
+    renderizarCaixaNotificacoes()
+    const lista = document.querySelector('#caixaNotificacoes .notificacoes-lista')
+    if (lista) lista.scrollTop = 0
+}
+
+function renderizarCaixaNotificacoes() {
+    const caixa = document.getElementById('caixaNotificacoes')
+    if (!caixa) return
+    const { aba, naoLidas } = caixaNotificacoes
+    const botaoAba = (id, rotulo) => `
+        <button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'ativa' : ''}" onclick="trocarAbaNotificacoes('${id}')">${rotulo}</button>`
+    caixa.querySelector('.notificacoes-abas').innerHTML =
+        botaoAba('novos', `Novos${naoLidas ? ` <b>${naoLidas}</b>` : ''}`) + botaoAba('lidos', 'Lidos')
+
+    const itens = caixaNotificacoes[aba].map(n => `
+        <div class="notificacao-item ${n.lida_em ? '' : 'nao-lida'} ${!n.acao?.tipo || n.acao.tipo === 'caixa' ? 'sem-destino' : ''}" onclick="clicarNotificacao('${n.id}')">
+            <div class="notificacao-item-topo">
+                <b>${escaparAtributo(n.titulo)}</b>
+                <small>${quandoNotificacao(n.criado_em)}</small>
+            </div>
+            ${n.corpo ? `<span>${escaparAtributo(n.corpo)}</span>` : ''}
+        </div>`).join('')
+    caixa.querySelector('.notificacoes-lista').innerHTML = itens ||
+        `<p class="notificacoes-vazio">${aba === 'novos' ? 'Nenhuma notificação nova.' : 'Nenhuma notificação lida.'}</p>`
+}
+
+// Passa para Lidos, mantendo a ordem das mais recentes primeiro.
+function moverParaLidasNotificacoes(notificacoes) {
+    const agora = new Date().toISOString()
+    const ids = new Set(notificacoes.map(n => String(n.id)))
+    for (const n of notificacoes) n.lida_em = agora
+    caixaNotificacoes.novos = caixaNotificacoes.novos.filter(n => !ids.has(String(n.id)))
+    caixaNotificacoes.lidos = [...notificacoes, ...caixaNotificacoes.lidos].sort((a, b) => Number(b.id) - Number(a.id))
+}
+
 async function clicarNotificacao(id) {
-    const notificacao = window.listaCaixaNotificacoes?.get(String(id))
+    const notificacao = [...caixaNotificacoes.novos, ...caixaNotificacoes.lidos].find(n => String(n.id) === String(id))
     if (!notificacao) return
     if (!notificacao.lida_em) {
-        notificacao.lida_em = new Date().toISOString()
         chamarNotificacoes('lidas', { ids: [Number(id)] }).then(atualizarContadorNotificacoes).catch(() => { })
-        document.querySelector(`.notificacao-item[onclick="clicarNotificacao('${id}')"]`)?.classList.remove('nao-lida')
+        moverParaLidasNotificacoes([notificacao])
+        caixaNotificacoes.naoLidas = Math.max(0, caixaNotificacoes.naoLidas - 1)
+        renderizarCaixaNotificacoes()
     }
     // Aviso sem destino (teste, resumo, aviso manual sem tela): dentro da caixa só marca como lido;
     // abrir "a caixa" de novo só redesenhava a mesma lista (a tela piscava).
@@ -237,10 +283,16 @@ async function clicarNotificacao(id) {
 }
 
 async function marcarTodasNotificacoesLidas() {
-    await chamarNotificacoes('lidas', { todas: true }).catch(() => { })
+    try {
+        await chamarNotificacoes('lidas', { todas: true })
+    } catch (erro) {
+        return popup({ mensagem: `Falha ao marcar como lidas: ${escaparAtributo(erro.message)}` })
+    }
     estadoNotificacoes.naoLidas = 0
     renderizarSinoNotificacoes()
-    document.querySelectorAll('.notificacao-item.nao-lida').forEach(item => item.classList.remove('nao-lida'))
+    moverParaLidasNotificacoes([...caixaNotificacoes.novos])
+    caixaNotificacoes.naoLidas = 0
+    renderizarCaixaNotificacoes()
 }
 
 // O que cada notificação abre (acao vem do servidor).

@@ -31,10 +31,56 @@
     min-width: min(460px, 86vw);
     max-height: 60dvh;
     padding: 10px;
-    overflow-y: auto;
     box-sizing: border-box;
     text-align: left;
 }
+
+/* Abas Novos / Lidos: ficam fixas, só a lista rola. Altura mínima para a janela não pular ao trocar. */
+.notificacoes-abas {
+    display: flex;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid #d3ddd7;
+    border-radius: 8px;
+    background: #f7f9f8;
+}
+
+.notificacoes-abas button {
+    flex: 1;
+    height: 30px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #5f6f66;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.notificacoes-abas button:hover { background: #e8efeb; color: #1f2d25; }
+.notificacoes-abas button.ativa { background: #2f7d4f; color: #fff; }
+
+.notificacoes-abas b {
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #c92a2a;
+    color: #fff;
+    font-size: 11px;
+}
+
+.notificacoes-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: min(240px, 40dvh);
+    overflow-y: auto;
+}
+
+.notificacoes-lista .notificacao-item { flex-shrink: 0; }
 
 .notificacao-item {
     display: flex;
