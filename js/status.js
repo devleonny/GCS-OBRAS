@@ -179,20 +179,22 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
 
     const registro = await recuperarDado('pedidos', id) || {}
     const { pedido, valor, comentario, pagamento, departamento, condicao_pagamento } = registro
-    let { empresa, limite_faturamento_dia } = registro
+    const { empresa } = registro
+    let { limite_faturamento_dia } = registro
     const depAtivo = controles?.ocorrencias?.ativo
 
     if (!departamento && !depAtivo)
         return mensagem({ mensagem: 'Departamento não localizado' })
 
-    // Ponte (gcs /condicao-pagamento-empresa), só no que o pedido ainda não tem: condição de pagamento
-    // (pedido antigo: o texto "3x" / "30 dias") e empresa a faturar vêm dos Dados do Cliente do
+    // Ponte (gcs /condicao-pagamento-empresa), só no que o pedido ainda não tem: a condição de pagamento
+    // (pedido antigo: o texto "3x" / "30 dias") é só sugestão, ao ligar "Informar", e vem dos Dados do Cliente do
     // orçamento e, sem eles, do cadastro da empresa do cliente; o limite de faturamento, da empresa.
+    // A empresa a faturar não é sugerida (29/11/2026): começa desmarcada e o usuário escolhe.
     const condicaoPropria = normalizarCondicaoPag(condicao_pagamento) || normalizarCondicaoPag(pagamento)
     let condicao = condicaoPropria
     const doOrcamento = [], daEmpresaCampos = []
     let nomeEmpresaCliente = ''
-    if (!condicao || !empresa || limite_faturamento_dia == null) {
+    if (!condicao || limite_faturamento_dia == null) {
         const ponte = await condicaoPagamentoEmpresa(departamento || depAtivo) || {}
         nomeEmpresaCliente = ponte.nome || ''
         if (!condicao && ponte.orcamento?.condicao) {
@@ -201,13 +203,6 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
         } else if (!condicao && ponte.condicao) {
             condicao = ponte.condicao
             daEmpresaCampos.push('condição de pagamento')
-        }
-        if (!empresa && ponte.orcamento?.empresa_faturamento) {
-            empresa = ponte.orcamento.empresa_faturamento
-            doOrcamento.push('empresa a faturar')
-        } else if (!empresa && ponte.empresa_faturamento) {
-            empresa = ponte.empresa_faturamento
-            daEmpresaCampos.push('empresa a faturar')
         }
         if (limite_faturamento_dia == null && ponte.limite_faturamento_dia) {
             limite_faturamento_dia = ponte.limite_faturamento_dia
@@ -218,9 +213,8 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
         doOrcamento.length ? `Do orçamento: ${doOrcamento.join(', ')}.` : '',
         daEmpresaCampos.length ? `Do cadastro da empresa ${nomeEmpresaCliente}: ${daEmpresaCampos.join(', ')}.` : ''
     ].filter(Boolean).join(' ')
-    // Pedido já salvo sem condição: alguém escolheu "Não informar" e a sugestão não liga o toggle de novo.
-    const jaCompleto = !!registro.id && !ehPromessaPedido(String(pedido || '').trim(), valor)
-    const informarCondicao = !!(jaCompleto ? condicaoPropria : condicao)
+    // Começa em "Não informar"; só a condição já salva no próprio pedido liga o toggle.
+    const informarCondicao = !!condicaoPropria
     condicao = { ...(condicao || { modo: 'MESES', parcelas: 1, base: 'EMISSAO' }) }
     if (!condicao.forma) condicao.forma = '15'
 
