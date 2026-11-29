@@ -22,12 +22,14 @@
 }
 
 .linha-padrao:has(#oc_pedido) > div {
-    flex: 0 1 200px;
+    flex: 1 1 320px;
+    min-width: 0;
+    max-width: 520px;
 }
 
-#oc_pedido {
+#linha-oc-pedido .ce-anexos {
+    flex: none;
     width: 100%;
-    max-width: 200px;
 }
 
 .bloco-st {

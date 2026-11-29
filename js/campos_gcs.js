@@ -404,7 +404,8 @@ const lerToggle = (raiz, name) => raiz?.querySelector(`input[type="radio"][name=
 // ------------------------------------------------------------------ anexos (clique ou arraste)
 // O <input type="file" name> guarda os arquivos escolhidos (vários envios se somam): quem salva lê input.files
 // como antes (importarAnexos({ input })). existentes = HTML dos anexos já salvos (criarAnexoVisual).
-function zonaAnexosHtml({ name = 'anexos', existentes = '', dica = 'PDF, imagens, planilhas… pode mandar vários de uma vez' } = {}) {
+// existentes: null = sem a lista dos anexos já salvos (quem usa mostra em outro lugar).
+function zonaAnexosHtml({ id = '', name = 'anexos', existentes = '', dica = 'PDF, imagens, planilhas… pode mandar vários de uma vez' } = {}) {
     return `
         <div class="ce-anexos" data-ce-anexos>
             <label class="ce-soltar" data-soltar-arquivo="ceSoltarAnexosPopup"
@@ -414,15 +415,16 @@ function zonaAnexosHtml({ name = 'anexos', existentes = '', dica = 'PDF, imagens
                 ${iconeCampo('enviar')}
                 <b>Arraste os arquivos aqui ou clique para escolher</b>
                 <small>${escEscolha(dica)}</small>
-                <input type="file" name="${escEscolha(name)}" multiple hidden onchange="ceSomarAnexos(this, this.files)">
+                <input type="file" ${id ? `id="${escEscolha(id)}"` : ''} name="${escEscolha(name)}" multiple hidden onchange="ceSomarAnexos(this, this.files)">
             </label>
             <div class="ce-anexos-novos"></div>
-            <div id="anexos" class="local-anexos">${existentes}</div>
+            ${existentes === null ? '' : `<div id="anexos" class="local-anexos">${existentes}</div>`}
         </div>`
 }
 
 // Soltou o arquivo em outro ponto do popup (ferramentas.js areaSoltarArquivo): vale como soltar na área.
 function ceSoltarAnexosPopup(evento, area) {
+    if (!area.getClientRects().length) return // área escondida (campo que não se aplica): não recebe nada
     ceSomarAnexos(area, evento.dataTransfer?.files)
 }
 

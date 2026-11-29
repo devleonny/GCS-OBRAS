@@ -275,7 +275,7 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
             texto: 'OC do cliente (anexo)',
             elemento: `
             <div id="linha-oc-pedido" style="${vertical}; gap: 2px; width: 100%;" data-era-promessa="${eraPromessa ? 'S' : 'N'}" data-tem-anexo="${temAnexo ? 'S' : 'N'}">
-                <input type="file" id="oc_pedido" multiple>
+                ${zonaAnexosHtml({ id: 'oc_pedido', name: 'oc_pedido', existentes: null, dica: 'PDF, imagens… pode mandar vários de uma vez' })}
                 <small style="color: #6b7a71;">${temAnexo ? 'Este pedido já tem anexo. Envie outro só se quiser acrescentar.' : eraPromessa ? 'Obrigatório para completar o pedido pendente.' : 'Opcional.'}</small>
             </div>`
         },
