@@ -423,6 +423,7 @@ async function salvarPedido(id) {
         if (typeof verificarPedidosPrometidos === 'function') setTimeout(() => verificarPedidosPrometidos({ silencioso: true }), 1500)
 
         removerPopup()
+        atualizarTopoHistorico({ esquema: true })
 
     } catch (err) {
         console.error(err)
@@ -1021,6 +1022,58 @@ async function carregarLiberacaoHistorico(painel, orcamentoId) {
     local.innerHTML = partes.join('') + anteriores
 }
 
+// Saldo do orçamento no topo do histórico (gcs /fluxo-itens/saldo): orçado, pedidos, faturado e o que falta.
+async function carregarSaldoHistorico(painel, orcamentoId) {
+    const local = painel?.querySelector('.historico-saldo')
+    if (!local) return
+    const pedido = local.dataset.consulta = crypto.randomUUID()
+    let r
+    try {
+        r = await apiModuloFiscal('fluxo-itens/saldo', { orcamento_id: orcamentoId })
+    } catch {
+        if (local.dataset.consulta === pedido)
+            local.innerHTML = '<span class="historico-liberacao-texto">Não foi possível consultar.</span>'
+        return
+    }
+    if (local.dataset.consulta !== pedido) return   // chegou uma consulta mais nova
+    const s = r.saldo || {}
+    const temPedido = Number(s.pedidos) > 0
+    const linha = (rotulo, valor, classe = '') =>
+        `<div class="historico-saldo-linha ${classe}"><span>${rotulo}</span><b>${dinheiro(valor)}</b></div>`
+    const linhas = [linha('Orçado', s.total ?? r.total_orcamento ?? 0)]
+    if (temPedido) linhas.push(linha('Pedidos', s.pedidos))
+    linhas.push(linha('Faturado', s.faturado || 0))
+    if (s.baixas) linhas.push(linha('Baixado', s.baixas))
+    if (temPedido && s.saldo != null) {
+        if (s.saldo < -0.009) linhas.push(linha('Faturado acima do pedido', -s.saldo, 'alerta'))
+        else if (s.aberto) linhas.push(linha('A faturar', s.saldo, 'aberto'))
+        else linhas.push('<div class="historico-saldo-linha ok"><span>Pedidos faturados</span></div>')
+    }
+    if (s.sem_pedido_aberto) linhas.push(linha('Sem pedido', s.sem_pedido, 'aberto'))
+    const acima = temPedido ? Math.round((s.pedidos - s.total) * 100) / 100 : 0
+    if (acima > Math.max(10, (s.total || 0) * 0.005)) linhas.push(linha('Pedido acima do orçado', acima, 'alerta'))
+    local.innerHTML = linhas.join('')
+}
+
+// Pedido/requisição/nota salvos com o histórico aberto: Liberação e Saldo acompanham sem reabrir o popup.
+// { esquema: true } também refaz a visão Esquema (a visível agora; a outra, quando for aberta).
+let timerTopoHistorico = null
+function atualizarTopoHistorico({ esquema = false } = {}) {
+    document.querySelectorAll('.painel-historico[data-historico-orc]').forEach(painel => {
+        carregarLiberacaoHistorico(painel, painel.dataset.historicoOrc)
+        carregarSaldoHistorico(painel, painel.dataset.historicoOrc)
+        if (!esquema) return
+        delete painel.dataset.carregado_esquema
+        if (painel.dataset.visao === 'esquema') carregarVisaoHistorico(painel, 'esquema')
+    })
+}
+
+function agendarTopoHistorico() {
+    if (!document.querySelector('.painel-historico[data-historico-orc]')) return
+    clearTimeout(timerTopoHistorico)
+    timerTopoHistorico = setTimeout(() => atualizarTopoHistorico(), 800)
+}
+
 async function abrirEsquema(id) {
 
     try {
@@ -1098,6 +1151,10 @@ async function abrirEsquema(id) {
                         <label class="historico-rotulo">Liberação</label>
                         <div class="historico-liberacao"><span class="historico-liberacao-texto">Carregando…</span></div>
                     </div>
+                    <div class="historico-resumo-item">
+                        <label class="historico-rotulo">Saldo</label>
+                        <div class="historico-saldo"><span class="historico-liberacao-texto">Carregando…</span></div>
+                    </div>
                 </div>
 
                 <div class="historico-lote" hidden></div>
@@ -1127,6 +1184,7 @@ async function abrirEsquema(id) {
         const painel = document.getElementById(idJanela)?.querySelector('.painel-historico')
         carregarLoteHistorico(painel, id)
         carregarLiberacaoHistorico(painel, id)
+        carregarSaldoHistorico(painel, id)
         await carregarVisaoHistorico(painel, visao)
 
         // Tour do histórico (js/tour_telas.js): primeira vez de cada usuário.
@@ -1557,6 +1615,7 @@ async function confirmarApagarGenerico(id, tabela) {
         }
 
         await deletar(`${tabela}/${id}`)
+        if (['pedidos', 'requisicoes', 'notas'].includes(tabela)) atualizarTopoHistorico({ esquema: true })
 
     } catch (err) {
         console.error(err)

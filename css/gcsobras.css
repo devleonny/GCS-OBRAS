@@ -2580,6 +2580,11 @@ input[type="file"]#input-anexos:hover {
 .historico-liberacao-texto { font-size: 12.5px; color: #374151; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .historico-liberacao-texto .vencido, .historico-liberacao-texto.aviso { color: #b91c1c; font-weight: 600; }
 .historico-liberacao button { margin: 0; }
+.historico-saldo { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; max-width: 260px; }
+.historico-saldo-linha { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: #374151; }
+.historico-saldo-linha.aberto { color: #b45309; }
+.historico-saldo-linha.alerta { color: #b91c1c; }
+.historico-saldo-linha.ok { color: #15803d; font-weight: 600; }
 
 .historico-rotulo {
     font-size: 11px;

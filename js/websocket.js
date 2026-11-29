@@ -474,6 +474,9 @@ async function comunicacao() {
 
             if (tipo === 'atualizacao') {
                 registrarAtualizacaoWS(tabela)
+                // Histórico do Orçamento aberto: Liberação e Saldo do topo (js/status.js).
+                if (['pedidos', 'requisicoes', 'notas', 'fluxo_itens', 'fiscal_documentos'].includes(tabela) && typeof agendarTopoHistorico === 'function')
+                    agendarTopoHistorico()
                 return
             }
 

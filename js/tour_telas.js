@@ -111,7 +111,7 @@ const TOUR_HISTORICO = [
     {
         alvo: noHistoricoTour('.historico-resumo'),
         titulo: 'Resumo',
-        texto: '<p><b>Chamado</b>: se já foi aberto (ou, no vinculado, em qual chamado o fluxo dele anda). <b>Status</b>: o status atual do orçamento. <b>Liberação</b>: se tem pedido ou foi liberado sem pedido (POC, garantia, uso interno).</p>'
+        texto: '<p><b>Chamado</b>: se já foi aberto (ou, no vinculado, em qual chamado o fluxo dele anda). <b>Status</b>: o status atual do orçamento. <b>Liberação</b>: se tem pedido ou foi liberado sem pedido (POC, garantia, uso interno). <b>Saldo</b>: orçado, pedidos, faturado e o que falta faturar.</p>'
     },
     {
         alvo: noHistoricoTour('.historico-visao'),
