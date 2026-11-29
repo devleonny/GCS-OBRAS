@@ -426,10 +426,13 @@ async function criarLinhaOrcamento(orcamento) {
     const tagsOrdenadas = [...(tags || [])]
         .sort((a, b) => String(a?.nome || '').localeCompare(String(b?.nome || ''), 'pt-BR'))
 
+    const numeroAntigo = (Array.isArray(orcamento?.contrato) ? orcamento.contrato : []).find(v => /^Antigo /.test(v)) || ''
     const rAtual = orcamento?.revisoes?.atual
     const etiquetas = [
         rAtual ? `<span class="etiqueta-revisao">${esc(rAtual)}</span>` : '',
-        venda_direta ? '<span class="etiqueta-revisao">Venda Direta</span>' : ''
+        venda_direta ? '<span class="etiqueta-revisao">Venda Direta</span>' : '',
+        // Número de antes da renumeração (29/11/2026): vem em contrato[] como "Antigo D...", pesquisável.
+        numeroAntigo ? `<span class="etiqueta-revisao" title="Número antigo do orçamento">${esc(numeroAntigo)}</span>` : ''
     ].join('')
 
     const responsaveis = (Array.isArray(executor) ? executor : [executor]).filter(Boolean).join(', ')
