@@ -1402,7 +1402,6 @@ async function linPedidos(ped) {
         empresa,
         pagamento,
         pedido,
-        tipo,
         valor,
         anexos,
         fotos,
@@ -1431,7 +1430,6 @@ async function linPedidos(ped) {
             ${labelDestaque('Pedido', pedido)}
             ${labelDestaque('Autorizado por', autorizado_por)}
             ${labelDestaque('Valor', dinheiro(valor || 0))}
-            ${labelDestaque('Tipo', tipo)}
 
             <div class="painel-botoes">
                 ${botaoAnexoStatus({ id, tabela, cor })}
