@@ -374,6 +374,39 @@ html {
     padding: 1rem;
 }
 
+/* Tela inicial, só adm: "Ver pendências de" outra pessoa (js/central_chamados.js, trocarVerComoInicial). */
+.inicio-ver-como {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    background: #ffffff1f;
+    color: #fff;
+    font-size: 0.85rem;
+}
+
+.inicio-ver-como.ativo {
+    background: #e9a23b3d;
+    outline: 1px solid #e9a23b;
+}
+
+.inicio-ver-como .ce-campo {
+    width: 16rem;
+    max-width: 70vw;
+}
+
+.inicio-ver-como button {
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.75rem;
+    background: #fff;
+    color: #1d3a2a;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .contornoInterno {
     width: 100%;
     justify-content: start;

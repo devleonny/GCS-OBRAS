@@ -197,7 +197,15 @@ async function criarElementosIniciais() {
         `
     }
 
-    const { dados, timestamp } = await dadosIniciais()
+    // "Ver como" (só adm): a tela inicial de outra pessoa, só para ver (gcs /dados-iniciais?como=).
+    const como = acesso?.permissao === 'adm' ? verComoInicial : null
+    const resposta = await dadosIniciais(como) || {}
+    if (como && !Array.isArray(resposta.dados)) {
+        verComoInicial = null
+        popup({ mensagem: resposta.mensagem || 'Não foi possível abrir as pendências desta pessoa.' })
+        return criarElementosIniciais()
+    }
+    const { dados, timestamp } = resposta
 
     const blocos = (dados || [])
         .filter(dados => dados?.linhas.length)
@@ -206,9 +214,18 @@ async function criarElementosIniciais() {
 
     const jogo = `<canvas id="jogoPendencias" width="620" height="180"></canvas>`
 
-    const mensagem = blocos 
-        ? `Logo abaixo veja alguns atalhos para ocorrências que precisam de atenção:`
-        : 'Não existem pendências para você!'
+    const mensagem = como
+        ? `você está vendo as pendências de <b>${escaparAtributo(como)}</b>, como aparecem para essa pessoa (só para ver).${blocos ? '' : '<br>Não existem pendências para essa pessoa.'}`
+        : blocos
+            ? `Logo abaixo veja alguns atalhos para ocorrências que precisam de atenção:`
+            : 'Não existem pendências para você!'
+
+    const barraVerComo = acesso?.permissao !== 'adm' ? '' : `
+        <div class="inicio-ver-como${como ? ' ativo' : ''}">
+            <span>Ver pendências de</span>
+            ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'trocarVerComoInicial' })}
+            ${como ? `<button type="button" onclick="trocarVerComoInicial(null)">Voltar às minhas</button>` : ''}
+        </div>`
 
     pFundo.innerHTML = `
         <div class="inicio-saudacao" style="${horizontal}; gap: 1rem;">
@@ -216,15 +233,19 @@ async function criarElementosIniciais() {
             <span style="padding: 1rem; font-size: 1rem; color: white;">
                 <b>${saudacao}</b>,<br> ${mensagem}
             </span>
+            ${barraVerComo}
         </div>
 
         <div class="b-painel">
 
-            ${blocos || jogo}
+            ${blocos || (como ? '' : jogo)}
 
         </div>`
 
     ajustarAlturaPendencias()
+
+    if (como)
+        return
 
     if(!blocos)
         await atribuirFuncoesJogo()
@@ -233,6 +254,21 @@ async function criarElementosIniciais() {
     if (typeof verificarAniversarios === 'function')
         verificarAniversarios()
 
+}
+
+// "Ver como" da tela inicial (só adm): login escolhido no campo, ou null para voltar às próprias pendências.
+// Fica só na memória da aba: recarregar a página volta para as do adm.
+let verComoInicial = null
+
+async function trocarVerComoInicial(campo) {
+    const escolhido = campo ? lerEscolha(campo) || null : null
+    if (escolhido === verComoInicial)
+        return
+    verComoInicial = escolhido
+    const pFundo = document.querySelector('.planoFundo')
+    if (pFundo)
+        pFundo.innerHTML = `<img src="gifs/loading-gcs.png" style="width: 5rem;">`
+    await criarElementosIniciais()
 }
 
 // Os blocos de pendências da tela inicial descem até o fim da janela: a altura máxima é o

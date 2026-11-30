@@ -395,9 +395,10 @@ async function contagemStatus() {
 
 }
 
-async function dadosIniciais() {
+// como: login de outra pessoa (só adm, "Ver como" da tela inicial); o servidor confere a permissão.
+async function dadosIniciais(como = null) {
 
-    const url = `${read}/dados-iniciais`
+    const url = `${read}/dados-iniciais${como ? `?como=${encodeURIComponent(como)}` : ''}`
     const { token } = JSON.parse(localStorage.getItem('acesso')) || {}
 
     const response = await fetch(url, {
