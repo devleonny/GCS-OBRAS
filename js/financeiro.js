@@ -18,7 +18,7 @@ const diaInclusaoFin = v => {
 const hojeFin = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
 const SITUACOES_FIN = {
-    // Pela data (vw_fin_titulos): venceu e não está pago = atrasado; hoje = vence hoje; depois = a vencer.
+    // Pela previsão (vw_fin_titulos): passou e não está pago = atrasado; hoje = vence hoje; depois = a vencer.
     'A VENCER': { cor: '#2563eb', texto: 'A vencer' },
     'VENCE HOJE': { cor: '#d97706', texto: 'Vence hoje' },
     ATRASADO: { cor: '#b91c1c', texto: 'Atrasado' },
@@ -1302,7 +1302,7 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
     const comPagamento = Number(t?.pago) > 0
     const livre = manual && !cancelada && !comPagamento
     const travaVencimento = rec || comPagamento || cancelada
-    // Data de pagamento no cabeçalho (27/11/2026, a pedido): a do último pagamento ativo; sem pagamento, igual ao vencimento.
+    // Data de pagamento no cabeçalho (27/11/2026, a pedido): a do último pagamento ativo; sem pagamento, igual à previsão.
     const baixaRecente = baixas.filter(b => !b.estornada && b.data).sort((a, b) => String(b.data).localeCompare(String(a.data)))[0] || null
     anexosFormFin = Array.isArray(t?.anexos) ? [...t.anexos] : []
     const quando = (em, por) => em ? `Em ${new Date(em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${por ? ` por ${escFin(por)}` : ''}` : '—'
@@ -1353,8 +1353,8 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                                         data-pagamentos="${baixas.filter(b => !b.estornada).length}" onchange="trocarEmpresaFormFin(this)">
                                         ${opcoesEmpresasFin(op.empresas, app)}
                                     </select></label>
-                                ${rec ? '' : `<label class="fin-campo" title="${baixaRecente ? `Data do último ${termoFin('pagamento', tipo)} registrado` : `Ainda sem ${termoFin('pagamento', tipo)}: acompanha o vencimento`}"><span>Data ${pagar ? 'de pagamento' : 'de recebimento'}</span>
-                                    <input class="fis-input" type="date" data-data-pagamento-fin ${baixaRecente ? `data-fixa="1" value="${escFin(dia(baixaRecente.data))}"` : `value="${escFin(vencimento)}"`} readonly tabindex="-1"></label>`}
+                                ${rec ? '' : `<label class="fin-campo" title="${baixaRecente ? `Data do último ${termoFin('pagamento', tipo)} registrado` : `Ainda sem ${termoFin('pagamento', tipo)}: acompanha a previsão`}"><span>Data ${pagar ? 'de pagamento' : 'de recebimento'}</span>
+                                    <input class="fis-input" type="date" data-data-pagamento-fin ${baixaRecente ? `data-fixa="1" value="${escFin(dia(baixaRecente.data))}"` : `value="${escFin(previsaoFin(vencimento))}"`} readonly tabindex="-1"></label>`}
                                 <label class="fin-campo"><span>Conta corrente</span>
                                     <select class="fis-input" name="conta_id" data-conta-original="${escFin(base?.conta_id || '')}" ${cancelada ? 'disabled' : ''}>${opcoesContasFin(op.contas, app, base?.conta_id)}</select></label>
                             </div>
@@ -1521,7 +1521,7 @@ function sincronizarTopoFin() {
     const vencimento = form.querySelector('[name="vencimento"]').value
     const valor = form.querySelector('[name="valor"]').value
     const dataPagamento = form.querySelector('[data-data-pagamento-fin]:not([data-fixa])')
-    if (dataPagamento) dataPagamento.value = vencimento
+    if (dataPagamento) dataPagamento.value = previsaoFin(vencimento)
     const previsao = form.querySelector('[data-previsao-fin]')
     if (previsao) previsao.value = previsaoFin(vencimento)
     const bloco = form.querySelector('[data-bloco-repetir]')
@@ -2353,11 +2353,11 @@ async function formularioBaixaRapidaFin(id) {
     }
     const pagar = t.tipo === 'PAGAR'
     // Dois campos lado a lado (27/11/2026, a pedido): o vencimento (só consulta, cinza) e a data do pagamento (destacada).
-    // Vencimento já passado: a data do pagamento já vem com ele; hoje ou futuro: vem hoje (pagamento não tem data futura).
+    // Previsão já passada: a data do pagamento já vem com ela; hoje ou futuro: vem hoje (pagamento não tem data futura).
     const vencimento = String(t.vencimento || '').slice(0, 10)
     const hoje = hojeFin()
-    const sugereVencimento = Boolean(vencimento && vencimento < hoje)
-    const dataBaixa = sugereVencimento ? vencimento : hoje
+    const previsao = String(t.previsao || '').slice(0, 10)
+    const dataBaixa = previsao && previsao < hoje ? previsao : hoje
     const contas = op.contas.filter(k => contaAceitaFin(k, t.app))
     const padrao = t.conta_id || contaPadraoAppFin(contas, t.app)?.id
     popup({

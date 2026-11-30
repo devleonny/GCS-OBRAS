@@ -85,6 +85,7 @@ async function telaControleFaturamento() {
                 'Emissora': { chave: 'app', tipoPesquisa: 'select', opcoes: ['AC', 'HNK', 'IAC', 'HNW'] },
                 'Emissão': { chave: 'dia_emissao', tipoPesquisa: 'data' },
                 'Vencimento': { chave: 'dia_vencimento', tipoPesquisa: 'data' },
+                'Previsão de recebimento': { chave: 'dia_previsao', tipoPesquisa: 'data' },
                 'Recebido em': { chave: 'dia_recebimento', tipoPesquisa: 'data' },
                 'Situação': { chave: 'situacao', tipoPesquisa: 'select', opcoes: Object.keys(SITUACOES_CONTROLE_FAT) },
                 'Recebido': { chave: 'recebido', tipoOrdenacao: 'numero' },
@@ -274,6 +275,7 @@ function criarLinhaControleFat(d) {
             <td class="fin-centro">${escFin(d.app || '')}</td>
             <td class="fin-centro">${dataFin(d.dia_emissao)}</td>
             <td class="fin-centro">${dataFin(d.dia_vencimento)}</td>
+            <td class="fin-centro">${dataFin(d.dia_previsao)}</td>
             <td class="fin-centro">${dataFin(d.dia_recebimento)}</td>
             <td class="ctf-corta" title="${escFin(d.substituta ? `${d.situacao} pela ${d.substituta}` : d.situacao)}">${situacaoControleFat(d.situacao)}</td>
             <td class="fis-num">${Number(d.recebido) ? dinheiro(d.recebido) : '—'}</td>
@@ -533,6 +535,7 @@ async function baixarExcelControleFat() {
                 { titulo: 'Emissora', largura: 9, centro: true, valor: texto('app') },
                 { titulo: 'Emissão', largura: 12, tipo: 'data', valor: d => data(d.dia_emissao) },
                 { titulo: 'Vencimento', largura: 12, tipo: 'data', valor: d => data(d.dia_vencimento) },
+                { titulo: 'Previsão de recebimento', largura: 14, tipo: 'data', valor: d => data(d.dia_previsao) },
                 { titulo: 'Recebido em', largura: 12, tipo: 'data', valor: d => data(d.dia_recebimento) },
                 { titulo: 'Situação', largura: 17, valor: texto('situacao') },
                 moeda('Recebido', 'recebido'),

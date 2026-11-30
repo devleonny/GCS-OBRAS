@@ -1060,8 +1060,8 @@ function desenharDetalheConc() {
             <p class="cc-explica" data-explica-fat>${explicaFaturasConc()}</p>
             <div class="cc-busca-faturas">
                 <input class="fis-input" type="search" data-busca-fat placeholder="Buscar favorecido, CPF/CNPJ, nº, descrição ou valor…" value="${escFin(b.busca)}" oninput="filtrarFaturasConc()">
-                <label class="cc-busca-data" title="Vencimento a partir de"><span>Vence de</span><input class="fis-input" type="date" data-de-fat value="${escFin(b.de)}" onchange="filtrarFaturasConc(true)" onkeydown="tabParaAteConc(event, '[data-ate-fat]')"></label>
-                <label class="cc-busca-data" title="Vencimento até"><span>até</span><input class="fis-input" type="date" data-ate-fat value="${escFin(b.ate)}" onchange="filtrarFaturasConc(true)"></label>
+                <label class="cc-busca-data" title="Vencimento ou previsão a partir de"><span>Vence de</span><input class="fis-input" type="date" data-de-fat value="${escFin(b.de)}" onchange="filtrarFaturasConc(true)" onkeydown="tabParaAteConc(event, '[data-ate-fat]')"></label>
+                <label class="cc-busca-data" title="Vencimento ou previsão até"><span>até</span><input class="fis-input" type="date" data-ate-fat value="${escFin(b.ate)}" onchange="filtrarFaturasConc(true)"></label>
                 <button type="button" class="fis-mini" data-limpar-fat ${buscando ? '' : 'hidden'} onclick="limparBuscaFaturasConc()" title="Ver as de valor parecido ou do mesmo favorecido, de qualquer vencimento">Limpar</button>
                 <button type="button" class="fis-mini" data-dia-fat ${faturasDoDiaConc() ? 'hidden' : ''} onclick="faturasDoDiaFiltroConc()">Do dia ${escFin(rotuloDiaFatConc())}</button>
             </div>
@@ -1165,7 +1165,7 @@ function listaFaturasConc() {
             antes: `<input type="checkbox" value="${f.id}" ${marcada ? 'checked' : ''} onchange="somarFaturasConc()">`,
             detalhe: escFin([f.numero_documento && `nº ${f.numero_documento}`, f.parcela_texto, f.descricao && f.descricao !== f.participante_nome ? f.descricao : '', f.categoria].filter(Boolean).join(' · ')),
             tags: [Math.abs(f.saldo - abs) < 0.005 ? tagConc('valor exato', 'azul') : '', f.mesmo_documento ? tagConc('mesmo CPF/CNPJ', 'ok') : f.mesmo_nome ? tagConc('nome parecido', 'ok') : '',
-                tagConc(`vence ${dataFin(f.vencimento)}`, f.situacao === 'ATRASADO' ? 'alerta' : ''), tagConc(escFin(f.app))].join(''),
+                tagConc(`vence ${dataFin(f.vencimento)}${f.previsao && f.previsao !== f.vencimento ? ` · previsão ${dataFin(f.previsao)}` : ''}`, f.situacao === 'ATRASADO' ? 'alerta' : ''), tagConc(escFin(f.app))].join(''),
             depois: `<span class="cc-item-campo"><input class="fis-input fis-num cc-valor" type="number" step="0.01" min="0.01" value="${marcada ? marcadas.get(String(f.id)) : f.saldo.toFixed(2)}" data-saldo="${f.saldo}" oninput="somarFaturasConc()" title="Valor a baixar (saldo ${escFin(dinheiroTexto(f.saldo))})">
                 <button type="button" class="fis-mini" onclick="event.preventDefault(); abrirFaturaFin(${f.id})">Ver</button></span>`
         })

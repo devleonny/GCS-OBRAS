@@ -1181,7 +1181,7 @@ function servicoCartaoFluxo(c) {
     const total = Number(c.parcelas_total) || 0, abertas = Number(c.parcelas_abertas) || 0
     if (!total) return c.etapa === 'faturado' && c.nota_autorizada ? '<small class="fluxo-receber">Sem parcelas no financeiro</small>' : ''
     if (abertas) {
-        const atrasada = c.proximo_vencimento && String(c.proximo_vencimento).slice(0, 10) < hojeIsoFluxo()
+        const atrasada = c.proximo_vencimento && previsaoFin(c.proximo_vencimento) < hojeIsoFluxo()
         return `<small class="fluxo-receber ${atrasada ? 'atrasado' : ''}" ${c.espelho ? 'title="Clique para dar o recebimento"' : ''}>${atrasada ? 'Atrasado: ' : 'A receber: '}${reaisFluxo(c.valor_a_receber)}`
             + ` · ${abertas} de ${total} parcela(s)${c.proximo_vencimento ? ` · vence ${dataBrFluxo(c.proximo_vencimento)}` : ''}</small>`
     }
@@ -1221,7 +1221,7 @@ async function abrirRecebimentoFluxo(id) {
         const aReceber = abertas.reduce((s, p) => s + Number(p.saldo || 0), 0)
         const linhas = parcelas.map(p => {
             const venc = String(p.vencimento || '').slice(0, 10)
-            const atrasada = p.aberta && venc && venc < hoje
+            const atrasada = p.aberta && venc && previsaoFin(venc) < hoje
             const selo = !p.aberta ? `Recebida${p.recebido_em ? ` em ${dataBrFluxo(p.recebido_em)}` : ''}` : atrasada ? 'Atrasada' : 'A receber'
             return `
                 <label class="fluxo-receb-parcela ${p.aberta ? '' : 'recebida'} ${atrasada ? 'atrasada' : ''}">
