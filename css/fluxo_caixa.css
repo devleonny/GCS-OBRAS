@@ -131,6 +131,9 @@
 .cx-lote-cab { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
 .cx-lote-cab .fis-campo { margin: 0; }
 .cx-lote-cab small { color: #6b7a71; font-size: 11px; }
+.cx-lote-regioes { margin-top: 10px; }
+.cx-lote-regioes > small { color: #6b7a71; font-size: 11px; margin-left: 6px; }
+.cx-lote-regioes .cx-lote-cab { margin-top: 6px; }
 .cx-lote-obs { grid-column: span 2; }
 .cx-lote-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cx-lote-barra > input { flex: 0 1 260px; margin: 0; }

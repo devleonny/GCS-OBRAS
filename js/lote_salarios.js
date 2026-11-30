@@ -18,7 +18,7 @@ const TIPOS_LOTE_FIN = {
     SALARIOS: { titulo: 'Lote de Salários', nome: 'Salários', rh: true, explica: 'Lance a folha de uma vez.' },
     // diaria (26/11/2026): valor = valor diário × dias úteis (cabeçalho), e cada linha pode ter os seus.
     ALIMENTACAO: { titulo: 'Lote de Vale Refeição', nome: 'Vale Refeição', rh: false, diaria: true, valorDia: 28, explica: 'Lance o vale refeição de todos de uma vez: valor diário × dias úteis.' },
-    TRANSPORTE: { titulo: 'Lote de Transporte', nome: 'Transporte', rh: false, diaria: true, valorDia: null, explica: 'Lance o vale-transporte de todos de uma vez: valor diário × dias úteis.' }
+    TRANSPORTE: { titulo: 'Lote de Transporte', nome: 'Transporte', rh: false, diaria: true, valorDia: null, regioes: true, explica: 'Lance o vale-transporte de todos de uma vez: valor por dia da região × dias úteis.' }
 }
 const tipoSal = () => TIPOS_LOTE_FIN[estadoLoteSal.tipo] || TIPOS_LOTE_FIN.SALARIOS
 const tituloPadraoSal = ym => `${tipoSal().nome} ${mesSal(ym)}`
@@ -35,8 +35,17 @@ function diasUteisSal(ym) {
     return uteis
 }
 const vazioSal = v => v === null || v === undefined || v === ''
-const valorDiaDaLinhaSal = i => vazioSal(i.valor_dia) ? estadoLoteSal.cabecalho.valor_dia : i.valor_dia
-const diasDaLinhaSal = i => vazioSal(i.dias) ? estadoLoteSal.cabecalho.dias : i.dias
+// Transporte (30/11/2026): o valor por dia é o da região (cidade) da pessoa, memorizado de um lote para o outro
+// (fin_transporte_regioes). O lote guarda a foto em cabecalho.regioes; os de antes não têm e seguem sem região.
+const regioesSal = () => estadoLoteSal.cabecalho.regioes || null
+function regiaoSal(cidade, estado) {
+    const limpo = String(cidade || '').replace(/\(.*?\)/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()
+    return limpo ? [limpo, String(estado || '').trim().toUpperCase()].filter(Boolean).join('/') : null
+}
+const valorDiaDoLoteSal = i => regioesSal() ? regioesSal()[i.regiao] ?? null : estadoLoteSal.cabecalho.valor_dia
+const valorDiaDaLinhaSal = i => vazioSal(i.valor_dia) ? valorDiaDoLoteSal(i) : i.valor_dia
+const diasDoLoteSal = () => vazioSal(estadoLoteSal.cabecalho.dias) && regioesSal() ? diasUteisSal(estadoLoteSal.competencia) : estadoLoteSal.cabecalho.dias
+const diasDaLinhaSal = i => vazioSal(i.dias) ? diasDoLoteSal() : i.dias
 // Linha com valor diário e dias (dela ou do lote): o valor é a conta. Sem um dos dois, fica o valor digitado.
 const calculadaSal = i => diariaSal() && !vazioSal(valorDiaDaLinhaSal(i)) && !vazioSal(diasDaLinhaSal(i))
 function calcularLinhaSal(i) {
@@ -124,11 +133,16 @@ async function telaLotesSalarios(tipo = 'SALARIOS') {
 // ---------------- abrir / montar
 
 function linhaDaPessoaSal(p, cab) {
-    const valor = Number(p.ultimo_valor) || Number(p.salario_rh) || 0
+    const valor = cab.regioes ? 0 : Number(p.ultimo_valor) || Number(p.salario_rh) || 0
+    const regiao = regiaoSal(p.cidade, p.estado)
+    const doLote = cab.regioes?.[regiao] ?? null
+    // Transporte: marcado só quem recebeu no último lote lançado; o valor
+    // próprio, diferente do da região, fica memorizado da linha dele.
+    const proprio = Number(p.anterior?.valor_dia) > 0 && Number(p.anterior.valor_dia) !== Number(doLote) ? Number(p.anterior.valor_dia) : null
     return {
         // Vale refeição / transporte: todos entram (o valor vem do valor diário × dias, que pode chegar depois).
-        chave: novaChaveSal(), incluir: diariaSal() || valor > 0, cliente_id: p.cliente_id, nome: p.nome, documento: p.documento || '',
-        valor_dia: null, dias: null,
+        chave: novaChaveSal(), incluir: cab.regioes ? Boolean(p.anterior?.recebeu) : diariaSal() || valor > 0, cliente_id: p.cliente_id, nome: p.nome, documento: p.documento || '',
+        valor_dia: cab.regioes ? proprio : null, dias: null, regiao,
         app: p.ultimo_app || cab.app, conta_id: p.ultima_conta || null, categoria_id: estadoLoteSal.categoriaSalario,
         valor, vencimento: null, departamento: null, rateio_modo: null, rateio: [], forma_pagamento: p.ultima_forma || cab.forma_pagamento || null,
         chave_pix: p.chave_pix || null, observacao: null
@@ -171,7 +185,8 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
             const cab = {
                 vencimento: quintoDiaUtilSal(competencia), app: modaSal(base.pessoas.map(p => p.ultimo_app)) || op.empresas[0]?.app || null,
                 conta_id: null, forma_pagamento: modaSal(base.pessoas.map(p => p.ultima_forma)), categoria_id: base.categoria_salario_id, observacao: null,
-                valor_dia: diariaSal() ? tipoSal().valorDia : null, dias: diariaSal() ? diasUteisSal(competencia) : null
+                valor_dia: diariaSal() ? tipoSal().valorDia : null, dias: diariaSal() ? diasUteisSal(competencia) : null,
+                ...(tipoSal().regioes ? { regioes: { ...(base.regioes || {}) } } : {})
             }
             let itens
             if (copiarDe) {
@@ -183,6 +198,25 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
                 if (diariaSal()) {
                     cab.dias = diasUteisSal(competencia)
                     if (vazioSal(cab.valor_dia)) cab.valor_dia = tipoSal().valorDia
+                }
+                // Transporte: só as pessoas vêm do lote copiado; o valor por dia é o memorizado hoje.
+                if (tipoSal().regioes) {
+                    const pelaRegiao = Boolean(fonte.cabecalho?.regioes)
+                    cab.regioes = { ...(base.regioes || {}) }
+                    cab.valor_dia = null
+                    const recebia = i => i.incluir !== false && Number(i.valor) > 0 && (pelaRegiao || !vazioSal(i.valor_dia) || !vazioSal(i.dias))
+                    const linhas = new Map()
+                    for (const i of fonte.itens || []) {
+                        const chave = String(i.cliente_id || i.nome)
+                        if (!linhas.has(chave) || (recebia(i) && !recebia(linhas.get(chave)))) linhas.set(chave, i)
+                    }
+                    itens = [...linhas.values()].map(i => {
+                        const p = base.pessoas.find(x => String(x.cliente_id) === String(i.cliente_id))
+                        const regiao = i.regiao || regiaoSal(p?.cidade, p?.estado)
+                        const antes = fonte.cabecalho?.regioes?.[regiao]
+                        const proprio = !vazioSal(i.valor_dia) && Number(i.valor_dia) !== Number(cab.regioes[regiao]) && Number(i.valor_dia) !== Number(antes)
+                        return { ...i, chave: novaChaveSal(), vencimento: null, dias: null, regiao, valor: 0, incluir: recebia(i), valor_dia: proprio ? i.valor_dia : null }
+                    })
                 }
             } else {
                 itens = base.pessoas.map(p => linhaDaPessoaSal(p, cab))
@@ -250,9 +284,10 @@ function desenharLoteSal() {
                 <small>Vale para as linhas sem data própria. Sugestão: 5º dia útil.</small></label>
             <label class="fis-campo cx-lote-obs"><span>Observação principal</span><input class="fis-input" name="observacao" maxlength="500" value="${escFin(cab.observacao || '')}" oninput="editarCabLoteSal(this)">
                 <small>Vale para as linhas sem observação própria.</small></label>
-            ${diariaSal() ? `
+            ${diariaSal() && !cab.regioes ? `
             <label class="fis-campo"><span>Valor diário</span><input class="fis-input fis-num" type="number" min="0" step="0.01" name="valor_dia" value="${escFin(cab.valor_dia ?? '')}" onchange="editarCabLoteSal(this)">
-                <small>Vale para quem não tem valor próprio na linha.</small></label>
+                <small>Vale para quem não tem valor próprio na linha.</small></label>` : ''}
+            ${diariaSal() ? `
             <label class="fis-campo"><span>Dias úteis</span><input class="fis-input fis-num" type="number" min="0" max="31" step="1" name="dias" value="${escFin(cab.dias ?? '')}" onchange="editarCabLoteSal(this)">
                 <small>${e.competencia ? `${mesSal(e.competencia)} tem ${diasUteisSal(e.competencia)} (seg–sex, sem feriados).` : ''} Vale para quem não tem dias próprios.</small></label>` : ''}
             <label class="fis-campo"><span>Forma de pagamento</span>
@@ -263,13 +298,14 @@ function desenharLoteSal() {
             <label class="fis-campo"><span>Conta que paga (${escFin(app)})</span>
                 <select class="fis-input" data-conta-app="${escFin(app)}" onchange="editarContaAppLoteSal(this)">${opcoesContasFin(op.contas, app, contaDoApp(app))}</select></label>`).join('')}
         </div>
+        ${blocoRegioesSal()}
         <div class="cx-lote-barra">
             <input type="search" class="fis-input" placeholder="Filtrar por nome ou CPF…" value="${escFin(e.filtro)}" oninput="estadoLoteSal.filtro = this.value; filtrarLoteSal()">
             <button type="button" class="fis-mini" onclick="marcarTodasLoteSal(true)">Marcar todas</button>
             <button type="button" class="fis-mini" onclick="marcarTodasLoteSal(false)">Desmarcar todas</button>
             ${tipoSal().rh ? `<button type="button" class="fis-mini" title="Nas linhas marcadas, valor = salário cadastrado no RH" onclick="valoresLoteSal('rh')">Valor = salário do RH</button>` : ''}
             ${diariaSal()
-            ? `<button type="button" class="fis-mini" title="Nas linhas marcadas, apaga o valor diário e os dias próprios: voltam aos do lote" onclick="voltarAoLoteSal()">Todos com o valor e os dias do lote</button>`
+            ? `<button type="button" class="fis-mini" title="Nas linhas marcadas, apaga o valor diário e os dias próprios: voltam aos do lote" onclick="voltarAoLoteSal()">Todos com o valor ${e.cabecalho.regioes ? 'da região' : 'do lote'} e os dias do lote</button>`
             : `<button type="button" class="fis-mini" title="Nas linhas marcadas, valor = último valor lançado para a pessoa" onclick="valoresLoteSal('ultimo')">Valor = último pago</button>`}
             <button type="button" class="fis-mini" title="Nas linhas marcadas, tira o rateio feito à mão: volta ao fixo da pessoa ou ao automático pelos chamados de ${escFin(mesSal(e.competencia))}" onclick="rateioAutomaticoLoteSal()">Rateio automático</button>
             <div class="fin-escolha cx-lote-busca">
@@ -280,7 +316,7 @@ function desenharLoteSal() {
         <div class="fis-tabela-rolagem cx-lote-rolagem">
             <table class="fis-tabela cx-lote-tabela">
                 <thead><tr>
-                    <th></th><th>Pessoa</th>${tipoSal().rh ? '<th class="fis-num">Salário RH</th>' : ''}<th class="fis-num">Último pago</th>${diariaSal() ? '<th class="fis-num">Valor diário</th><th class="fis-num">Dias</th>' : ''}<th class="fis-num">Valor</th>
+                    <th></th><th>Pessoa</th>${tipoSal().rh ? '<th class="fis-num">Salário RH</th>' : ''}${e.cabecalho.regioes ? '<th>Região</th>' : '<th class="fis-num">Último pago</th>'}${diariaSal() ? '<th class="fis-num">Valor diário</th><th class="fis-num">Dias</th>' : ''}<th class="fis-num">Valor</th>
                     <th>Empresa</th><th>Categoria</th><th>Rateio</th><th>Vencimento</th><th>Observação</th><th>Fatura</th><th></th>
                 </tr></thead>
                 <tbody data-linhas-lote>${e.itens.map(linhaLoteSal).join('')}</tbody>
@@ -288,6 +324,43 @@ function desenharLoteSal() {
         </div>`
     desenharPainelLoteSal()
     filtrarLoteSal()
+}
+
+// Valor por dia de cada região (cidade) das pessoas do lote. Mudou aqui: fica memorizado para os próximos lotes.
+function blocoRegioesSal() {
+    const regioes = regioesSal()
+    if (!regioes) return ''
+    const contagem = new Map()
+    for (const i of estadoLoteSal.itens) if (i.regiao) contagem.set(i.regiao, (contagem.get(i.regiao) || 0) + 1)
+    const nomes = [...contagem.keys()].sort((a, b) => contagem.get(b) - contagem.get(a) || a.localeCompare(b))
+    if (!nomes.length) return ''
+    return `
+        <div class="cx-lote-regioes"><b>Transporte por dia em cada região</b>
+            <small>Fica memorizado para os próximos lotes. Vale para quem não tem valor diário próprio na linha.</small>
+            <div class="cx-lote-cab">${nomes.map(n => `
+                <label class="fis-campo"><span>${escFin(n)}</span><input class="fis-input fis-num" type="number" min="0" step="0.01" placeholder="sem valor" data-regiao="${escFin(n)}" value="${escFin(regioes[n] ?? '')}" onchange="editarRegiaoSal(this)">
+                    <small>${contagem.get(n)} ${contagem.get(n) === 1 ? 'pessoa' : 'pessoas'}</small></label>`).join('')}</div>
+        </div>`
+}
+
+async function editarRegiaoSal(input) {
+    const regiao = input.dataset.regiao
+    const valor = Number(input.value) > 0 ? Math.round(Number(input.value) * 100) / 100 : null
+    const regioes = regioesSal()
+    if (valor == null) delete regioes[regiao]
+    else regioes[regiao] = valor
+    for (const i of estadoLoteSal.itens.filter(x => x.regiao === regiao && vazioSal(x.valor_dia) && !pagaSal(x))) {
+        // Região sem valor: a linha fica em branco.
+        if (valor == null) i.valor = 0
+        calcularLinhaSal(i)
+    }
+    desenharLoteSal()
+    agendarSalvarLoteSal()
+    try {
+        await apiFin('salarios/regiao', { tipo: estadoLoteSal.tipo, regiao, valor })
+    } catch (err) {
+        popup({ mensagem: `O valor da região vale neste lote, mas não ficou memorizado: ${mensagemErroEst(err)}` })
+    }
 }
 
 function linhaLoteSal(i) {
@@ -302,10 +375,10 @@ function linhaLoteSal(i) {
             <td><input type="checkbox" name="incluir" aria-label="Lançar ${escFin(i.nome)}" ${i.incluir ? 'checked' : ''} ${trava} onchange="editarLinhaLoteSal(this)"></td>
             <td class="cx-lote-pessoa"><b>${escFin(i.nome || '—')}</b><small>${escFin([p.cargo, cpf ? `CPF ${cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')}` : ''].filter(Boolean).join(' · '))}</small></td>
             ${tipoSal().rh ? `<td class="fis-num">${p.salario_rh != null ? dinheiro(p.salario_rh) : '—'}</td>` : ''}
-            <td class="fis-num">${p.ultimo_valor != null ? `${dinheiro(p.ultimo_valor)}<small>${escFin(dataFin(p.ultimo_vencimento))}</small>` : '—'}</td>
+            ${e.cabecalho.regioes ? `<td>${escFin(i.regiao || '—')}</td>` : `<td class="fis-num">${p.ultimo_valor != null ? `${dinheiro(p.ultimo_valor)}<small>${escFin(dataFin(p.ultimo_vencimento))}</small>` : '—'}</td>`}
             ${diariaSal() ? `
-            <td class="fis-num"><input class="fis-input fis-num" type="number" min="0" step="0.01" name="valor_dia" value="${escFin(i.valor_dia ?? '')}" placeholder="${escFin(e.cabecalho.valor_dia ?? '')}" title="Em branco: o valor diário do lote" ${trava} oninput="editarLinhaLoteSal(this)"></td>
-            <td class="fis-num"><input class="fis-input fis-num cx-lote-dias" type="number" min="0" max="31" step="1" name="dias" value="${escFin(i.dias ?? '')}" placeholder="${escFin(e.cabecalho.dias ?? '')}" title="Em branco: os dias úteis do lote" ${trava} oninput="editarLinhaLoteSal(this)"></td>` : ''}
+            <td class="fis-num"><input class="fis-input fis-num" type="number" min="0" step="0.01" name="valor_dia" value="${escFin(i.valor_dia ?? '')}" placeholder="${escFin(valorDiaDoLoteSal(i) ?? '')}" title="Em branco: o valor diário ${e.cabecalho.regioes ? 'da região' : 'do lote'}" ${trava} oninput="editarLinhaLoteSal(this)"></td>
+            <td class="fis-num"><input class="fis-input fis-num cx-lote-dias" type="number" min="0" max="31" step="1" name="dias" value="${escFin(i.dias ?? '')}" placeholder="${escFin(diasDoLoteSal() ?? '')}" title="Em branco: os dias úteis do lote" ${trava} oninput="editarLinhaLoteSal(this)"></td>` : ''}
             <td class="fis-num"><input class="fis-input fis-num" type="number" min="0" step="0.01" name="valor" value="${Number(i.valor) || ''}" ${trava} ${calculadaSal(i) ? 'readonly title="Valor diário × dias"' : ''} oninput="editarLinhaLoteSal(this)"></td>
             <td><select class="fis-input" name="app" ${trava} onchange="editarLinhaLoteSal(this)">${(e.op.empresas || []).filter(x => x.tipo !== 'SOCIO').map(x => `<option value="${escFin(x.app)}" ${x.app === i.app ? 'selected' : ''}>${escFin(x.app)}</option>`).join('')}</select></td>
             <td><select class="fis-input cx-lote-cat" name="categoria_id" ${trava} onchange="editarLinhaLoteSal(this)">${opcoesCategoriasFin(e.op.categorias || [], 'PAGAR', i.categoria_id)}</select></td>
@@ -550,7 +623,7 @@ function buscarPessoaLoteSal(input) {
 
 function adicionarPessoaLoteSal(p, botao) {
     const e = estadoLoteSal
-    const base = e.base.get(String(p.id)) || { cliente_id: String(p.id), nome: p.nome || p.razao_social, documento: p.cnpj, chave_pix: p.chave_pix }
+    const base = e.base.get(String(p.id)) || { cliente_id: String(p.id), nome: p.nome || p.razao_social, documento: p.cnpj, chave_pix: p.chave_pix, cidade: p.cidade, estado: p.estado }
     const linha = linhaDaPessoaSal(base, e.cabecalho)
     linha.incluir = true
     calcularLinhaSal(linha)
