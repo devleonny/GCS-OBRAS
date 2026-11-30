@@ -1317,7 +1317,6 @@ function criarLinhaOcorrencia(ocorrencia) {
 
         <div class="marca-print" aria-hidden="true">
             <img src="imagens/logo-gcs-quadrado.png" alt="">
-            <span>AC SOLUÇÕES</span>
         </div>
 
         
