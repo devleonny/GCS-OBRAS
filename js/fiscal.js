@@ -484,7 +484,7 @@ function criarLinhaNotaRecebida(d) {
             <td class="fin-centro">${escFis(d.participante_uf || '')}</td>
             <td class="fis-num">${d.valor_total != null ? dinheiro(d.valor_total) : ''}</td>
             <td class="fin-centro">${escFis(d.cfops || '')}</td>
-            ${celulaCfopEntradaFis(d)}
+            ${celulaCfopEntradaListaFis(d)}
             ${celulasImpostosTelaFis(IMPOSTOS_NFE_FIS, d)}
             <td class="fin-centro">${Number(d.itens) || ''}</td>
             <td class="fin-centro">${pend ? `<span class="fis-pendente">${pend}</span>` : ''}</td>
@@ -496,7 +496,7 @@ function criarLinhaNotaRecebida(d) {
 }
 
 // CFOP de entrada: o gravado no lançamento ou, antes dele, a sugestão guardada pelo servidor (azul, em itálico).
-const celulaCfopEntradaFis = d => d.cfop_entrada_sugerido
+const celulaCfopEntradaListaFis = d => d.cfop_entrada_sugerido
     ? `<td class="fin-centro fis-cfop-sugerido" title="Sugestão: ainda não gravado (grava ao lançar a nota)">${escFis(d.cfop_entrada || '')}</td>`
     : `<td class="fin-centro">${escFis(d.cfop_entrada || '')}</td>`
 
@@ -823,7 +823,7 @@ function criarLinhaItemRecebido(d) {
             <td class="fis-num">${d.valor_total != null ? dinheiro(d.valor_total) : ''}</td>
             <td class="fis-num">${d.valor_nota != null ? dinheiro(d.valor_nota) : ''}</td>
             <td class="fin-centro">${escFis(d.cfop || '')}</td>
-            ${celulaCfopEntradaFis(d)}
+            ${celulaCfopEntradaListaFis(d)}
             ${celulasImpostosTelaFis(IMPOSTOS_NFE_FIS, d)}
             <td>${etiquetaFis(VINCULO_ITEM_FIS, d.vinculo)}</td>
             <td class="fin-obs" title="${gcs}"><span class="fin-obs-txt">${gcs}</span></td>
