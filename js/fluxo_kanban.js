@@ -6,6 +6,8 @@
 //   Compras: notas recebidas do Fiscal (vw_fiscal_documentos, direção entrada), etapa calculada aqui.
 // Período padrão: 30 dias (pela data do pedido / emissão). Desde 14/11/2026 o quadro mostra só o que está no
 // período do filtro (os botões "+N parados" saíram a pedido). As tabelas seguem com tudo.
+// Vendas e Serviços (30/11/2026): a data do cartão é a da entrada na coluna (data_etapa / data_etapa_servico /
+// faturado_em da vw_fluxo_itens); as filas de trabalho (sempre) ignoram o período.
 
 const QUADROS_FLUXO = {
     vendas: {
@@ -27,7 +29,8 @@ const QUADROS_FLUXO = {
         novo: true,
         colunas: [['pedido', 'Pedidos'], ['requisicao', 'Requisição'], ['separado', 'Separado'],
             ['faturado', 'Faturado'], ['entregue', 'Entregue'], ['concluido', 'Concluído']],
-        finais: ['concluido']
+        finais: ['concluido'],
+        sempre: ['separado']
     },
     // Fluxo de Serviços novo (19/11/2026, a pedido; gcs migrations/fluxo-servicos-novo-*.sql): mesmos itens do
     // de Vendas. "Pedidos" é o MESMO cartão nos dois quadros (quem pescar primeiro leva o valor; o que sobrar
@@ -42,7 +45,8 @@ const QUADROS_FLUXO = {
         servico: true,
         colunas: [['pedido', 'Pedidos'], ['concluido', 'A faturar'], ['preparacao', 'Em preparação'],
             ['faturado', 'Faturado'], ['recebido', 'Recebido']],
-        finais: ['recebido']
+        finais: ['recebido'],
+        sempre: ['concluido', 'preparacao']
     },
     compras: {
         titulo: 'Fluxo de Compras',
@@ -152,7 +156,7 @@ function cartoesFluxo(quadro, linhas) {
         return linhas.filter(d => !d.excluido).map(d => ({ ...d, empresa: d.app, etapa: etapaCompraFluxo(d), data: d.dia, desde: d.dia })).filter(c => c.etapa)
     if (QUADROS_FLUXO[quadro]?.servico) return cartoesServicoFluxo(linhas)
     if (QUADROS_FLUXO[quadro]?.novo)
-        return linhas.map(c => ({ ...c, data: c.data, desde: c.data }))
+        return linhas.map(c => ({ ...c, data: c.data_etapa || c.data, desde: c.data_etapa || c.data }))
     const desde = {
         faturado: c => c.data_faturamento, entrega: c => c.data_saida, entregue: c => c.data_entrega
     }
@@ -165,9 +169,11 @@ function cartoesFluxo(quadro, linhas) {
 // Distribui nas colunas: no período (pela data) ou, se a coluna está em aberto, "parado" (mais antigo).
 // Colunas finais só mostram o período. busca: cliente, ORC, pedido, NF, cidade, fornecedor.
 // soRecorrentes (Fluxo de Serviços): só os cartões previstos e os gerados por nota recorrente.
-function colunasFluxo(quadro, cartoes, { periodo = 30, busca = '', empresa = '', soRecorrentes = false, hoje = dataServidor() } = {}) {
+function colunasFluxo(quadro, cartoes, { periodo: periodoFiltro = 30, busca = '', empresa = '', soRecorrentes = false, hoje = dataServidor() } = {}) {
     const config = QUADROS_FLUXO[quadro]
     const termo = normalFluxo(busca).trim()
+    // Mais recente em cima; no Faturado vale a emissão da nota, com a hora.
+    const ordem = (c, etapa) => String((etapa === 'faturado' && c.faturado_em) || c.data || '')
     const daEmpresa = c => !empresa || (empresa === '-' ? !c.empresa : c.empresa === empresa)
     const daRecorrencia = c => !soRecorrentes || c.recorrente || String(c.origem || '').toUpperCase() === 'RECORRENCIA'
     const combina = c => daEmpresa(c) && daRecorrencia(c) &&(!termo || normalFluxo([c.contrato, c.departamento, c.cliente, c.cidade, c.numero_pedido, c.participante_nome, c.numero,
@@ -175,7 +181,8 @@ function colunasFluxo(quadro, cartoes, { periodo = 30, busca = '', empresa = '',
         ...(Array.isArray(c.notas) ? c.notas.map(n => n.n_nota) : [])].join(' ')).includes(termo))
     return config.colunas.map(([etapa, titulo]) => {
         const daEtapa = cartoes.filter(c => c.etapa === etapa && combina(c))
-            .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))
+            .sort((a, b) => ordem(b, etapa).localeCompare(ordem(a, etapa)))
+        const periodo = config.sempre?.includes(etapa) ? 0 : periodoFiltro
         const limite = periodo === -1 ? 0 : periodo  // Hoje: 0 dia
         const noPeriodo = periodo ? daEtapa.filter(c => (diasDesdeFluxo(c.data, hoje) ?? 0) <= limite) : daEtapa
         const parados = periodo && !config.finais.includes(etapa) ? daEtapa.filter(c => (diasDesdeFluxo(c.data, hoje) ?? 0) > limite) : []
@@ -329,7 +336,7 @@ function renderizarFluxo() {
             <section class="fluxo-coluna ${col.final ? 'final' : ''}" data-etapa="${col.etapa}" ${soltar}>
                 <header class="fluxo-coluna-topo">
                     <b>${col.titulo}</b>
-                    <small>${total ? `${total} registro(s)${col.valor ? ` · ${reaisFluxo(col.valor)}` : ''}` : 'Nenhum registro no período'}</small>
+                    <small>${total ? `${total} registro(s)${col.valor ? ` · ${reaisFluxo(col.valor)}` : ''}` : QUADROS_FLUXO[quadro].sempre?.includes(col.etapa) ? 'Nenhum registro' : 'Nenhum registro no período'}</small>
                 </header>
                 ${novo && col.etapa === colunaEmissaoFluxo(quadro) ? `
                     <button type="button" class="fluxo-faturar-todas" onclick="faturarTodasFluxo()"
@@ -1067,7 +1074,8 @@ function cartoesServicoFluxo(linhas) {
     const hoje = hojeIsoFluxo()
     const cartoes = []
     for (const l of linhas) {
-        const c = { ...l, etapa_item: l.etapa, etapa: l.etapa_servico || 'pedido', desde: l.data }
+        const data = l.data_etapa_servico || l.data
+        const c = { ...l, etapa_item: l.etapa, etapa: l.etapa_servico || 'pedido', data, desde: data }
         // Venda + serviço com nota (Faturado/Recebido): aqui vale só a NFS-e (vw_fluxo_itens.valor_servico,
         // 24/11/2026, a pedido). Sem NFS-e ligada, fica o valor do cartão com o aviso.
         if (l.valor_servico != null) {
