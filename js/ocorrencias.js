@@ -2096,6 +2096,8 @@ function definirAtrasadosOcorrencias(valor) {
 
     if (valor) {
         regrasStatus.push(...regrasNaoTerminado('atrasados_status'))
+        // ORÇAMENTO CRIADO não tem prazo (o limite é a própria data de criação): nunca conta como atrasado.
+        if (valor == 'Sim') regrasStatus.push({ op: '!=', value: 'ORÇAMENTO CRIADO', origem: 'atrasados_status' })
         regrasPrazo.push({ op: valor == 'Sim' ? '<d' : '>=d', value: hoje, origem: 'atrasados_data' })
     }
 
