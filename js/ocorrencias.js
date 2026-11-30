@@ -2082,7 +2082,7 @@ function definirDataOcorrencias(tipo, valor) {
 }
 
 // Atrasado = data limite (dtCorrecaoFinal; o snapshot usa a inicial quando não há final)
-// de ontem para trás, e ainda não terminado. Mesma regra de vw_correcoes_atrasadas_por_usuario.
+// de ontem para trás, e ainda não terminado. Mesma regra de vw_correcoes_responsavel.
 // A data vai como AAAA-MM-DD: assim o servidor compara só a data. Com DD/MM/AAAA ele comparava
 // em milissegundos (meia-noite UTC x meia-noite local) e as correções de hoje entravam como atrasadas.
 function definirAtrasadosOcorrencias(valor) {
@@ -2096,8 +2096,8 @@ function definirAtrasadosOcorrencias(valor) {
 
     if (valor) {
         regrasStatus.push(...regrasNaoTerminado('atrasados_status'))
-        // ORÇAMENTO CRIADO não tem prazo (o limite é a própria data de criação): nunca conta como atrasado.
-        if (valor == 'Sim') regrasStatus.push({ op: '!=', value: 'ORÇAMENTO CRIADO', origem: 'atrasados_status' })
+        // Etapas de espera não têm tarefa com prazo: nunca contam como atrasadas.
+        if (valor == 'Sim') regrasStatus.push(...['ORÇAMENTO CRIADO', 'REPROVADO', 'POC'].map(value => ({ op: '!=', value, origem: 'atrasados_status' })))
         regrasPrazo.push({ op: valor == 'Sim' ? '<d' : '>=d', value: hoje, origem: 'atrasados_data' })
     }
 
