@@ -106,6 +106,7 @@ function telaConciliacaoFin() {
 }
 
 async function telaContasConc(todas = false) {
+    estadoConc.todas = todas
     overlayAguarde()
     try {
         const dados = await apiFin('conciliacao/contas', { todas })
@@ -325,6 +326,16 @@ async function lerArquivosOfxConc(lista) {
     if (!r) return
     for (const [i, res] of r.resultados.entries()) arquivosConc.push({ ...res, texto: lidos[i].texto })
     desenharResultadosConc()
+    if (r.resultados.some(res => res.conta_bancaria_id && !res.erro)) await atualizarTelaPorTrasConc()
+}
+
+// Depois de importar, a tela por trás do popup (lista de contas ou a conciliação aberta) se atualiza sozinha;
+// o popup de importação continua aberto.
+async function atualizarTelaPorTrasConc() {
+    if (estadoConc.conta && document.querySelector('[data-conciliar]')) return telaConciliarConc().catch(() => { })
+    if (document.querySelector('.cc-tela')) return telaContasConc(Boolean(estadoConc.todas)).catch(() => { })
+    // Popup minimizado e o usuário em outra tela: não troca a tela dele, só renova as contas (para ligar conta nova).
+    try { contasConcCache = await apiFin('conciliacao/contas', { todas: Boolean(estadoConc.todas) }) } catch { }
 }
 
 function desenharResultadosConc() {
@@ -363,7 +374,7 @@ async function reenviarDesconhecidosConc(contaId, so = null) {
     const r = await acaoConc('importar', { conta_bancaria_id: contaId, arquivos: alvo.map(({ a }) => ({ nome: a.arquivo, texto: a.texto })) })
     if (!r) return
     r.resultados.forEach((res, j) => { arquivosConc[alvo[j].i] = { ...res, texto: alvo[j].a.texto } })
-    await telaContasConc().catch(() => { })
+    await atualizarTelaPorTrasConc()
     desenharResultadosConc()
 }
 
