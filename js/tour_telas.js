@@ -30,7 +30,7 @@ const TOUR_OCORRENCIAS = [
     {
         alvo: noChamadoTour('.div-linha > .bloco-linha:first-child'),
         titulo: 'Cartão principal',
-        texto: '<p>Unidade, endereço, descrição, quem criou, gestor responsável, empresa, tipo, sistema, prioridade, anexos e fotos do chamado.</p>'
+        texto: '<p>Unidade, endereço, descrição, quem criou, gestor responsável, empresa, serviço, anexos e fotos do chamado.</p>'
     },
     {
         alvo: noChamadoTour('.arvore-orcamentos'),

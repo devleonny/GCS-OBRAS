@@ -9,7 +9,9 @@ async function montarOS(idOcorrencia) {
 
     const ocorrencia = await recuperarDado('dados_ocorrencias', idOcorrencia) || {}
     const cliente = await recuperarDado('clientes', ocorrencia?.unidade) || {}
-    const { tipo, sistema, prioridade, nomesStatus } = ocorrencia?.snapshots || {}
+    const { nomesStatus } = ocorrencia?.snapshots || {}
+    // Serviço, Sistemas (tags) e prioridade 1 a 5 vêm da view (gcs migrations/classificacao-antiga.sql).
+    const { servico, sistemas, prioridade_nivel } = await recuperarDado('vw_dados_ocorrencias', idOcorrencia).catch(() => null) || {}
 
     const labelTipoCorrecao = (nomesStatus || [])
         .filter(st => !String(st || '').includes('PAGAMENTO DE PARCEIRO'))
@@ -72,8 +74,8 @@ async function montarOS(idOcorrencia) {
 
                 <div class="vertical">
                     ${modelo('Status Ocorrência', labelTipoCorrecao)}
-                    ${modelo('Prioridade', prioridade)}
-                    ${modelo('Tipo Ocorrência', tipo)}
+                    ${modelo('Prioridade', prioridade_nivel ? `${prioridade_nivel} · ${(typeof NIVEIS_PRIORIDADE === 'object' ? NIVEIS_PRIORIDADE[prioridade_nivel]?.nome : '') || ''}` : '')}
+                    ${modelo('Serviço', servico)}
                     ${modelo('Data/Hora da Abertura', ocorrencia.data_registro)}
                 </div>
 
@@ -86,7 +88,7 @@ async function montarOS(idOcorrencia) {
                 </div>
 
                 <div class="vertical">
-                    ${modelo('Sistema', sistema)}
+                    ${modelo('Sistemas', sistemas)}
                     ${modelo('Criado por', ocorrencia?.usuario)}
                 </div>
 

@@ -770,9 +770,9 @@ async function abrirChamadoPagamento(id) {
             ${campo('Data solicitação', chamado.data_solicitacao ? texto(conversorDt(chamado.data_solicitacao)) : '')}
             ${campo('Data registro', texto(chamado.data_registro))}
             ${campo('Empresa', texto(chamado.empresa))}
-            ${campo('Tipo', texto(chamado.tipo))}
-            ${campo('Sistema', texto(chamado.sistema))}
-            ${campo('Prioridade', texto(chamado.prioridade))}
+            ${campo('Serviço', texto(chamado.servico))}
+            ${campo('Sistemas', texto(chamado.sistemas))}
+            ${campo('Prioridade', texto(chamado.prioridade_nivel ? String(chamado.prioridade_nivel) : ''))}
             ${campo('Vinculados', texto(vinculados.join(', ')))}
             ${campo('Anexos', anexos ? `<div class="local-anexos">${anexos}</div>` : '<small>Sem anexos</small>')}
             ${fotos ? campo('Fotos', `<div class="fotos">${fotos}</div>`) : ''}

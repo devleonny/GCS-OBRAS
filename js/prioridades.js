@@ -464,3 +464,90 @@ function receberPrioridade() {
         }
     }, 400)
 }
+
+// ---------- Na correção (30/11/2026): a pessoa marca a prioridade do fluxo ao lançar a correção ----------
+// Vem marcada a atual; a sugestão sai do prazo digitado no próprio formulário (só sugestão: nada é marcado sozinho).
+// Ao salvar, vai para o fluxo (aba) da correção, com "Na correção" no histórico.
+function sugestaoPrioridadePorPrazo(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
+    const dias = Math.round((new Date(`${iso}T00:00:00`) - hoje) / 864e5)
+    return dias <= 0 ? 1 : dias <= 2 ? 2 : dias <= 7 ? 3 : dias <= 15 ? 4 : 5
+}
+
+async function campoPrioridadeCorrecaoHtml({ chamado, aba }) {
+    if (!veSeloPrioridade() || !chamado) return ''
+    try { await consultarPrioridades([chamado], []) } catch (err) { console.error('[PRIORIDADES]', err) }
+    if (!estadoPrioridades.pode) return ''
+    const atual = aba ? estadoPrioridades.abas.get(chavePrioridade(chamado, aba))?.manual ?? null : null
+    const botoes = [1, 2, 3, 4, 5].map(n => {
+        const vagas = textoVagasPrioridade(n)
+        return `<button type="button" class="prio-corr-op nivel-${n}${atual === n ? ' escolhida' : ''}" data-nivel="${n}"
+            title="${NIVEIS_PRIORIDADE[n].nome}${vagas ? ` · ${vagas}` : ''}" onclick="escolherPrioridadeCorrecao(this)">
+            ${barrasPrioridade(n)}<b>${n}</b></button>`
+    }).join('')
+    return `
+        <div class="prio-correcao" data-prio-atual="${atual ?? ''}" data-prio-escolha="${atual ?? ''}">
+            <div class="prio-corr-opcoes">
+                ${botoes}
+                <button type="button" class="prio-corr-op prio-corr-sem${atual == null ? ' escolhida' : ''}" data-nivel="" onclick="escolherPrioridadeCorrecao(this)">Sem</button>
+            </div>
+            <small class="prio-corr-sugestao" hidden></small>
+        </div>`
+}
+
+function escolherPrioridadeCorrecao(botao) {
+    const campo = botao.closest('.prio-correcao')
+    campo.dataset.prioEscolha = botao.dataset.nivel
+    campo.querySelectorAll('.prio-corr-op').forEach(b => b.classList.toggle('escolhida', b === botao))
+}
+
+function atualizarSugestaoPrioridade(painel) {
+    const campo = painel?.querySelector('.prio-correcao')
+    if (!campo) return
+    const iso = painel.querySelector('[name="dtCorrecaoFinal"]')?.value || painel.querySelector('[name="dtCorrecao"]')?.value
+    const n = sugestaoPrioridadePorPrazo(iso)
+    campo.querySelectorAll('.prio-corr-op').forEach(b => b.classList.toggle('sugerida', n != null && b.dataset.nivel === String(n)))
+    const aviso = campo.querySelector('.prio-corr-sugestao')
+    aviso.hidden = n == null
+    if (n != null) aviso.innerHTML = `Sugestão pelo prazo: <b>${n} · ${NIVEIS_PRIORIDADE[n].nome}</b> (é só sugestão: escolha acima)`
+}
+
+// O prazo do formulário muda a sugestão na hora.
+document.addEventListener('change', evento => {
+    if (!['dtCorrecao', 'dtCorrecaoFinal'].includes(evento.target?.name)) return
+    atualizarSugestaoPrioridade(evento.target.closest('.painel-padrao'))
+})
+
+function lerPrioridadeCorrecao(painel) {
+    const campo = painel?.querySelector('.prio-correcao')
+    if (!campo) return null
+    const valor = campo.dataset.prioEscolha
+    return { nivel: valor === '' ? null : Number(valor), mudou: valor !== campo.dataset.prioAtual }
+}
+
+// Depois de salvar a correção. Não segura a tela; cota cheia abre a escolha de qual vaga trocar.
+async function aplicarPrioridadeCorrecao(chamado, aba, nivel) {
+    try {
+        await chamarPrioridades('definir', { itens: [{ chamado, aba }], nivel, motivo: 'Na correção' })
+        receberPrioridade()
+    } catch (err) {
+        if (err.dados?.cota_cheia) return abrirTrocaPrioridadeFluxo(chamado, aba, err.dados)
+        if (/encerrado/i.test(err.message)) return // fluxo encerrado nesta correção: sem prioridade
+        popup({ mensagem: `A correção foi salva, mas a prioridade não: ${err.message}` })
+    }
+}
+
+async function abrirTrocaPrioridadeFluxo(chamado, aba, dados) {
+    await consultarPrioridades([chamado], []).catch(() => { })
+    const alvo = estadoPrioridades.abas.get(chavePrioridade(chamado, aba))
+        || { chamado, aba, nome: 'Novo fluxo', nivel: null, manual: null, encerrado: false }
+    if (!estadoPrioridades.abas.has(chavePrioridade(chamado, aba))) estadoPrioridades.abas.set(chavePrioridade(chamado, aba), alvo)
+    const id = popup({ titulo: `Prioridade · ${chamado}`, cor: '#fff', elemento: '<div class="prio-painel"></div>' })
+    const painel = document.getElementById(id)?.querySelector('.prio-painel')
+    if (!painel) return
+    painel.dados = { chamado, aba, alvo }
+    desenharPainelPrioridade(painel)
+    mostrarTrocaPrioridade(painel, dados)
+    historicoPainelPrioridade(painel)
+}

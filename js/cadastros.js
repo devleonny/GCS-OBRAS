@@ -3,9 +3,8 @@ const basesCadastro = {
     // Empresa (rede/grupo de clientes): foto que aparece nos clientes vinculados sem foto própria e
     // condição de pagamento que pré-preenche o pedido (js/condicao_pagamento.js).
     empresas: { titulo: 'Empresas', singular: 'Empresa', completo: true },
-    tipos: { titulo: 'Tipos', singular: 'Tipo' },
-    sistemas: { titulo: 'Sistemas', singular: 'Sistema' },
-    prioridades: { titulo: 'Prioridades', singular: 'Prioridade' },
+    // Serviço do chamado (30/11/2026): no lugar de Tipos, Sistemas e Prioridades antigos (o sistema virou tag).
+    servicos_chamado: { titulo: 'Serviços do chamado', singular: 'Serviço' },
     correcoes: {
         titulo: 'Correções', singular: 'Correção',
         campos: [

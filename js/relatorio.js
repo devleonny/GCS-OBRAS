@@ -28,8 +28,11 @@ const RELATORIOS_OC = {
             'Loja': { chave: 'cliente.nome' },
             'Cidade': { chave: 'cliente.cidade' },
             'Estado': { chave: 'cliente.estado' },
-            'Sistema': { chave: 'sistema' },
-            'Prioridade': { chave: 'prioridade' }
+            // Serviço, Sistemas (tags de sistema) e a prioridade 1 a 5 no lugar de Tipo, Sistema e Prioridade antigos
+            // (gcs migrations/classificacao-antiga.sql; os antigos ficam em chamados_classificacao_antiga).
+            'Serviço': { chave: 'servico' },
+            'Sistemas': { chave: 'sistemas' },
+            'Prioridade': { chave: 'prioridade_nivel', tipoPesquisa: 'valor' }
         }
     },
     relatorioCorrecoes: {
@@ -53,7 +56,9 @@ const RELATORIOS_OC = {
             'Loja': { chave: 'Loja' },
             'Cidade': { chave: 'Cidade' },
             'Estado': { chave: 'Estado' },
-            'Sistema': { chave: 'Sistema' }
+            'Serviço': { chave: 'Serviço' },
+            'Sistemas': { chave: 'Sistemas' },
+            'Prioridade': { chave: 'Prioridade' }
         }
     },
     relatorioPecas: {
@@ -226,7 +231,8 @@ async function criarLinhaRelatorio(ocorrencia) {
 
     const { id, snapshots, data_registro } = ocorrencia || {}
     const { nomesStatus, ultimaCorrecao } = snapshots || {}
-    const { cliente, empresa, tipo, prioridade, sistema } = ocorrencia || {}
+    const { cliente, empresa, servico, sistemas, prioridade_nivel } = ocorrencia || {}
+    const statusAtuais = [...new Set((Array.isArray(ultimaCorrecao) ? ultimaCorrecao : []).map(c => c?.nome).filter(Boolean))]
 
     const status = (Array.isArray(nomesStatus) ? nomesStatus : [nomesStatus])
         .filter(st => !vazioRel(st))
@@ -252,12 +258,13 @@ async function criarLinhaRelatorio(ocorrencia) {
         ${tdListaRel(datasAgendadas)}
         ${tdRel(ocorrencia?.usuario, 'rel-curta')}
         ${tdListaRel(executores, escaparAtributo, 'rel-curta')}
-        ${tdRel(tipo, 'rel-curta')}
+        ${tdRel(statusAtuais.join(', '), 'rel-curta')}
         ${tdRel(cliente?.nome, 'rel-curta')}
         ${tdRel(cliente?.cidade, 'rel-curta')}
         ${tdRel(cliente?.estado)}
-        ${tdRel(sistema, 'rel-curta')}
-        ${tdRel(prioridade)}
+        ${tdRel(servico, 'rel-curta')}
+        ${tdRel(sistemas, 'rel-curta')}
+        <td>${(n => n ? (typeof etiquetaPrioridade === 'function' ? etiquetaPrioridade(Number(n)) : String(n)) : '')(prioridade_nivel)}</td>
     `
 
     const loja = [cliente?.nome, [cliente?.cidade, cliente?.estado].filter(Boolean).join('/')].filter(Boolean).join(' — ')
@@ -266,9 +273,9 @@ async function criarLinhaRelatorio(ocorrencia) {
         ['Agendamentos', datasAgendadas],
         ['Solicitante', ocorrencia?.usuario],
         ['Executores', executores],
-        ['Tipo correção', tipo],
+        ['Serviço', servico],
         ['Loja', loja],
-        ['Sistema', sistema]
+        ['Sistemas', sistemas]
     ]) + tabelaCorrecoesRelatorio(ocorrencia?.correcoes)
 
     return { linha: `<tr class="fin-linha">${tds}</tr>`, detalhes }
@@ -408,7 +415,9 @@ async function criarLinhasCorrecoes(correcao) {
         ${tdRel(d['Loja'], 'rel-curta')}
         ${tdRel(d['Cidade'], 'rel-curta')}
         ${tdRel(d['Estado'])}
-        ${tdRel(d['Sistema'], 'rel-curta')}
+        ${tdRel(d['Serviço'], 'rel-curta')}
+        ${tdRel(d['Sistemas'], 'rel-curta')}
+        <td>${(n => n ? (typeof etiquetaPrioridade === 'function' ? etiquetaPrioridade(Number(n)) : String(n)) : '')(d['Prioridade'])}</td>
     `
     const loja = [d['Loja'], [d['Cidade'], d['Estado']].filter(Boolean).join('/')].filter(Boolean).join(' — ')
     const detalhes = camposDetalheRel([
@@ -417,7 +426,8 @@ async function criarLinhasCorrecoes(correcao) {
         ['Executor', d['Executor']],
         ['Técnico', d['Técnico']],
         ['Loja', loja],
-        ['Sistema', d['Sistema']]
+        ['Serviço', d['Serviço']],
+        ['Sistemas', d['Sistemas']]
     ]) + `<div class="rel-detalhe-texto"><small>Descrição</small><div>${d['Descrição'] || '—'}</div></div>`
 
     return { linha: `<tr class="fin-linha">${tds}</tr>`, detalhes }

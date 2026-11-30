@@ -214,8 +214,8 @@ function desenharDashChamados({ empresa, periodo, empresas, cliente, dados }) {
                 ${barrasDash(dados.sistemas, { total: dados.abertos })}
             </div>
             <div class="dash-card">
-                <h3>Chamados por tipo</h3>
-                ${barrasDash(dados.tipos, { total: dados.abertos })}
+                <h3>Chamados por serviço</h3>
+                ${barrasDash(dados.servicos, { total: dados.abertos })}
             </div>
         </section>
 

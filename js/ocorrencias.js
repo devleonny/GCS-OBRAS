@@ -1170,9 +1170,6 @@ function criarLinhaOcorrencia(ocorrencia) {
         contratos_vinculados,
         buscar_tecnico,
         empresa,
-        tipo,
-        sistema,
-        prioridade,
         servico,
         tags,
         gestor_responsavel
@@ -1347,9 +1344,6 @@ function criarLinhaOcorrencia(ocorrencia) {
                 ${modeloCampos('Data Registro', data_registro)}
                 ${modeloCampos('Empresa', empresa)}
                 ${modeloCampos('Serviço', servico ? escaparAtributo(servico) : 'Em branco')}
-                ${!servico && (tipo || sistema || prioridade)
-                    ? modeloCampos('Classificação antiga', `<small>${[tipo, sistema, prioridade].filter(Boolean).map(escaparAtributo).join(' · ')}</small>`)
-                    : ''}
                 ${modeloCampos('Anexos', divAnexos ? `<div id="anexos" class="local-anexos">${divAnexos || 'Sem anexos'}</div>` : 'Sem anexos')}
                 ${modeloCampos('Fotos', imagens ? imagensExistentes : 'Sem Imagens')}
             </div>
@@ -3011,6 +3005,10 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
         .map(([idAnexo, anexo]) => criarAnexoVisual(anexo.nome, anexo.link, `removerAnexo(this, '${idAnexo}', '${idOcorrencia}', '${idCorrecao}')`))
         .join('')
 
+    const campoPrioridade = typeof campoPrioridadeCorrecaoHtml === 'function'
+        ? await campoPrioridadeCorrecaoHtml({ chamado: idOcorrencia, aba: novoFluxo == 'S' ? null : (abaDaCorrecao || 'geral') })
+        : ''
+
     const linhas = [
         ...(novoFluxo
             ? [{
@@ -3057,6 +3055,8 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
             texto: 'Período de execução',
             elemento: periodoExecucaoHtml(correcao?.dtCorrecao, correcao?.dtCorrecaoFinal)
         },
+        // Prioridade 1 a 5 do fluxo (js/prioridades.js): vem a atual; sugestão pelo prazo acima. Novo fluxo começa sem.
+        ...(campoPrioridade ? [{ texto: 'Prioridade do fluxo', elemento: campoPrioridade }] : []),
         {
             texto: 'Turno da Execução',
             elemento: toggleOpcoesHtml({ name: 'turno', opcoes: opcoesTurno, valor: turno, dado: 'turno' })
@@ -3108,6 +3108,8 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
 
     popup({ linhas, botoes, titulo: 'Gerenciar Correção' })
 
+    if (typeof atualizarSugestaoPrioridade === 'function')
+        atualizarSugestaoPrioridade(document.querySelector('.prio-correcao')?.closest('.painel-padrao'))
     perguntarTecnicosMemorizados(ocorrencia)
     await verificarConflitos()
 
@@ -3561,6 +3563,11 @@ async function salvarCorrecao(idOcorrencia, idCorrecao = crypto.randomUUID()) {
         const resultado = await enviar(`dados_ocorrencias/${idOcorrencia}/correcoes/${idCorrecao}`, atualizado)
         if (!resultado || resultado.mensagem)
             return popup({ mensagem: resultado?.mensagem || 'Falha ao salvar a correção: tente de novo.' })
+
+        // Prioridade marcada no formulário vai para o fluxo desta correção (não segura a tela).
+        const prioridadeCorrecao = typeof lerPrioridadeCorrecao === 'function' ? lerPrioridadeCorrecao(painel) : null
+        if (prioridadeCorrecao?.mudou)
+            aplicarPrioridadeCorrecao(idOcorrencia, atualizado.aba || 'geral', prioridadeCorrecao.nivel)
 
         memorizarTecnicos(tecnico, ocorrencia, idOcorrencia)
 

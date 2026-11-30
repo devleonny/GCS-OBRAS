@@ -130,3 +130,23 @@
 @media (max-width: 900px) {
     .prio-cotas-linha, .prio-cotas-grade { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Prioridade no formulário de correção. */
+.prio-correcao { display: flex; flex-direction: column; gap: 6px; }
+.prio-corr-opcoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.prio-corr-op {
+    --tinta: #546e7a;
+    display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px;
+    border: 1px solid color-mix(in srgb, var(--tinta) 35%, #fff); border-radius: 6px;
+    background: #fff; color: var(--tinta); font: inherit; font-size: 12px; cursor: pointer;
+}
+.prio-corr-op.nivel-1 { --tinta: #c62828; }
+.prio-corr-op.nivel-2 { --tinta: #d35400; }
+.prio-corr-op.nivel-3 { --tinta: #946c00; }
+.prio-corr-op.nivel-4 { --tinta: #2e7d32; }
+.prio-corr-op svg { display: block; }
+.prio-corr-op:hover { border-color: var(--tinta); }
+.prio-corr-op.escolhida { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+.prio-corr-op.sugerida:not(.escolhida) { border-style: dashed; border-width: 2px; }
+.prio-corr-sem { --tinta: #455a64; }
+.prio-corr-sugestao { color: #6b7d72; font-size: 11px; }

@@ -363,7 +363,7 @@ async function filtrarMinhasOcorrencias(st) {
 async function linCorrecoes(ocorrencia) {
 
     const { id, snapshots, correcoes, nome, dtCorrecao, idCorrecao } = ocorrencia || {} // Explode
-    const { cliente, sistema, prioridade } = snapshots || {}
+    const { cliente } = snapshots || {}
     const { descricao, usuario, executor } = correcoes?.[idCorrecao] || {}
 
     const listaExecutores = Array.isArray(executor)
@@ -389,8 +389,6 @@ async function linCorrecoes(ocorrencia) {
                             <span style="font-size: 1rem;"><b>${id}</b></span>                       
                             <span><b>Data Limite:</b> ${dtCorrecao || ''}</span>
                             <span><b>Unidade:</b> ${cliente?.nome || ''}</span>
-                            <span><b>Sistema:</b> ${sistema}</span>
-                            <span><b>Prioridade:</b> ${prioridade}</span>
                             <span><b>Descrição:</b> ${descricao || ''}</span>
                         </div>
                     </div>
