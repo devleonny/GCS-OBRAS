@@ -1235,10 +1235,8 @@ function criarLinhaOcorrencia(ocorrencia) {
             return ''
 
         return `
-        <div style="${horizontal}; width: 100%; gap: 0.5rem;">
-            <label style="font-weight: bold; width: 20%; text-align: right;">${valor1}</label>
-            <div style="text-align: justify; width: 80%; text-align: left;">${valor2}</div>
-        </div>
+            <label class="chamado-campo-rotulo">${valor1}</label>
+            <div class="chamado-campo-valor">${valor2}</div>
         `
     }
 
@@ -1329,7 +1327,7 @@ function criarLinhaOcorrencia(ocorrencia) {
 
         <div class="linha-divisor-tag">
 
-            <div style="${vertical}; width: 100%;">
+            <div class="chamado-campos">
                 ${existeAntigo}
                 ${modeloCampos('Unidade', cliente?.nome)}
                 ${cliente?.apelido ? modeloCampos('Local', `${escaparAtributo(cliente.apelido)}${cliente.tipo_endereco ? ` <small>(${escaparAtributo(TIPOS_ENDERECO[cliente.tipo_endereco] || cliente.tipo_endereco)})</small>` : ''}`) : ''}

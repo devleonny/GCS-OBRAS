@@ -2277,3 +2277,24 @@
     background: #fff; color: #356443; font: inherit; font-size: 11px; cursor: pointer;
 }
 .chamado-tags-mais:hover { background: #f0f6f2; }
+
+/* Campos do chamado: coluna dos rótulos na largura do maior rótulo (sem quebrar "Gestor Responsável"),
+   valores ocupam o resto e quebram a linha quando precisam. */
+.chamado-campos {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 0.5rem;
+    row-gap: 2px;
+    width: 100%;
+    align-items: start;
+}
+.chamado-campo-rotulo {
+    font-weight: bold;
+    text-align: right;
+    white-space: nowrap;
+}
+.chamado-campo-valor {
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}

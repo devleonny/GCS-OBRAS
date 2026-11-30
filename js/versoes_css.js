@@ -36,7 +36,7 @@ const VERSOES_CSS = {
     "logistica": "e155b298",
     "mapa": "565b7d1b",
     "notificacoes": "c351f8f9",
-    "ocorrencias": "a5a7a9c2",
+    "ocorrencias": "37815532",
     "orcamento": "8a945da2",
     "os": "423f800a",
     "pagamentos": "c8e46975",
