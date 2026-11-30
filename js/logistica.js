@@ -1762,6 +1762,12 @@ const diasDesdeLog = iso => iso
     ? Math.max(0, Math.round((new Date(`${hojeLog()}T12:00:00`) - new Date(`${iso}T12:00:00`)) / 86400000))
     : null
 
+// Alerta "NFs a despachar" da tela inicial (ALERTAS_TELA_INICIAL em js/colaboradores.js): vendas dos últimos 30 dias sem envio.
+async function contarVendasADespacharLog() {
+    const { notas = [] } = await apiLogistica('notas-pendentes', { dias: 30 })
+    return notas.filter(n => n.tipo === 'V').length
+}
+
 // Menu "NFs sem Envio" (esquema_botoes) e o botão da barra dos envios abrem a mesma tela.
 function painelNotasSemEnvio() {
     return telaNotasDespachoLog()
