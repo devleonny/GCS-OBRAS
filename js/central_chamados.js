@@ -228,8 +228,10 @@ async function criarElementosIniciais() {
     }
     const { dados, timestamp } = resposta
 
+    // NFs a despachar vem primeiro (30/11/2026, pedido do dono); os demais seguem a ordem do servidor.
     const blocos = (await pendenciasPorPrioridade(dados || []))
         .filter(dados => dados?.linhas.length)
+        .sort((a, b) => (b.tipo === 'despacho') - (a.tipo === 'despacho'))
         .map(dados => modeloTabPendencias(dados))
         .join('')
 
