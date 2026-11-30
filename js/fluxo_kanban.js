@@ -340,7 +340,7 @@ function renderizarFluxo() {
                 </header>
                 ${novo && col.etapa === colunaEmissaoFluxo(quadro) ? `
                     <button type="button" class="fluxo-faturar-todas" onclick="faturarTodasFluxo()"
-                        ${col.cartoes.some(c => !['EMITINDO', 'PROCESSANDO'].includes(c.emissao_status)) ? '' : 'disabled'}
+                        ${col.cartoes.some(c => !c.recorrente && !['EMITINDO', 'PROCESSANDO'].includes(c.emissao_status)) ? '' : 'disabled'}
                         title="Emite, uma por vez, as notas de todos os cartões de ${col.titulo} da empresa escolhida">Faturar todas</button>` : ''}
                 <div class="fluxo-cartoes">
                     ${lista.length ? lista.map(c => cartaoFluxo(quadro, c, col.parados.includes(c))).join('') : '<p class="fluxo-vazio">Nenhum registro</p>'}
@@ -715,7 +715,7 @@ async function faturarTodasFluxo() {
     const empresa = estadoFluxo.empresa
     const separado = colunasFluxo(estadoFluxo.quadro, estadoFluxo.linhas,
         { periodo: estadoFluxo.periodo, busca: estadoFluxo.busca, empresa, soRecorrentes: soRecorrentesAtivoFluxo() }).find(col => col.etapa === colunaEmissaoFluxo(estadoFluxo.quadro))
-    const prontos = (separado?.cartoes || []).filter(c => !['EMITINDO', 'PROCESSANDO'].includes(c.emissao_status))
+    const prontos = (separado?.cartoes || []).filter(c => !c.recorrente && !['EMITINDO', 'PROCESSANDO'].includes(c.emissao_status))
     if (!prontos.length) return popup({ mensagem: `Nenhum cartão em ${separado?.titulo || 'Separado'} para faturar.` })
     const ok = await confirmarPopup({
         titulo: 'Faturar todas',
@@ -1102,7 +1102,7 @@ const podeReceberFluxo = c => QUADROS_FLUXO[estadoFluxo.quadro]?.servico && ['fa
 //   Em preparação → Faturado (emite) ou → Pedidos (devolve o saldo ao pedido; o rascunho fica guardado);
 //   Faturado → Recebido não é arraste: vai sozinho ao registrar recebimento (⋮ → Registrar recebimento).
 function destinosServicoFluxo(c) {
-    if (c?.recorrente) return ['preparacao']  // nota recorrente prevista: soltar em Em preparação gera a NFS-e
+    if (c?.recorrente) return []  // nota recorrente prevista: já está em Em preparação; abrir o cartão gera a NFS-e
     if (!c || c.espelho) return []
     const rodada = c.rodada != null
     switch (c.etapa) {
@@ -1114,7 +1114,7 @@ function destinosServicoFluxo(c) {
 }
 
 async function soltarServicoFluxo(c, etapa) {
-    if (c.recorrente) return etapa === 'preparacao' ? gerarRecorrenciaFluxo(c.recorrencia_id) : undefined
+    if (c.recorrente) return
     const nome = nomeItemFluxo(c)
     // Formulário (NFS-e / parcelas): o cartão fica na coluna nova enquanto a janela está aberta; fechou sem
     // salvar, o quadro recarrega e ele volta.
@@ -1323,9 +1323,9 @@ async function receberParcelasFluxo(botao, id) {
 
 // ---------------- Notas recorrentes (22/11/2026, a pedido) ----------------
 // gcs: SCRIPTS/fluxo_itens.js (rotas /fluxo-itens/recorrencia*) e migrations/fluxo-recorrencias.sql.
-// Contrato mensal, preventiva e locação: no mês devido o Fluxo de Serviços mostra, em Pedidos, o cartão PREVISTO
+// Contrato mensal, preventiva e locação: um dia antes da emissão o Fluxo de Serviços mostra, em Em preparação, o cartão PREVISTO
 // (tracejado) com os dados copiados da nota anterior. Só fin/adm/diretoria (acesso servicos.recorrencias).
-//   Arrastar para Em preparação (ou ⋮ → Gerar NFS-e): rascunho da NFS-e + cartão real, que segue o fluxo de sempre.
+//   Clique → Gerar NFS-e (ou pelo ⋮; "Faturar todas" ignora o previsto): rascunho da NFS-e + cartão real, que segue o fluxo de sempre.
 //   ⋮ → Descartar este mês: some só neste mês. ⋮ → Desativar recorrência: para de vez (recorrência sem fim
 //   conhecido o usuário encerra assim; "PARCELA 19/36" termina sozinha). Passou o mês: o previsto some.
 // Cartão de serviço faturado: ⋮ → Repetir todo mês (a última NFS-e dele vira o modelo).
@@ -1351,12 +1351,12 @@ function alternarSoRecorrentesFluxo(botao) {
 function cartoesRecorrentesFluxo(recorrencias) {
     const hoje = hojeIsoFluxo()
     return (recorrencias?.previstas || []).map(p => ({
-        id: `REC_${p.recorrencia_id}`, recorrente: true, recorrencia_id: Number(p.recorrencia_id),
-        etapa: 'pedido', data: hoje, desde: hoje, mes: String(p.mes || '').slice(0, 10),
+        id: `REC_${p.recorrencia_id}_${String(p.mes || '').slice(0, 7).replace('-', '')}`, recorrente: true, recorrencia_id: Number(p.recorrencia_id),
+        etapa: 'preparacao', data: hoje, desde: hoje, mes: String(p.mes || '').slice(0, 10),
         contrato: p.contrato, orcamento_id: p.orcamento_id, empresa: p.empresa, cliente: p.cliente, cidade: p.cidade,
-        valor: Number(p.valor) || 0, valor_pedido: 0,  // não soma no total de Pedidos: ainda não é nota
+        valor: Number(p.valor) || 0, valor_pedido: 0,  // não soma no total da coluna: ainda não é nota
         parcela: p.parcela, parcelas_total: p.parcelas_total, base_texto: p.base_texto,
-        dia: Number(p.dia) || null, data_emissao: dataEmissaoRecorrenteFluxo(p.mes, p.dia)
+        dia: Number(p.dia) || null, data_emissao: p.emissao || dataEmissaoRecorrenteFluxo(p.mes, p.dia)
     }))
 }
 
@@ -1373,6 +1373,7 @@ function prazoRecorrenteFluxo(c) {
     if (!c.data_emissao) return { texto: 'Prevista: gere a NFS-e ou descarte este mês', classe: '' }
     const dia = Number(c.data_emissao.slice(8, 10))
     const faltam = -diasDesdeFluxo(c.data_emissao)
+    if (faltam === 1) return { texto: `Emitir amanhã, dia ${dia}`, classe: '' }
     if (faltam > 0) return { texto: `Emitir dia ${dia} · falta${faltam > 1 ? 'm' : ''} ${faltam} dia${faltam > 1 ? 's' : ''}`, classe: '' }
     if (faltam === 0) return { texto: 'Emitir hoje', classe: 'hoje' }
     return { texto: `Atrasada desde dia ${dia}`, classe: 'atrasado' }
@@ -1380,13 +1381,12 @@ function prazoRecorrenteFluxo(c) {
 
 function cartaoRecorrenteFluxo(c) {
     const id = escaparAtributo(c.id)
-    const acao = `abrirRecorrenciaFluxo(${Number(c.recorrencia_id)})`
+    const acao = `abrirRecorrenciaFluxo(${Number(c.recorrencia_id)}, '${escaparAtributo(c.mes)}')`
     const parcela = c.parcela ? `Parcela ${c.parcela}${c.parcelas_total ? `/${c.parcelas_total}` : ''} · ` : ''
     const prazo = prazoRecorrenteFluxo(c)
     return `
         <article class="fluxo-cartao fluxo-item fluxo-recorrente clicavel" data-id="${id}" tabindex="0"
-            title="Nota recorrente prevista para ${escaparAtributo(mesLongoFluxo(c.mes))}: arraste para Em preparação para gerar a NFS-e"
-            draggable="true" ondragstart="iniciarArrasteFluxo(event, '${id}')" ondragend="terminarArrasteFluxo()"
+            title="Nota recorrente prevista para ${escaparAtributo(mesLongoFluxo(c.mes))}: abra para gerar a NFS-e"
             onclick="${acao}" onkeydown="if (event.key === 'Enter') ${acao}">
             <span class="fluxo-cartao-linha"><span>${escaparAtributo(c.contrato || 'Sem orçamento')}</span>
                 <span class="fluxo-cartao-cantos"><button type="button" class="fluxo-menu-btn" title="Mais opções" aria-label="Mais opções"
@@ -1400,11 +1400,11 @@ function cartaoRecorrenteFluxo(c) {
 }
 
 function opcoesRecorrenteFluxo(c) {
-    const r = Number(c.recorrencia_id)
+    const r = Number(c.recorrencia_id), mes = escaparAtributo(c.mes)
     return [
-        ['Gerar NFS-e', `gerarRecorrenciaFluxo(${r})`],
-        ['Descartar este mês', `descartarRecorrenciaFluxo(${r})`],
-        ['Detalhes da recorrência', `abrirRecorrenciaFluxo(${r})`],
+        ['Gerar NFS-e', `gerarRecorrenciaFluxo(${r}, '${mes}')`],
+        ['Descartar este mês', `descartarRecorrenciaFluxo(${r}, '${mes}')`],
+        ['Detalhes da recorrência', `abrirRecorrenciaFluxo(${r}, '${mes}')`],
         ['Desativar recorrência', `desativarRecorrenciaFluxo(${r})`],
         c.orcamento_id ? ['Opções do Orçamento', `abrirAtalhos('${escaparAtributo(c.orcamento_id)}')`] : null
     ].filter(Boolean)
@@ -1429,12 +1429,10 @@ function opcoesRecorrenciaItemFluxo(c) {
 }
 
 // Gera a NFS-e do mês (rascunho) e o cartão em Em preparação; oferece conferir a nota na hora.
-async function gerarRecorrenciaFluxo(recorrenciaId) {
-    const c = estadoFluxo.linhas.find(x => x.recorrente && x.recorrencia_id === Number(recorrenciaId))
-    if (c) { c.etapa = 'preparacao'; renderizarFluxo() }
+async function gerarRecorrenciaFluxo(recorrenciaId, mes) {
     try {
         overlayAguarde()
-        const r = await apiModuloFiscal('fluxo-itens/recorrencia-gerar', { id: recorrenciaId })
+        const r = await apiModuloFiscal('fluxo-itens/recorrencia-gerar', { id: recorrenciaId, mes })
         removerOverlay()
         await carregarFluxo()
         const item = itemFluxo(r.item_id)
@@ -1452,7 +1450,6 @@ async function gerarRecorrenciaFluxo(recorrenciaId) {
         })
     } catch (err) {
         removerOverlay()
-        if (c) { c.etapa = 'pedido'; renderizarFluxo() }
         popup({ titulo: 'Não foi possível gerar', mensagem: mensagemErroEst(err) })
     }
 }
@@ -1475,8 +1472,8 @@ function fecharDetalheRecorrenciaFluxo(recorrenciaId) {
     })
 }
 
-async function descartarRecorrenciaFluxo(recorrenciaId) {
-    const c = estadoFluxo.linhas.find(x => x.recorrente && x.recorrencia_id === Number(recorrenciaId))
+async function descartarRecorrenciaFluxo(recorrenciaId, mes) {
+    const c = estadoFluxo.linhas.find(x => x.recorrente && x.recorrencia_id === Number(recorrenciaId) && (!mes || x.mes === mes))
     const ok = await confirmarPopup({
         titulo: 'Descartar este mês',
         mensagem: `Descartar a nota recorrente de ${escEst(mesLongoFluxo(c?.mes) || 'este mês')}${c ? ` de ${nomeItemFluxo(c)}` : ''}?`
@@ -1485,7 +1482,7 @@ async function descartarRecorrenciaFluxo(recorrenciaId) {
     })
     if (!ok) return
     try {
-        await apiModuloFiscal('fluxo-itens/recorrencia-descartar', { id: recorrenciaId })
+        await apiModuloFiscal('fluxo-itens/recorrencia-descartar', { id: recorrenciaId, mes })
         fecharDetalheRecorrenciaFluxo(recorrenciaId)
         carregarFluxo()
     } catch (err) {
@@ -1533,22 +1530,23 @@ const opcoesPeriodicidadeFluxo = atual => [1, 2, 3, 4, 6, 12]
     .map(p => `<option value="${p}" ${Number(atual) === p ? 'selected' : ''}>${textoPeriodicidadeFluxo(p)}</option>`).join('')
 
 // Detalhes: o previsto do mês, a regra (valor, a cada quantos meses, até quando), a descrição e o histórico.
-async function abrirRecorrenciaFluxo(recorrenciaId) {
+async function abrirRecorrenciaFluxo(recorrenciaId, mes) {
     let d
     try {
         overlayAguarde()
-        d = await apiModuloFiscal('fluxo-itens/recorrencia', { id: recorrenciaId })
+        d = await apiModuloFiscal('fluxo-itens/recorrencia', { id: recorrenciaId, mes })
         removerOverlay()
     } catch (err) {
         removerOverlay()
         return popup({ mensagem: mensagemErroEst(err) })
     }
     const r = d.recorrencia, p = d.previsto, esc = escEst
+    const mesPrevisto = p ? String(p.mes).slice(0, 10) : ''
     const fim = r.parcelas_total ? `Até a parcela ${r.parcelas_total}`
         : r.meses ? `${r.meses} nota(s) desde ${mesLongoFluxo(String(r.inicio).slice(0, 10))}` : 'Até desativar'
     const situacao = !r.ativo ? etiquetaEst('Desativada', '#64748b')
         : p ? etiquetaEst(`Prevista para ${mesCurtoFluxo(String(p.mes).slice(0, 10))}`, '#0f766e')
-            : etiquetaEst('Nada previsto neste mês', '#475569')
+            : etiquetaEst('Aparece 1 dia antes da emissão', '#475569')
     const SIT = { GERADO: ['Gerada', '#15803d'], DESCARTADO: ['Descartada', '#b45309'] }
     const historico = [
         ...(d.meses || []).map(m => `<li><small>${esc(mesCurtoFluxo(String(m.mes).slice(0, 10)))}</small> ${etiquetaEst(...(SIT[m.situacao] || [m.situacao, '#475569']))}`
@@ -1584,8 +1582,8 @@ async function abrirRecorrenciaFluxo(recorrenciaId) {
         elemento,
         botoes: !r.ativo ? [] : [
             ...(p ? [
-                { texto: 'Gerar NFS-e', img: 'concluido', funcao: `${fechar}gerarRecorrenciaFluxo(${id})` },
-                { texto: 'Descartar este mês', img: 'cancel', funcao: `descartarRecorrenciaFluxo(${id})` }
+                { texto: 'Gerar NFS-e', img: 'concluido', funcao: `${fechar}gerarRecorrenciaFluxo(${id}, '${mesPrevisto}')` },
+                { texto: 'Descartar este mês', img: 'cancel', funcao: `descartarRecorrenciaFluxo(${id}, '${mesPrevisto}')` }
             ] : []),
             { texto: 'Editar', img: 'editar', funcao: `${fechar}editarRecorrenciaFluxo(${id})` },
             { texto: 'Desativar', img: 'excluir', funcao: `desativarRecorrenciaFluxo(${id})` }
@@ -1605,7 +1603,7 @@ async function editarRecorrenciaFluxo(recorrenciaId) {
         return popup({ mensagem: mensagemErroEst(err) })
     }
     const r = d.recorrencia, esc = escEst
-    const parcelaProxima = d.previsto?.parcela ?? (r.parcela_base != null ? Number(r.parcela_base) + 1 : '')
+    const parcelaProxima = d.parcela_proxima ?? (r.parcela_base != null ? Number(r.parcela_base) + 1 : '')
     const elemento = `
         <div class="fis-form fluxo-rec-form" data-recorrencia="${Number(r.id)}">
             <div class="fluxo-receb-topo"><small>${esc([r.contrato, r.app].filter(Boolean).join(' · '))}</small><b>${esc(r.cliente || '')}</b></div>
@@ -1651,7 +1649,7 @@ function criarRecorrenciaFluxo(id) {
     const elemento = `
         <div class="fis-form fluxo-rec-form">
             <div class="fluxo-receb-topo"><small>${escEst([c.contrato || c.departamento, c.empresa].filter(Boolean).join(' · '))}</small><b>${escEst(c.cliente || '')}</b></div>
-            <p class="fluxo-receb-nota">A última NFS-e deste cartão vira o modelo: no mês devido aparece em Pedidos uma nota prevista, com o mesmo
+            <p class="fluxo-receb-nota">A última NFS-e deste cartão vira o modelo: um dia antes da emissão aparece em Em preparação uma nota prevista, com o mesmo
                 cliente, valor e descrição (o mês e a parcela são trocados sozinhos), para gerar ou descartar.</p>
             <div class="fluxo-rec-grade">
                 <label class="fluxo-receb-campo"><span>Periodicidade</span><select name="periodicidade_meses">${opcoesPeriodicidadeFluxo(1)}</select></label>
