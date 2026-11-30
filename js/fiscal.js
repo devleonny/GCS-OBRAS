@@ -146,6 +146,7 @@ async function abrirTabelaRecebidas(filtroExtra = null) {
                 'Nº': { chave: 'numero' },
                 'Fornecedor': { chave: 'participante_nome' },
                 'CPF/CNPJ': { chave: 'participante_documento' },
+                'UF': { chave: 'participante_uf', tipoPesquisa: 'select' },
                 'Valor': { chave: 'valor_total', tipoPesquisa: 'valor' },
                 'CFOP': { chave: 'cfops' },
                 'CFOP entrada': { chave: 'cfop_entrada' },
@@ -357,6 +358,7 @@ async function baixarExcelRecebidasFis() {
                 { titulo: 'Série', largura: 7, centro: true, valor: d => d.serie || '' },
                 { titulo: 'Fornecedor', largura: 42, valor: d => d.participante_nome || '' },
                 { titulo: 'CPF/CNPJ', largura: 19, valor: d => d.participante_documento ? docFormatadoFis(d.participante_documento) : '' },
+                { titulo: 'UF', largura: 6, centro: true, valor: d => d.participante_uf || '' },
                 { titulo: 'Valor', largura: 15, tipo: 'moeda', soma: true, valor: d => Number(d.valor_total) || 0 },
                 { titulo: 'CFOP', largura: 10, centro: true, valor: d => d.cfops || '' },
                 { titulo: 'CFOP entrada', largura: 12, centro: true, valor: d => d.cfop_entrada || '' },
@@ -479,6 +481,7 @@ function criarLinhaNotaRecebida(d) {
             <td class="fin-centro fin-doc">${d.numero ? `<span class="fis-link" onclick="event.stopPropagation(); ${abrir}" title="Abrir a nota">${escFis(d.numero)}</span>` : `<span class="fis-link" onclick="event.stopPropagation(); ${abrir}" title="Abrir a nota">abrir</span>`}</td>
             ${celulaFornecedorFis(d)}
             <td class="fin-centro fin-doc">${docFormatadoFis(d.participante_documento)}</td>
+            <td class="fin-centro">${escFis(d.participante_uf || '')}</td>
             <td class="fis-num">${d.valor_total != null ? dinheiro(d.valor_total) : ''}</td>
             <td class="fin-centro">${escFis(d.cfops || '')}</td>
             <td class="fin-centro">${escFis(d.cfop_entrada || '')}</td>
