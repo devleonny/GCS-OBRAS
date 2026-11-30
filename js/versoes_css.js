@@ -33,7 +33,7 @@ const VERSOES_CSS = {
     "jogo": "baa3f388",
     "layout_os": "1349cc5e",
     "lembrete_combustivel": "4bbad5d0",
-    "logistica": "b488b0ff",
+    "logistica": "e155b298",
     "mapa": "565b7d1b",
     "notificacoes": "c351f8f9",
     "ocorrencias": "8994055e",

@@ -1291,3 +1291,124 @@ textarea.log-input {
     flex-basis: 100%;
     color: #5b6b62;
 }
+
+/* ---------- NFs a despachar (tela inicial; base visual = painel de pendências em gcsobras.css) */
+
+.log-despacho {
+    width: 100%;
+}
+
+.log-despacho-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.log-despacho-topo h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #16271d;
+}
+
+.log-despacho-topo button,
+.log-despacho-lote button {
+    margin: 0;
+}
+
+.log-despacho .painel-pend-resumo {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.log-despacho-lote {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding: 2px 4px 2px 10px;
+    background: #eaf3ed;
+    border: 1px solid #c9dccf;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.log-despacho-lote[hidden] {
+    display: none;
+}
+
+.log-despacho .painel-pend-tabela th.log-despacho-chk,
+.log-despacho .painel-pend-tabela td.log-despacho-chk {
+    width: 28px;
+    padding-right: 0;
+    cursor: default;
+}
+
+.log-despacho-tag {
+    display: inline-block;
+    padding: 0 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #7c2d12;
+    background: #ffedd5;
+    border-radius: 999px;
+}
+
+.log-despacho .painel-pend-tabela td small.log-despacho-parada {
+    color: #c2410c;
+    font-weight: 600;
+}
+
+.log-despacho-material {
+    max-width: 34rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #44544a;
+}
+
+.log-decisao {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(640px, 90vw);
+    padding: 12px;
+    text-align: left;
+}
+
+.log-decisao-grade {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+}
+
+.log-decisao-grade span,
+.log-decisao-material > span {
+    display: block;
+    font-size: 11px;
+    color: #66766c;
+}
+
+.log-decisao-grade b {
+    font-size: 13.5px;
+    color: #16271d;
+}
+
+.log-decisao-material > div {
+    max-height: 30vh;
+    overflow: auto;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    background: #f6f8f7;
+    border: 1px solid #e1e9e4;
+    border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+    .log-despacho .painel-pend-resumo {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .log-despacho-lote {
+        margin-left: 0;
+    }
+}
