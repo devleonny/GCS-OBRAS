@@ -1538,6 +1538,7 @@ textarea.fis-input {
 .fis-cfop b { font-size: 0.85rem; }
 .fis-cfop-input { width: 4.6rem; padding: 4px 6px; font-weight: 600; text-align: center; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .fis-cfop-input.sugerido { color: #1e40af; background: #eff6ff; border-style: dashed; }
+.fis-cfop-sugerido { color: #1e40af; font-style: italic; }
 .fis-cfop-input.salvo { border-color: #16a34a; background: #f0fdf4; }
 .fis-cfop-input.invalido { border-color: #dc2626; background: #fef2f2; }
 .fis-cfop-forn { color: #64748b; font-size: 0.68rem; white-space: nowrap; }
