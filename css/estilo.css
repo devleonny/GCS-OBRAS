@@ -217,16 +217,25 @@ html {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
+    /* Colunas que não cabem rolam para o lado (como um kanban). "safe center" centraliza
+       enquanto cabe e alinha à esquerda quando transborda, sem cortar a 1ª coluna. */
+    justify-content: safe center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
 }
 
-/* Cada bloco do tamanho do conteúdo (máx. 500px), centralizados juntos: com flex: 1 eles
-   dividiam a largura toda e sobrava uma lacuna entre um bloco e outro. */
+/* Colunas de largura fixa: antes encolhiam até o título quebrar e, com muitas, as últimas
+   ficavam cortadas fora da tela. */
 .planoFundo .b-atalhos {
-    flex: 0 1 500px;
-    width: 100%;
+    flex: 0 0 300px;
+    width: 300px;
     min-width: 0;
     box-sizing: border-box;
     overflow: visible;
+    scroll-snap-align: start;
 }
 
 .cabecalho-pendencias {
@@ -339,6 +348,13 @@ html {
 @media screen and (orientation: portrait) {
     .planoFundo .b-atalhos {
         flex: 0 0 auto;
+        width: 100%;
+    }
+
+    /* Empilhadas não há o que rolar para o lado. */
+    .planoFundo .b-painel {
+        overflow-x: visible;
+        overflow-y: visible;
     }
 }
 

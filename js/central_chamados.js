@@ -280,7 +280,9 @@ function ajustarAlturaPendencias() {
     if (!blocos.length)
         return
 
-    const lado = blocos.every(b => Math.abs(b.getBoundingClientRect().top - blocos[0].getBoundingClientRect().top) < 2)
+    // Lado a lado pelo topo das colunas (o do bloco varia com a altura do título de cada uma).
+    const colunas = blocos.map(b => b.closest('.b-atalhos') || b)
+    const lado = colunas.every(c => Math.abs(c.getBoundingClientRect().top - colunas[0].getBoundingClientRect().top) < 2)
 
     for (const bloco of blocos) {
 
@@ -293,8 +295,12 @@ function ajustarAlturaPendencias() {
         for (let el = bloco; el && el !== document.body; el = el.parentElement) {
             const est = getComputedStyle(el)
             folga += parseFloat(est.marginBottom) || 0
-            if (el !== bloco)
-                folga += (parseFloat(est.paddingBottom) || 0) + (parseFloat(est.borderBottomWidth) || 0)
+            if (el !== bloco) {
+                const bordas = (parseFloat(est.borderTopWidth) || 0) + (parseFloat(est.borderBottomWidth) || 0)
+                // + a barra de rolagem horizontal do painel, quando as colunas não cabem.
+                const barra = Math.max(0, el.offsetHeight - el.clientHeight - bordas)
+                folga += (parseFloat(est.paddingBottom) || 0) + (parseFloat(est.borderBottomWidth) || 0) + barra
+            }
         }
 
         const topo = bloco.getBoundingClientRect().top + window.scrollY
@@ -304,6 +310,19 @@ function ajustarAlturaPendencias() {
     if (!window._alturaPendenciasLigada) {
         window._alturaPendenciasLigada = true
         window.addEventListener('resize', ajustarAlturaPendencias)
+
+        // Roda do mouse fora de uma lista (títulos, fundo do painel): rola as colunas para o lado.
+        // Dentro da lista, a roda continua rolando os cartões.
+        document.addEventListener('wheel', e => {
+            const painel = e.target.closest?.('.planoFundo .b-painel')
+            if (!painel || e.shiftKey || !e.deltaY || painel.scrollWidth <= painel.clientWidth)
+                return
+            const lista = e.target.closest('.bloco-pendencias')
+            if (lista && lista.scrollHeight > lista.clientHeight)
+                return
+            painel.scrollLeft += e.deltaY
+            e.preventDefault()
+        }, { passive: false })
     }
 }
 
