@@ -779,7 +779,7 @@ async function criarLinhaCusto(custo) {
             <td class="fin-centro">${escFin(data || '')}</td>
             ${corta(usuario)}
             ${corta(motoristas, 'comb-largo')}
-            <td class="fin-centro"><span class="comb-placa"><span data-rastreio-placa="${escaparAtributo(placa || '')}" data-rastreio-sem="cinza" data-rastreio-de="${/^\d{4}-\d{2}-\d{2}$/.test(data || '') ? data : ''}"></span>${escFin(placa || '')}</span></td>
+            <td class="comb-col-placa"><span class="comb-placa"><span data-rastreio-placa="${escaparAtributo(placa || '')}" data-rastreio-sem="cinza" data-rastreio-de="${/^\d{4}-\d{2}-\d{2}$/.test(data || '') ? data : ''}"></span>${escFin(placa || '')}</span></td>
             ${corta(modelo)}
             <td class="fin-centro">${conversorData(data_pagamento)}</td>
             <td class="fis-num">${dinheiro(custo_total)}</td>

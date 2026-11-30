@@ -316,3 +316,4 @@
 .comb-painel-dep b { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .comb-painel-dica { margin: 4px 6px; font-size: 11px; color: #5b6b62; }
 .fin-corpo.recolhido .comb-painel-dica { display: none; }
+.comb-tela .tabela td.comb-col-placa { text-align: left; }
