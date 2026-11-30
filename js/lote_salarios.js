@@ -8,7 +8,10 @@
 // 24/11/2026: a mesma tela serve aos lotes de Alimentação e de Transporte (estadoLoteSal.tipo, "tipo" nas rotas,
 // acessos financeiro.lote_alimentacao / financeiro.lote_transporte, categorias 2.03.12 / 2.03.11; sem o salário do RH).
 
+// 30/11/2026: acesso por empresa (Central de Acessos: empresas e "lançar" de cada lote). Com limite, o servidor só
+// manda as linhas das empresas da pessoa; "leitura" = lote misto ou já lançado, que ela só consulta.
 const estadoLoteSal = {
+    escopo: null, leitura: false,
     tipo: 'SALARIOS', id: null, versao: null, situacao: 'RASCUNHO', emEdicao: false, titulo: '', competencia: '', cabecalho: {}, itens: [],
     faturas: {}, base: new Map(), op: null, categoriaSalario: null, filtro: '', rateios: { competencia: null, automaticos: {}, fixos: {} },
     timer: null, salvando: null, pendente: false, erro: null, salvoEm: null, observador: null
@@ -157,11 +160,16 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
         // O lote diz o tipo (aberto pelo link da fatura não se sabe antes).
         const atual = id || copiarDe ? await apiFin('salarios/lote', { id: id || copiarDe }) : null
         if (atual?.lote?.tipo) estadoLoteSal.tipo = atual.lote.tipo
-        const [op, base] = await Promise.all([carregarOpcoesFin(), apiFin('salarios/base', { tipo: estadoLoteSal.tipo })])
+        const base = await apiFin('salarios/base', { tipo: estadoLoteSal.tipo })
+        // Com limite de empresa as opções vêm com a base (financeiro/opcoes é só de quem tem o Financeiro).
+        const doFin = base.opcoes ? await carregarOpcoesFin().catch(() => { opcoesFinCache = base.opcoes }) : await carregarOpcoesFin()
+        const op = base.opcoes || doFin
+        const appsPermitidos = base.escopo?.apps || null
         removerOverlay()
         // Transporte: PJ não entra.
         const pjs = new Set((base.pjs || []).map(String))
         Object.assign(estadoLoteSal, {
+            escopo: base.escopo || null, leitura: Boolean(id && atual.somente_leitura),
             pjs, op, base: new Map(base.pessoas.map(p => [String(p.cliente_id), p])), categoriaSalario: base.categoria_salario_id,
             filtro: '', pendente: false, erro: null, salvoEm: null, faturas: {}, timer: null
         })
@@ -227,6 +235,7 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
             } else {
                 itens = base.pessoas.map(p => linhaDaPessoaSal(p, cab))
             }
+            if (appsPermitidos && !appsPermitidos.includes(cab.app)) cab.app = appsPermitidos[0] || null
             Object.assign(estadoLoteSal, {
                 id: null, versao: null, situacao: 'RASCUNHO', emEdicao: false, competencia,
                 titulo: tituloPadraoSal(competencia), cabecalho: cab, itens
@@ -280,7 +289,8 @@ function desenharLoteSal() {
     const apps = [...new Set(e.itens.map(i => i.app).filter(Boolean))].sort()
     const contaDoApp = app => modaSal(e.itens.filter(i => i.app === app).map(i => i.conta_id)) || ''
     raiz.innerHTML = `
-        ${lancado ? `<div class="cx-aviso ${e.emEdicao ? 'cx-aviso-alerta' : 'cx-aviso-info'}">${e.emEdicao
+        ${e.leitura ? `<div class="cx-aviso cx-aviso-info"><b>Só consulta.</b> ${lancado ? 'O lote já foi lançado pelo financeiro.' : 'O lote tem linhas de outras empresas; aparecem só as suas.'}</div>` : ''}
+        ${lancado && !e.leitura ? `<div class="cx-aviso ${e.emEdicao ? 'cx-aviso-alerta' : 'cx-aviso-info'}">${e.emEdicao
             ? '<b>Há alterações ainda não aplicadas às faturas.</b> Elas ficam guardadas até você clicar em "Aplicar alterações" ou "Descartar".'
             : `<b>Lote lançado.</b> Pode editar à vontade: as mudanças ficam pendentes até você aplicar. Faturas já pagas não mudam valor, data, empresa nem categoria.`}</div>` : ''}
         <div class="cx-lote-cab">
@@ -328,6 +338,7 @@ function desenharLoteSal() {
                 <tbody data-linhas-lote>${e.itens.map(linhaLoteSal).join('')}</tbody>
             </table>
         </div>`
+    if (e.leitura) raiz.querySelectorAll('input:not([type="search"]), select, button').forEach(x => { x.disabled = true })
     desenharPainelLoteSal()
     filtrarLoteSal()
 }
@@ -342,7 +353,7 @@ function blocoRegioesSal() {
     if (!nomes.length) return ''
     return `
         <div class="cx-lote-regioes"><b>Transporte por dia em cada região</b>
-            <small>Fica memorizado para os próximos lotes. Vale para quem não tem valor diário próprio na linha.</small>
+            <small>${estadoLoteSal.escopo?.limitado ? 'Vale só neste lote.' : 'Fica memorizado para os próximos lotes.'} Vale para quem não tem valor diário próprio na linha.</small>
             <div class="cx-lote-cab">${nomes.map(n => `
                 <label class="fis-campo"><span>${escFin(n)}</span><input class="fis-input fis-num" type="number" min="0" step="0.01" placeholder="sem valor" data-regiao="${escFin(n)}" value="${escFin(regioes[n] ?? '')}" onchange="editarRegiaoSal(this)">
                     <small>${contagem.get(n)} ${contagem.get(n) === 1 ? 'pessoa' : 'pessoas'}</small></label>`).join('')}</div>
@@ -362,6 +373,8 @@ async function editarRegiaoSal(input) {
     }
     desenharLoteSal()
     agendarSalvarLoteSal()
+    // Com limite de empresa o valor vale só neste lote (a memória é de todas as empresas).
+    if (estadoLoteSal.escopo?.limitado) return
     try {
         await apiFin('salarios/regiao', { tipo: estadoLoteSal.tipo, regiao, valor })
     } catch (err) {
@@ -391,7 +404,7 @@ function linhaLoteSal(i) {
             <td data-rateio-celula>${celulaRateioSal(i)}</td>
             <td><input class="fis-input" type="date" name="vencimento" value="${escFin(i.vencimento || '')}" title="Em branco: o vencimento do lote" ${trava} onchange="editarLinhaLoteSal(this)"></td>
             <td><input class="fis-input cx-lote-obs-linha" name="observacao" maxlength="500" value="${escFin(i.observacao || '')}" placeholder="${escFin(e.cabecalho.observacao || '')}" title="Em branco: a observação principal do lote" ${trava} oninput="editarLinhaLoteSal(this)"></td>
-            <td>${f ? `<span class="fis-link" onclick="abrirFaturaFin('${escFin(f.id)}')">${escFin(situacaoTextoSal(f))}</span>` : '<small>—</small>'}</td>
+            <td>${f && e.escopo?.limitado ? escFin(situacaoTextoSal(f)) : f ? `<span class="fis-link" onclick="abrirFaturaFin('${escFin(f.id)}')">${escFin(situacaoTextoSal(f))}</span>` : '<small>—</small>'}</td>
             <td class="cx-lote-acoes">
                 <button type="button" class="fis-mini" title="Outra linha para a mesma pessoa (ex.: adiantamento, vale)" onclick="duplicarLinhaLoteSal('${escFin(i.chave)}')">+</button>
                 ${travada ? '' : `<button type="button" class="fis-remover-linha" title="Tirar do lote" aria-label="Tirar do lote" onclick="removerLinhaLoteSal('${escFin(i.chave)}')">${iconeLixeiraFis}</button>`}
@@ -425,14 +438,14 @@ function desenharPainelLoteSal() {
                 <small class="cx-lote-status" data-status-lote role="status"></small>
             </div>
         </div>
-        ${rascunho
+        ${(e.escopo && !e.escopo.lancar) || e.leitura ? '' : `${rascunho
             ? acao('raio', `Lançar ${n} fatura${n === 1 ? '' : 's'}`, 'lancarLoteSal()', { ativo: n > 0, motivo: 'Nenhuma linha marcada com valor' })
             : acao('salvar', 'Aplicar alterações', 'lancarLoteSal()', { ativo: e.emEdicao, motivo: 'Nada pendente' })}
-        ${rascunho ? '' : acao('cancelar', 'Descartar alterações', 'descartarLoteSal()', { ativo: e.emEdicao, motivo: 'Nada pendente' })}
+        ${rascunho ? '' : acao('cancelar', 'Descartar alterações', 'descartarLoteSal()', { ativo: e.emEdicao, motivo: 'Nada pendente' })}`}
         ${acao('incluir', 'Novo lote', 'abrirLoteSalarios()')}
         ${acao('repetir', 'Copiar para novo mês', `abrirLoteSalarios(null, ${Number(e.id) || 0})`, { ativo: Boolean(e.id), motivo: 'Ainda guardando' })}
         <hr>
-        ${rascunho
+        ${e.leitura ? '' : rascunho
             ? acao('excluir', 'Excluir rascunho', 'excluirLoteSal()', { perigo: true, ativo: Boolean(e.id), motivo: 'Ainda guardando' })
             : acao('encerrar', 'Desfazer lançamento', 'desfazerLoteSal()', { perigo: true })}
         ${acao('voltar', 'Voltar à lista', 'voltarLotesSal()')}`
@@ -614,7 +627,7 @@ function buscarPessoaLoteSal(input) {
     if (termo.length < 2) { lista.hidden = true; return }
     buscaPessoaSalTimer = setTimeout(async () => {
         try {
-            const { participantes } = await apiFin('participantes', { termo })
+            const { participantes } = await apiFin(estadoLoteSal.escopo?.limitado ? 'salarios/pessoas' : 'participantes', { termo, tipo: estadoLoteSal.tipo })
             lista.innerHTML = participantes.map(p => `
                 <button type="button" class="fin-escolha-item" onmousedown="event.preventDefault(); adicionarPessoaLoteSal(${escFin(JSON.stringify(p))}, this)">
                     <b>${escFin(p.nome || p.razao_social)}</b> <span>${escFin(p.cnpj || '')}${p.cidade ? ` · ${escFin(p.cidade)}` : ''}</span>
@@ -647,6 +660,7 @@ function adicionarPessoaLoteSal(p, botao) {
 // ---------------- salvar sozinho
 
 function agendarSalvarLoteSal(espera = 700) {
+    if (estadoLoteSal.leitura) { estadoLoteSal.pendente = false; return }
     estadoLoteSal.pendente = true
     estadoLoteSal.erro = null
     escreverStatusLoteSal()
@@ -732,6 +746,7 @@ async function recarregarLoteSal() {
     const l = r.lote
     const fonte = l.situacao === 'LANCADO' && l.edicao ? l.edicao : l
     Object.assign(estadoLoteSal, {
+        leitura: Boolean(r.somente_leitura),
         versao: r.versao, situacao: l.situacao, emEdicao: Boolean(l.edicao), faturas: r.faturas || {},
         titulo: fonte.titulo || l.titulo, competencia: fonte.competencia || l.competencia,
         cabecalho: { ...(fonte.cabecalho || {}) }, itens: (fonte.itens || []).map(i => ({ ...i })), pendente: false, erro: null
@@ -851,7 +866,7 @@ function celulaRateioSal(i) {
 
 function abrirRateioLoteSal(chave) {
     const i = itemSal(chave)
-    if (!i) return
+    if (!i || estadoLoteSal.leitura) return
     const e = estadoLoteSal
     const r = rateioLinhaSal(i)
     const id = String(i.cliente_id || '')
@@ -873,9 +888,9 @@ function abrirRateioLoteSal(chave) {
         ],
         botoes: [
             { texto: 'Só nesta linha', img: 'concluido', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'MANUAL')` },
-            ...(id ? [{ texto: 'Memorizar para a pessoa', img: 'salvo', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'FIXO')` }] : []),
+            ...(id && !e.escopo?.limitado ? [{ texto: 'Memorizar para a pessoa', img: 'salvo', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'FIXO')` }] : []),
             ...(r.origem === 'MANUAL' ? [{ texto: 'Voltar ao automático', img: 'atualizar', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'AUTO')` }] : []),
-            ...(fixo ? [{ texto: 'Esquecer o fixo', img: 'cancel', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'ESQUECER')` }] : [])
+            ...(fixo && !e.escopo?.limitado ? [{ texto: 'Esquecer o fixo', img: 'cancel', funcao: `salvarRateioLoteSal(this, '${escFin(chave)}', 'ESQUECER')` }] : [])
         ]
     })
     const bloco = document.querySelector('[data-rateio-lote] [data-rateio]')
