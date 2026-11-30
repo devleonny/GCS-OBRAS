@@ -187,9 +187,11 @@ async function criarElementosIniciais() {
 
         return `
             <div class="b-atalhos">
-                <div class="cabecalho-pendencias" style="${horizontal}; gap: 1rem;">
-                    <span class="titul-1" style="font-size: 25px;">${tipo == 'precos' ? linhas.reduce((soma, l) => soma + (l.quantidade || 0), 0) : linhas.length}</span>
-                    <span class="titul-1">${t1}</span>
+                <div class="cabecalho-pendencias">
+                    <div class="cabecalho-pendencias-linha">
+                        <b class="cabecalho-pendencias-num">${tipo == 'precos' ? linhas.reduce((soma, l) => soma + (l.quantidade || 0), 0) : linhas.length}</b>
+                        <span class="cabecalho-pendencias-titulo">${String(t1 || '').replace(/:\s*$/, '')}</span>
+                    </div>
                     <span class="tag-pendencias">${t2}</span>
                 </div>
                 <div class="contorno-pendencias">
@@ -226,7 +228,6 @@ async function criarElementosIniciais() {
         <div class="inicio-ver-como${como ? ' ativo' : ''}">
             <span>Ver pendências de</span>
             ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'trocarVerComoInicial' })}
-            ${como ? `<button type="button" onclick="trocarVerComoInicial(null)">Voltar às minhas</button>` : ''}
         </div>`
 
     pFundo.innerHTML = `

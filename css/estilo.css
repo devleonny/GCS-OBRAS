@@ -238,9 +238,43 @@ html {
     scroll-snap-align: start;
 }
 
+/* Cabeçalho da coluna: número + título numa linha e a etiqueta embaixo, tudo centralizado
+   na coluna. Altura mínima igual para todos: as listas de cartões começam na mesma altura. */
 .cabecalho-pendencias {
+    width: 100%;
     max-width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: 5.25rem;
+    padding: 0 6px 10px;
+    text-align: center;
+    color: white;
+}
+
+.cabecalho-pendencias-linha {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
     flex-wrap: wrap;
+    column-gap: 0.6rem;
+    line-height: 1.2;
+}
+
+.cabecalho-pendencias-num {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+}
+
+.cabecalho-pendencias-titulo {
+    font-size: 1.05rem;
+    font-weight: 500;
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
 }
 
 /* Etiqueta do bloco (setor, usuário, "Reagendar"): pílula discreta sobre o fundo escuro. */
@@ -411,16 +445,6 @@ html {
 .inicio-ver-como .ce-campo {
     width: 16rem;
     max-width: 70vw;
-}
-
-.inicio-ver-como button {
-    border: none;
-    border-radius: 6px;
-    padding: 0.4rem 0.75rem;
-    background: #fff;
-    color: #1d3a2a;
-    font-weight: 600;
-    cursor: pointer;
 }
 
 .contornoInterno {
