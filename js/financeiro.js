@@ -23,6 +23,9 @@ const SITUACOES_FIN = {
     'VENCE HOJE': { cor: '#d97706', texto: 'Vence hoje' },
     ATRASADO: { cor: '#b91c1c', texto: 'Atrasado' },
     PAGO: { cor: '#15803d', texto: 'Pago' },
+    // Já tem baixa e ainda falta saldo (30/11/2026, a pedido): vale no lugar da regra da data.
+    'RECEBIDO PARCIAL': { cor: '#7a9e2e', texto: 'Recebido parcial' },
+    'PAGO PARCIAL': { cor: '#7a9e2e', texto: 'Pago parcial' },
     CANCELADO: { cor: '#64748b', texto: 'Excluída' }
 }
 const ORIGENS_FIN = { MANUAL: 'Manual', NF_ENTRADA: 'Nota recebida', CTE: 'CT-e', NF_SAIDA: 'Nota emitida', REEMBOLSO: 'Reembolso', RECORRENCIA: 'Repetição', OMIE: 'Omie', NF_OMIE: 'NF do Omie', DEVOLUCAO: 'Devolução', LOTE: 'Lote' }
@@ -412,7 +415,7 @@ const iconeFin = nome => `<svg class="fin-icone" viewBox="0 0 24 24" aria-hidden
 
 // Cor do ícone na tabela (padrão Omie: a vencer = círculo verde com ✓); as demais usam a cor da situação.
 const COR_ICONE_SITUACAO_FIN = { 'A VENCER': '#2e9e4f' }
-const ICONE_SITUACAO_FIN = { ATRASADO: 'alerta', PAGO: 'check', 'A VENCER': 'okCheio', 'VENCE HOJE': 'relogio', CANCELADO: 'cancelar' }
+const ICONE_SITUACAO_FIN = { ATRASADO: 'alerta', PAGO: 'check', 'A VENCER': 'okCheio', 'VENCE HOJE': 'relogio', CANCELADO: 'cancelar', 'RECEBIDO PARCIAL': 'parcial', 'PAGO PARCIAL': 'parcial' }
 // Faturas a receber falam em recebimento: "Recebido", "recebimento", "recebidas"... (a pagar: "Pago", "pagamento").
 function termoFin(chave, tipo = tipoFaturasFin) {
     const receber = tipo === 'RECEBER'
@@ -685,7 +688,7 @@ async function baixarExcelFaturasFin() {
         const data = v => v ? new Date(`${String(v).slice(0, 10)}T12:00:00Z`) : null
         const textoSituacao = s => s === 'PAGO' ? termoFin('Pago', tipo) : (SITUACOES_FIN[s]?.texto || s || '')
 
-        const corSituacao = { ATRASADO: 'FFB91C1C', PAGO: 'FF15803D', 'VENCE HOJE': 'FFD97706', 'A VENCER': 'FF2563EB', CANCELADO: 'FF64748B' }
+        const corSituacao = { ATRASADO: 'FFB91C1C', PAGO: 'FF15803D', 'VENCE HOJE': 'FFD97706', 'A VENCER': 'FF2563EB', CANCELADO: 'FF64748B', 'RECEBIDO PARCIAL': 'FF7A9E2E', 'PAGO PARCIAL': 'FF7A9E2E' }
         const colunas = [
             { titulo: 'Situação', largura: 13, cor: d => corSituacao[d.situacao], valor: d => textoSituacao(d.situacao) },
             { titulo: 'Vencimento', largura: 12, tipo: 'data', valor: d => data(d.vencimento) },
@@ -1191,7 +1194,7 @@ async function abrirFaturaFin(id) {
             titulo: `Fatura a ${pagar ? 'pagar' : 'receber'}`,
             elemento: `
                 <div class="fis-painel fis-doc fis-nota" data-fatura-fin="${escFin(t.id)}">
-                    <div class="fis-nota-topo ${{ PAGO: 'ok', ATRASADO: 'erro', CANCELADO: 'neutro', 'VENCE HOJE': 'andando' }[t.situacao] || 'rascunho'}">
+                    <div class="fis-nota-topo ${{ PAGO: 'ok', ATRASADO: 'erro', CANCELADO: 'neutro', 'VENCE HOJE': 'andando', 'RECEBIDO PARCIAL': 'andando', 'PAGO PARCIAL': 'andando' }[t.situacao] || 'rascunho'}">
                         <div class="fis-nota-titulo">
                             <b>${escFin(t.participante_nome || '(sem nome)')}</b>
                             <div class="fis-nota-etiquetas">${etiquetaEst(s.texto || t.situacao, s.cor)} ${etiquetaEst(t.app, '#356443')} ${chipsTagsPag(t.tags)}</div>
