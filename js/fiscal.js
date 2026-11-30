@@ -567,6 +567,7 @@ async function abrirTabelaItensRecFis(filtroExtra = null) {
                 'Nº': { chave: 'numero' },
                 'Fornecedor': { chave: 'participante_nome' },
                 'CPF/CNPJ': { chave: 'participante_documento' },
+                'UF': { chave: 'participante_uf', tipoPesquisa: 'select' },
                 'Item': { chave: 'n_item', tipoPesquisa: 'valor' },
                 'Código': { chave: 'codigo' },
                 'Descrição': { chave: 'descricao' },
@@ -575,6 +576,7 @@ async function abrirTabelaItensRecFis(filtroExtra = null) {
                 'Qtd': { chave: 'quantidade', tipoPesquisa: 'valor' },
                 'Valor unit.': { chave: 'valor_unitario', tipoPesquisa: 'valor' },
                 'Valor': { chave: 'valor_total', tipoPesquisa: 'valor' },
+                'Total da nota': { chave: 'valor_nota', tipoPesquisa: 'valor' },
                 'CFOP': { chave: 'cfop' },
                 'CFOP entrada': { chave: 'cfop_entrada' },
                 ...colunasImpostosTelaFis(IMPOSTOS_NFE_FIS),
@@ -805,6 +807,7 @@ function criarLinhaItemRecebido(d) {
             <td class="fin-centro fin-doc"><span class="fis-link" onclick="event.stopPropagation(); ${abrir}" title="Abrir a nota">${escFis(d.numero || 'abrir')}</span></td>
             ${celulaFornecedorFis(d)}
             <td class="fin-centro fin-doc">${docFormatadoFis(d.participante_documento)}</td>
+            <td class="fin-centro">${escFis(d.participante_uf || '')}</td>
             <td class="fin-centro">${escFis(d.n_item ?? '')}</td>
             <td class="fin-centro fin-doc">${escFis(d.codigo || '')}</td>
             <td class="fin-obs" title="${escFis(d.descricao || '')}"><span class="fin-obs-txt">${escFis(d.descricao || '')}</span></td>
@@ -813,6 +816,7 @@ function criarLinhaItemRecebido(d) {
             <td class="fis-num">${qtdItemFis(d.quantidade)}</td>
             <td class="fis-num">${d.valor_unitario != null ? dinheiro(d.valor_unitario) : ''}</td>
             <td class="fis-num">${d.valor_total != null ? dinheiro(d.valor_total) : ''}</td>
+            <td class="fis-num">${d.valor_nota != null ? dinheiro(d.valor_nota) : ''}</td>
             <td class="fin-centro">${escFis(d.cfop || '')}</td>
             <td class="fin-centro">${escFis(d.cfop_entrada || '')}</td>
             ${celulasImpostosTelaFis(IMPOSTOS_NFE_FIS, d)}
@@ -858,6 +862,7 @@ async function baixarExcelItensRecFis() {
                 { titulo: 'Série', largura: 7, centro: true, valor: d => d.serie || '' },
                 { titulo: 'Fornecedor', largura: 42, valor: d => d.participante_nome || '' },
                 { titulo: 'CPF/CNPJ', largura: 19, valor: d => d.participante_documento ? docFormatadoFis(d.participante_documento) : '' },
+                { titulo: 'UF', largura: 6, centro: true, valor: d => d.participante_uf || '' },
                 { titulo: 'Item', largura: 6, centro: true, valor: d => num(d.n_item) },
                 { titulo: 'Código', largura: 16, valor: d => d.codigo || '' },
                 { titulo: 'EAN', largura: 15, valor: d => d.ean && d.ean !== 'SEM GTIN' ? d.ean : '' },
@@ -868,6 +873,7 @@ async function baixarExcelItensRecFis() {
                 { titulo: 'Quantidade', largura: 11, valor: d => num(d.quantidade) },
                 { titulo: 'Valor unitário', largura: 15, tipo: 'moeda', valor: d => num(d.valor_unitario) },
                 { titulo: 'Valor', largura: 15, tipo: 'moeda', soma: true, valor: d => Number(d.valor_total) || 0 },
+                { titulo: 'Total da nota', largura: 15, tipo: 'moeda', valor: d => num(d.valor_nota) },
                 { titulo: 'Desconto', largura: 13, tipo: 'moeda', soma: true, valor: d => num(d.desconto) },
                 { titulo: 'Frete', largura: 13, tipo: 'moeda', soma: true, valor: d => num(d.frete) },
                 { titulo: 'CFOP', largura: 8, centro: true, valor: d => d.cfop || '' },
