@@ -3,8 +3,12 @@ let controles = {}
 // Coluna de valor: tipoPesquisa 'valor' (ou só tipoOrdenacao 'numero'). Pesquisa pelo número e ordena pelo número.
 const DICA_PESQUISA_VALOR = 'Valor: 123,52 (exato) · 123 (123,00 a 123,99) · >1000 · <=500 · 100 a 200'
 
+// Número de nota: tipoPesquisa 'nota' — pesquisa de valor pelo número curto (op 'nota' no servidor: "991" acha
+// também a NFS-e antiga 202600000000991) e ordena pelo número.
+const DICA_PESQUISA_NOTA = 'Nº: 991 (acha também 202600000000991) · >500 · 100 a 200'
+
 function ehColunaValor(coluna) {
-    return coluna?.tipoPesquisa === 'valor' || (!coluna?.tipoPesquisa && coluna?.tipoOrdenacao === 'numero')
+    return ['valor', 'nota'].includes(coluna?.tipoPesquisa) || (!coluna?.tipoPesquisa && coluna?.tipoOrdenacao === 'numero')
 }
 
 function campoBloq() {
@@ -126,13 +130,13 @@ async function modTab(configuracoes) {
                     </th>`
 
             // Valor (dinheiro/quantidade): o servidor entende "123,52", "123", ">1000", "100 a 200".
-            const opTexto = query.op || (ehColunaValor(query) ? 'valor' : 'includes')
+            const opTexto = query.op || (query.tipoPesquisa === 'nota' ? 'nota' : ehColunaValor(query) ? 'valor' : 'includes')
 
             return `
                 <th style="background-color: white; text-align: left;"
                 data-chave="${query.chave}"
                 data-op="${opTexto}"
-                ${opTexto === 'valor' ? `title="${DICA_PESQUISA_VALOR}"` : ''}
+                ${opTexto === 'valor' ? `title="${DICA_PESQUISA_VALOR}"` : opTexto === 'nota' ? `title="${DICA_PESQUISA_NOTA}"` : ''}
                 onkeydown="confirmarPesquisa({ event, chave: '${query.chave}', op: '${opTexto}', elemento: this, pag: '${pag}'})"
                 onpaste="colarTextoPuro(event)"
                 contentEditable="true">
@@ -938,7 +942,7 @@ function ordenarColuna({ pag, path }) {
     } else {
         // Sem tipo o servidor ordena como texto ("100" antes de "20"); a coluna pode informar o seu.
         const coluna = Object.values(ctrl.colunas || {}).find(c => c.chave === path) || {}
-        const tipoOrdenacao = coluna.tipoPesquisa === 'valor' ? 'valor' : coluna.tipoOrdenacao
+        const tipoOrdenacao = ['valor', 'nota'].includes(coluna.tipoPesquisa) ? 'valor' : coluna.tipoOrdenacao
         ctrl.ordenar = {
             path,
             direcao: 'asc',

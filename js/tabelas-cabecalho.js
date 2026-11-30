@@ -35,7 +35,9 @@ function colunasCab(pag) {
     const desloc = controles[pag]?.detalhes ? 1 : 0
     const cols = Object.entries(controles[pag]?.colunas || {}).map(([titulo, c], i) => ({
         idx: i + desloc, titulo, chave: c.chave || '',
-        tipo: c.filtro || (c.tipoPesquisa === 'data' ? 'data' : c.tipoPesquisa === 'select' ? 'lista' : (c.tipoOrdenacao === 'numero' || c.tipoPesquisa === 'valor') ? 'numero' : 'texto'),
+        tipo: c.filtro || (c.tipoPesquisa === 'data' ? 'data' : c.tipoPesquisa === 'select' ? 'lista' : (c.tipoOrdenacao === 'numero' || ['valor', 'nota'].includes(c.tipoPesquisa)) ? 'numero' : 'texto'),
+        // Coluna numérica: op do servidor ('nota' = número de nota pelo número curto; ver tabelas.js).
+        opValor: c.tipoPesquisa === 'nota' ? 'nota' : 'valor',
         rotulos: c.rotulos || {}
     }))
     return desloc ? [{ idx: 0, titulo: '', chave: '', tipo: 'texto', rotulos: {} }, ...cols] : cols
@@ -72,7 +74,7 @@ const numeroCab = v => {
 const numeroBrCab = n => String(n).replace('.', ',')
 
 // Filtro do usuário (op + valores) -> regras do servidor. null = sem filtro.
-function regrasFiltroCab(tipo, { op, v1 = '', v2 = '' }) {
+function regrasFiltroCab(tipo, { op, v1 = '', v2 = '' }, opValor = 'valor') {
     if (op === 'vazio') return { op: 'IS_EMPTY', value: 'S' }
     if (op === 'preenchido') return { op: 'NOT_EMPTY', value: 'S' }
     const periodo = periodoCab(op)
@@ -92,14 +94,14 @@ function regrasFiltroCab(tipo, { op, v1 = '', v2 = '' }) {
     if (tipo === 'numero') {
         const a = numeroCab(v1), b = numeroCab(v2)
         if (op === 'entre') {
-            const r = [a != null && { op: 'valor', value: `>=${numeroBrCab(a)}` }, b != null && { op: 'valor', value: `<=${numeroBrCab(b)}` }].filter(Boolean)
+            const r = [a != null && { op: opValor, value: `>=${numeroBrCab(a)}` }, b != null && { op: opValor, value: `<=${numeroBrCab(b)}` }].filter(Boolean)
             return r.length ? r : null
         }
         const texto = String(v1 ?? '').trim()
         if (!texto) return null
-        if (op === '=') return { op: 'valor', value: texto }
-        if (op === '!=') return { op: 'valor_diferente', value: texto }
-        return a == null ? null : { op: 'valor', value: `${op}${numeroBrCab(a)}` }
+        if (op === '=') return { op: opValor, value: texto }
+        if (op === '!=') return { op: `${opValor}_diferente`, value: texto }
+        return a == null ? null : { op: opValor, value: `${op}${numeroBrCab(a)}` }
     }
     const termo = String(v1 || '').trim()
     return termo ? { op, value: termo.toLowerCase(), original: termo } : null
@@ -125,7 +127,7 @@ async function aplicarFiltroCab(pag, chave, meta) {
     const col = colunasCab(pag).find(c => c.chave === chave)
     ctrl.filtrosMeta ??= {}
     ctrl.filtros ??= {}
-    const regras = meta ? regrasFiltroCab(col?.tipo || 'texto', meta) : null
+    const regras = meta ? regrasFiltroCab(col?.tipo || 'texto', meta, col?.opValor) : null
     if (regras) {
         ctrl.filtros[chave] = regras
         ctrl.filtrosMeta[chave] = meta
@@ -202,7 +204,7 @@ function desenharFiltroCab(pag, chave) {
         const evento = col.tipo === 'data'
             ? `onchange="agendarCampoFiltroCab('${p}', '${k}')" onkeydown="if (event.key === 'Enter') { event.preventDefault(); ${aplicar} }" onblur="${aplicar}"`
             : `onkeydown="if (event.key === 'Enter') { event.preventDefault(); ${aplicar} }" onchange="${aplicar}"`
-        const campo = (attr, valor, dica) => `<input class="cab-filtro-campo" ${attr} type="${tipoInput}" value="${escCab(valor ?? '')}" ${dica ? `placeholder="${dica}"` : ''} ${col.tipo === 'numero' ? `inputmode="decimal"${meta.op === '=' && typeof DICA_PESQUISA_VALOR === 'string' ? ` title="${escCab(DICA_PESQUISA_VALOR)}"` : ''}` : ''} ${evento}>`
+        const campo = (attr, valor, dica) => `<input class="cab-filtro-campo" ${attr} type="${tipoInput}" value="${escCab(valor ?? '')}" ${dica ? `placeholder="${dica}"` : ''} ${col.tipo === 'numero' ? `inputmode="decimal"${meta.op === '=' && typeof DICA_PESQUISA_VALOR === 'string' ? ` title="${escCab(col.opValor === 'nota' ? DICA_PESQUISA_NOTA : DICA_PESQUISA_VALOR)}"` : ''}` : ''} ${evento}>`
         campos = meta.op === 'entre'
             ? `<div class="cab-filtro-entre">${campo('data-v1', meta.v1, col.tipo === 'numero' ? 'de' : '')}${campo('data-v2', meta.v2, col.tipo === 'numero' ? 'até' : '')}</div>`
             : campo('data-v1', meta.v1)
@@ -245,7 +247,7 @@ function lerCampoFiltroCab(pag, chave) {
     const sel = th.querySelector('select[data-v1]')
     const meta = { op: atual.op, v1, v2, ...(sel ? { textoValor: sel.selectedOptions[0]?.textContent || '' } : {}) }
     // Mesmo filtro de antes (o "change"/"blur" do campo depois do Enter): não pesquisa de novo.
-    if ((atual.v1 || '') === v1 && (atual.v2 || '') === (v2 || '') && !!controles[pag].filtros?.[chave] === !!regrasFiltroCab(col?.tipo, meta)) return
+    if ((atual.v1 || '') === v1 && (atual.v2 || '') === (v2 || '') && !!controles[pag].filtros?.[chave] === !!regrasFiltroCab(col?.tipo, meta, col?.opValor)) return
     aplicarFiltroCab(pag, chave, meta)
 }
 
@@ -635,6 +637,6 @@ function metaDoFiltroCab(tipo, filtro) {
     if (lista.length !== 1 || !f?.op) return null
     if (f.op === 'IS_EMPTY') return { op: 'vazio' }
     if (f.op === 'NOT_EMPTY') return { op: 'preenchido' }
-    if (tipo === 'numero') return ['valor', 'includes', '='].includes(f.op) ? { op: '=', v1: valor(f) } : null
+    if (tipo === 'numero') return ['valor', 'nota', 'includes', '='].includes(f.op) ? { op: '=', v1: valor(f) } : null
     return (OPCOES_FILTRO_CAB[tipo] || []).some(([op]) => op === f.op) ? { op: f.op, v1: valor(f) } : null
 }
