@@ -1638,6 +1638,7 @@ td img[src="imagens/pesquisar.svg"] {
 /* Período com o mesmo destaque do motivo; o seletor duplo vence .tecnicos-livres-nome small. */
 .tecnicos-livres-nome.tecnicos-indisp-nome small,
 .tecnicos-indisp-motivo {
+    opacity: 1;
     padding: 0 6px;
     font-size: 0.7rem;
     font-weight: 700;
