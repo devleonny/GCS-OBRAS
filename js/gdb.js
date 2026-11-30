@@ -217,7 +217,22 @@ async function deletar(caminho) {
     // O servidor responde { success: true }; erro vira popup e devolve vazio.
     if (!resultado?.success)
         liberarItens()
+    else
+        sumirItensExcluidos(caminho)
     return resultado
+}
+
+// Exclusão confirmada: a linha (registro inteiro) ou o cartão (ex.: correção) some na hora,
+// sem esperar o aviso do servidor; o redesenho da tela depois só confirma.
+function sumirItensExcluidos(caminho) {
+    const partes = String(caminho).split('/')
+    const cartao = CARTOES_EXCLUIVEIS[partes.at(-2)]
+    if (partes.length !== 2 && !cartao) return
+    const chave = partes.at(-1)
+    const alvos = partes.length === 2
+        ? document.querySelectorAll(`tr[data-id="${CSS.escape(chave)}"]`)
+        : [...document.querySelectorAll(cartao)].filter(item => item.innerHTML.includes(`'${chave}'`))
+    for (const alvo of alvos) alvo.remove()
 }
 
 async function deletarNoServidor(caminho) {
