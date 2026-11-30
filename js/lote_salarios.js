@@ -212,8 +212,8 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
                     }
                     itens = [...linhas.values()].map(i => {
                         const p = base.pessoas.find(x => String(x.cliente_id) === String(i.cliente_id))
-                        const regiao = i.regiao || regiaoSal(p?.cidade, p?.estado)
-                        const antes = fonte.cabecalho?.regioes?.[regiao]
+                        const regiao = regiaoSal(p?.cidade, p?.estado) || i.regiao || null
+                        const antes = fonte.cabecalho?.regioes?.[i.regiao]
                         const proprio = !vazioSal(i.valor_dia) && Number(i.valor_dia) !== Number(cab.regioes[regiao]) && Number(i.valor_dia) !== Number(antes)
                         return { ...i, chave: novaChaveSal(), vencimento: null, dias: null, regiao, valor: 0, incluir: recebia(i), valor_dia: proprio ? i.valor_dia : null }
                     })
