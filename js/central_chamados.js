@@ -147,6 +147,7 @@ async function criarElementosIniciais() {
                 const {
                     nome,
                     chamado,
+                    aba,
                     descricao,
                     usuario,
                     unidade,
@@ -174,6 +175,7 @@ async function criarElementosIniciais() {
                     <div class="pendencia-card-topo">
                         ${formatacaoTipoCorrecao(nome)}
                         ${usuario ? `<small>por ${escaparAtributo(usuario)}</small>` : ''}
+                        ${colaborador ? '' : seloPrioridade({ chamado, aba })}
                     </div>
                     <b class="pendencia-card-titulo">${escaparAtributo(titulo || '')}</b>
                     ${campos ? `<div class="pendencia-card-campos">${campos}</div>` : ''}
@@ -207,7 +209,7 @@ async function criarElementosIniciais() {
     }
     const { dados, timestamp } = resposta
 
-    const blocos = (dados || [])
+    const blocos = (await pendenciasPorPrioridade(dados || []))
         .filter(dados => dados?.linhas.length)
         .map(dados => modeloTabPendencias(dados))
         .join('')

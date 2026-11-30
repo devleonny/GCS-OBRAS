@@ -2269,3 +2269,11 @@
     color: #12183f;
 }
 .mostrar-marca-print .marca-print { visibility: visible; }
+
+/* Tags do chamado (js/ocorrencias.js): as mesmas do orçamento; "+ Tag" abre o painel de tags. */
+.chamado-tags-titulo { display: flex; align-items: center; gap: 8px; }
+.chamado-tags-mais {
+    padding: 2px 8px; border: 1px solid #cdded3; border-radius: 6px;
+    background: #fff; color: #356443; font: inherit; font-size: 11px; cursor: pointer;
+}
+.chamado-tags-mais:hover { background: #f0f6f2; }

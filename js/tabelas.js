@@ -480,6 +480,7 @@ async function paginacao(pag) {
             substituicoes,
             relacionados,
             ordenar,
+            prioridade,
             alinPag = horizontal,
             criarLinha,
             consultarDados,
@@ -534,6 +535,7 @@ async function paginacao(pag) {
                 substituicoes,
                 relacionados,
                 ordenar,
+                ...(prioridade && { prioridade: true }),
                 pagina,
                 filtros
             })

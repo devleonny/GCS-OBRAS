@@ -480,6 +480,12 @@ async function comunicacao() {
                 return
             }
 
+            // Prioridade de um fluxo mudou (js/prioridades.js): selos e ordem das listas.
+            if (tipo === 'prioridade') {
+                if (typeof receberPrioridade === 'function') receberPrioridade()
+                return
+            }
+
             // O adm mudou o que este usuário vê/faz (Central de Acessos, js/acessos.js).
             if (tipo === 'acessos_alterados') {
                 if (typeof recarregarMeusAcessos === 'function') recarregarMeusAcessos()

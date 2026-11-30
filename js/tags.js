@@ -53,10 +53,18 @@ async function catalogoTags(recarregar = false) {
     return estadoTags.catalogo
 }
 
+// Destino das tags: id do orçamento, 'novo' (orçamento em criação) ou 'chamado:<id>' (o chamado). Chamado e
+// orçamento de mesmo número têm as mesmas tags: o banco copia de um lado para o outro
+// (gcs migrations/servico-tags-chamado.sql).
+const alvoTagsDe = destino => String(destino || '').startsWith('chamado:')
+    ? { tabela: 'dados_ocorrencias', id: String(destino).slice(8) }
+    : { tabela: 'dados_orcamentos', id: destino }
+
 async function idsTagsDoOrcamento(idOrcamento) {
+    const alvo = alvoTagsDe(idOrcamento)
     const { tags } = idOrcamento === 'novo'
         ? baseOrcamento()
-        : await recuperarDado('dados_orcamentos', idOrcamento) || {}
+        : await recuperarDado(alvo.tabela, alvo.id) || {}
     return new Set(Object.keys(tags || {}))
 }
 
@@ -179,12 +187,13 @@ async function gravarVinculoTag(idOrcamento, idTag, vincular) {
         return true
     }
 
+    const alvo = alvoTagsDe(idOrcamento)
     const resultado = vincular
-        ? await enviar(`dados_orcamentos/${idOrcamento}/tags/${idTag}`, {
+        ? await enviar(`${alvo.tabela}/${alvo.id}/tags/${idTag}`, {
             data: dataServidor().toLocaleString(),
             usuario: acesso.usuario
         })
-        : await deletar(`dados_orcamentos/${idOrcamento}/tags/${idTag}`)
+        : await deletar(`${alvo.tabela}/${alvo.id}/tags/${idTag}`)
 
     // enviar falha com null ou { mensagem }; deletar com null ou o id do popup que já abriu.
     return Boolean(resultado) && typeof resultado === 'object' && !resultado.mensagem

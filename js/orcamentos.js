@@ -151,12 +151,15 @@ async function telaOrcamentos() {
     area.innerHTML = await modTab({
         pag,
         base: 'mvw_dados_orcamentos',
+        prioridade: true,
         // Status do orçamento = status do chamado (22/11/2026): os das abas do chamado; sem chamado, SEM STATUS.
         // Ordem: caixinha (o clique na linha abre os atalhos), dados do cliente (Empresa com a foto, Cliente, CNPJ, Cidade), dados do
         // orçamento e, no fim, os valores juntos. Empresa, CNPJ, foto e requisições vêm da mvw (gcs
         // migrations/orcamentos-dados-cliente.sql).
         colunas: {
             '': {},
+            // Prioridade 1 a 5 (js/prioridades.js): não está na mvw; sem ordenação nem funil (1 e 2 já sobem sozinhos).
+            'Prioridade': {},
             'Empresa': { chave: 'empresa' },
             'Cliente': { chave: 'cliente' },
             'CNPJ': { chave: 'cnpj' },
@@ -226,6 +229,7 @@ async function aposCarregarOrcamentos() {
         thMarcar.classList.add('orc-col-marcar')
         thMarcar.innerHTML = '<input type="checkbox" class="fin-marcar" data-marcar-todos-orc title="Marcar todos desta página" aria-label="Marcar todos desta página" onclick="event.stopPropagation(); marcarTodosOrcamentos(this)">'
     }
+    prepararColunaPrioridadeOrc(tabela)
     const filtroMarcar = tabela.querySelector(':scope > thead > tr:nth-child(2) > th:not(.tabela-coluna-detalhes)')
     if (filtroMarcar?.querySelector('img')) filtroMarcar.innerHTML = ''
     desenharSelecaoOrcamentos()
@@ -233,6 +237,20 @@ async function aposCarregarOrcamentos() {
     totaisOrcamentos(false)
     formatacaoPagina()
     await carregarToolbar()
+}
+
+// Coluna Prioridade: sem ordenar pelo título e sem funil (o campo não existe na mvw). Achada pelo nome, porque
+// o usuário pode reordenar as colunas.
+function prepararColunaPrioridadeOrc(tabela) {
+    const titulos = [...tabela.querySelectorAll(':scope > thead > tr:first-child > th')]
+    const indice = titulos.findIndex(th => th.querySelector('span')?.textContent.trim() === 'Prioridade')
+    if (indice < 0) return
+    const th = titulos[indice]
+    th.classList.add('orc-col-prio')
+    th.removeAttribute('onclick')
+    th.style.cursor = 'default'
+    const filtro = tabela.querySelector(`:scope > thead > tr:nth-child(2) > th:nth-child(${indice + 1})`)
+    if (filtro?.querySelector('img')) filtro.innerHTML = ''
 }
 
 function desenharRodapeOrcamentos(ctrl = controles.orcamentos) {
@@ -279,7 +297,7 @@ function alternarPainelOrcamentos() {
 
 // Linha inteira abre os atalhos do orçamento (fora os botões, o "+" dos detalhes, as tags e os links).
 function abrirLinhaOrcamento(event, id) {
-    if (event?.target?.closest('button, a, input, select, label, .tabela-coluna-detalhes, .orc-col-tags')) return
+    if (event?.target?.closest('button, .selo-prioridade, a, input, select, label, .tabela-coluna-detalhes, .orc-col-tags')) return
     abrirAtalhos(id)
 }
 
@@ -454,6 +472,7 @@ async function criarLinhaOrcamento(orcamento) {
             <input type="checkbox" class="fin-marcar" data-marcar-orc value="${esc(id)}" ${selecaoOrcamentos.has(String(id)) ? 'checked' : ''}
                 onclick="event.stopPropagation(); marcarOrcamento(this)" aria-label="Marcar orçamento">
         </td>
+        <td class="orc-col-prio">${typeof seloPrioridade === 'function' ? seloPrioridade({ orcamento: id }) : ''}</td>
         <td class="fin-obs orc-col-empresa" title="${esc(empresa || 'Sem empresa no cadastro do cliente')}">
             <span class="fin-uma-celula"><span class="orc-avatar">${avatar}</span><span class="fin-obs-txt">${esc(empresa)}</span></span>
         </td>

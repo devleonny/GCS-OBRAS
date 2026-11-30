@@ -504,7 +504,7 @@ function carregarCorrecoes(ocorrencia) {
                 id="aba_${idOcorrencia}_${aba}" 
                 onclick="exibirAba('${idOcorrencia}', '${aba}')"
                 data-orcamento="${abas?.[aba]?.orcamento || ''}"
-                class="aba-correcao${aba == abaInicial ? ' ativa' : ''}"><span class="aba-linha-orcamento">${abas?.[aba]?.orcamento ? rotuloOrcamentoAba(abas[aba].orcamento, abas[aba].orcamento === contratoPrincipal) : ''}${clientesDiferentes[abas?.[aba]?.orcamento] ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${clientesDiferentes[abas[aba].orcamento]}">${clientesDiferentes[abas[aba].orcamento]}</span>` : ''}</span>${formatacaoTipoCorrecao(st)}</div>`
+                class="aba-correcao${aba == abaInicial ? ' ativa' : ''}"><span class="aba-linha-orcamento">${abas?.[aba]?.orcamento ? rotuloOrcamentoAba(abas[aba].orcamento, abas[aba].orcamento === contratoPrincipal) : ''}${clientesDiferentes[abas?.[aba]?.orcamento] ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${clientesDiferentes[abas[aba].orcamento]}">${clientesDiferentes[abas[aba].orcamento]}</span>` : ''}</span><span class="aba-status-prioridade">${formatacaoTipoCorrecao(st)}${seloPrioridade({ chamado: idOcorrencia, aba })}</span></div>`
         })
     )]
 
@@ -1098,6 +1098,7 @@ async function telaOcorrencias() {
         scroll: false,
         funcaoAdicional: ['contadoresMapaOcorrencias', 'voltarTopoOcorrencias', 'carregarSelosGarantia', 'atualizarPainelFiltrosOcorrencias', 'carregarEnviosRequisicoesLog'],
         base: 'vw_dados_ocorrencias',
+        prioridade: true,
         pag: 'ocorrencias',
         body: 'bodyOcorrencias',
         criarLinha: 'criarLinhaOcorrencia'
@@ -1130,6 +1131,9 @@ async function telaOcorrencias() {
 
     // Tour (js/tour_telas.js): botão no topo e primeira vez de cada usuário.
     if (typeof botaoTourOcorrencias === 'function') botaoTourOcorrencias()
+    // Vagas de prioridade 1 e 2 e capacidade da equipe (js/prioridades.js).
+    if (typeof veSeloPrioridade === 'function' && veSeloPrioridade() && !document.querySelector('[data-vagas-prioridade]'))
+        document.querySelector('[data-tour-ocorrencias]')?.insertAdjacentHTML('afterend', '<button type="button" class="tour-botao" data-vagas-prioridade onclick="abrirCotasPrioridade()" title="Vagas das prioridades 1 e 2 e capacidade da equipe">Vagas de prioridade</button>')
 
     await paginacao('ocorrencias')
 
@@ -1169,13 +1173,16 @@ function criarLinhaOcorrencia(ocorrencia) {
         tipo,
         sistema,
         prioridade,
+        servico,
         tags,
         gestor_responsavel
     } = ocorrencia || {}
 
-    // Tags;
+    // Tags: as mesmas do orçamento de mesmo número (e as dos vinculados); incluir/tirar aqui vale para os dois
+    // (gcs migrations/servico-tags-chamado.sql). O alvo "chamado:<id>" faz o painel de tags gravar no chamado.
+    const alvoTags = `chamado:${id}`
     const listaTags = Object.values(tags || {})
-        .map(tag => modeloTag(tag, 'N'))
+        .map(tag => modeloTag(tag, alvoTags))
         .join('')
 
     // Apenas autorizados;
@@ -1297,10 +1304,12 @@ function criarLinhaOcorrencia(ocorrencia) {
             </div>`
         : ''
 
-    const possiveisTags = (apenasAutorizados && listaTags)
-        ? `<div style="${vertical}; gap: 1px;">
-                <span><b>Tags no Orçamento</b></span>
-                ${listaTags}
+    const possiveisTags = apenasAutorizados
+        ? `<div class="chamado-tags" style="${vertical}; gap: 1px;">
+                <span class="chamado-tags-titulo"><b>Tags</b>
+                    <button type="button" class="chamado-tags-mais" onclick="renderPainel('${alvoTags}')" title="Incluir ou tirar tags (valem também para o orçamento)">+ Tag</button>
+                </span>
+                <div name="tags" data-orcamento="${alvoTags}" style="${vertical}; gap: 1px;">${listaTags}</div>
             </div>`
         : ''
 
@@ -1337,9 +1346,10 @@ function criarLinhaOcorrencia(ocorrencia) {
                 ${modeloCampos('Data Solicitação', data_solicitacao ? conversorDt(data_solicitacao) : null)}
                 ${modeloCampos('Data Registro', data_registro)}
                 ${modeloCampos('Empresa', empresa)}
-                ${modeloCampos('Tipo', tipo)}
-                ${modeloCampos('Sistema', sistema)}
-                ${modeloCampos('Prioridade', prioridade)}
+                ${modeloCampos('Serviço', servico ? escaparAtributo(servico) : 'Em branco')}
+                ${!servico && (tipo || sistema || prioridade)
+                    ? modeloCampos('Classificação antiga', `<small>${[tipo, sistema, prioridade].filter(Boolean).map(escaparAtributo).join(' · ')}</small>`)
+                    : ''}
                 ${modeloCampos('Anexos', divAnexos ? `<div id="anexos" class="local-anexos">${divAnexos || 'Sem anexos'}</div>` : 'Sem anexos')}
                 ${modeloCampos('Fotos', imagens ? imagensExistentes : 'Sem Imagens')}
             </div>
@@ -1933,9 +1943,8 @@ function camposListaOcorrencias() {
         { titulo: 'Criador', chave: 'criadores', path: 'usuario' },
         // Qualquer usuário pode ser gestor: mesma lista de logins do Criador.
         { titulo: 'Gestor Responsável', chave: 'criadores', path: 'gestor_responsavel' },
-        { titulo: 'Tipo', chave: 'tipos', path: 'tipo' },
-        { titulo: 'Sistema', chave: 'sistemas', path: 'sistema' },
-        { titulo: 'Prioridade', chave: 'prioridades', path: 'prioridade' },
+        // Serviço no lugar de Tipo, Sistema e a prioridade antiga (o sistema está nas Tags).
+        { titulo: 'Serviço', chave: 'servicos', path: 'servico' },
         { titulo: 'Última Correção', chave: 'ultima_correcao', path: PATH_STATUS_OCORRENCIAS },
         { titulo: 'Solicitante', op: 'includes', chave: 'executores', path: 'correcoes.*.usuario' },
         { titulo: 'Executor', op: 'includes', chave: 'executores', path: 'snapshots.ultimaCorrecao.*.executor' },
@@ -2733,9 +2742,7 @@ async function formularioOcorrencia(idOcorrencia) {
             anexos,
             fotos,
             descricao,
-            tipo,
-            prioridade,
-            sistema,
+            servico,
             endereco: enderecoChamado
         } = ocorrencia || {}
 
@@ -2760,15 +2767,9 @@ async function formularioOcorrencia(idOcorrencia) {
             .map(([idAnexo, anexo]) => criarAnexoVisual(anexo.nome, anexo.link, `removerAnexo(this, '${idAnexo}', '${idOcorrencia}')`))
             .join('')
 
-        const [
-            pesqTipo,
-            pesqSist,
-            pesqPri
-        ] = await Promise.all([
-            tipo ? recuperarDado('tipos', tipo) : null,
-            sistema ? recuperarDado('sistemas', sistema) : null,
-            prioridade ? recuperarDado('prioridades', prioridade) : null
-        ])
+        // Serviço (30/11/2026) no lugar de Tipo, Sistema e a "prioridade" antiga: o sistema vem em tags pelos itens
+        // do orçamento (gcs migrations/servico-tags-chamado.sql). Os campos antigos ficam só com os dados de antes.
+        const pesqServico = servico ? await recuperarDado('servicos_chamado', servico) : null
 
         // Campos pesquisáveis de lista fechada (js/campos_gcs.js): o texto só busca, só vale item da lista.
         const escolha = (fonte, name, valor, rotulo, placeholder, extra = {}) =>
@@ -2790,16 +2791,8 @@ async function formularioOcorrencia(idOcorrencia) {
                 elemento: escolha('usuarios', 'gestor_responsavel', gestorResponsavel, gestorResponsavel, 'Pesquisar usuário…')
             },
             {
-                texto: 'Sistema',
-                elemento: escolha('sistemas', 'sistema', sistema, pesqSist?.nome, 'Pesquisar sistema…')
-            },
-            {
-                texto: 'Prioridade',
-                elemento: escolha('prioridades', 'prioridade', prioridade, pesqPri?.nome, 'Pesquisar prioridade…')
-            },
-            {
-                texto: 'Tipo',
-                elemento: escolha('tipos', 'tipo', tipo, pesqTipo?.nome, 'Pesquisar tipo…')
+                texto: 'Serviço',
+                elemento: escolha('servicos_chamado', 'servico', servico, pesqServico?.nome, 'Corretiva, instalação, venda…')
             },
             {
                 texto: 'Data da Solicitação',
@@ -3683,6 +3676,9 @@ async function salvarOcorrencia(idOcorrencia) {
     const unidade = lerEscolha(campo('unidade'))
     if (!unidade)
         throw new Error('O campo Unidade é obrigatório')
+    const servico = lerEscolha(campo('servico'))
+    if (!servico)
+        throw new Error('Escolha o Serviço do chamado')
 
     informar('Consultando o chamado e preparando os anexos…')
     const [ocorrenciaBase, anexos] = await Promise.all([
@@ -3731,9 +3727,8 @@ async function salvarOcorrencia(idOcorrencia) {
         unidade: Number(unidade),
         // Endereço escolhido (js/enderecos.js): foto; null = principal da unidade.
         endereco: lerSeletorEndereco(painel) || null,
-        sistema: lerEscolha(campo('sistema')),
-        prioridade: lerEscolha(campo('prioridade')),
-        tipo: lerEscolha(campo('tipo')),
+        // Tipo, Sistema e a "prioridade" antiga não vão mais: o chamado guarda o que tinha.
+        servico,
         // Valor do campo = login (clientes.usuario).
         gestor_responsavel: lerEscolha(campo('gestor_responsavel')),
         descricao: painel.querySelector('.editor-conteudo')?.innerHTML || null,

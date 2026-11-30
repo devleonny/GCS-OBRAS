@@ -1,0 +1,132 @@
+/* Prioridade 1 a 5 (js/prioridades.js): etiqueta com barrinhas, escala e histórico. */
+.selo-prioridade {
+    --tinta: #546e7a;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid color-mix(in srgb, var(--tinta) 35%, #fff);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--tinta) 10%, #fff);
+    color: var(--tinta);
+    cursor: pointer;
+    user-select: none;
+}
+.selo-prioridade[hidden] { display: none; }
+.selo-prioridade.nivel-1 { --tinta: #c62828; }
+.selo-prioridade.nivel-2 { --tinta: #d35400; }
+.selo-prioridade.nivel-3 { --tinta: #946c00; }
+.selo-prioridade.nivel-4 { --tinta: #2e7d32; }
+.selo-prioridade svg { display: block; flex: none; }
+.selo-prioridade b { font-size: 11px; font-weight: 700; line-height: 18px; }
+.selo-prioridade:hover { border-color: var(--tinta); background: color-mix(in srgb, var(--tinta) 20%, #fff); }
+.selo-prioridade:focus-visible { outline: 2px solid #356443; outline-offset: 1px; }
+/* Sem classificação: só as barrinhas apagadas. */
+.selo-prioridade.nivel-0 { --tinta: #455a64; border-style: dashed; background: transparent; }
+.selo-prioridade.nivel-0:not(.parada):hover { background: #fff; }
+.selo-prioridade.parada { cursor: inherit; pointer-events: none; }
+
+.aba-status-prioridade { display: flex; align-items: center; gap: 7px; }
+.pendencia-card-topo .selo-prioridade { margin-left: auto; }
+.orc-tela .tabela td.orc-col-marcar { white-space: nowrap; }
+.orc-tela .tabela th.orc-col-prio,
+.orc-tela .tabela td.orc-col-prio { width: 52px; min-width: 52px; padding-inline: 4px; text-align: center; }
+
+.prio-painel {
+    box-sizing: border-box;
+    width: min(500px, 90vw);
+    padding: 14px;
+    color: #2b3a31;
+    font-size: 13px;
+    text-align: left;
+}
+.prio-painel.salvando { opacity: 0.6; pointer-events: none; }
+.prio-fluxo { margin-bottom: 10px; font-weight: 600; }
+.prio-fluxos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.prio-fluxos button {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px 4px 5px;
+    border: 1px solid #dfe7e2; border-radius: 20px;
+    background: #fff; color: inherit; font: inherit; font-size: 12px; cursor: pointer;
+}
+.prio-fluxos button.ativo { border-color: #356443; background: #f0f6f2; font-weight: 600; }
+.prio-escala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
+.prio-nivel {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 4px 8px; min-height: 84px; justify-content: flex-start; white-space: nowrap; line-height: 1.2;
+    border: 1px solid #dfe7e2; border-radius: 8px;
+    background: #fff; color: inherit; font: inherit; font-size: 11px; cursor: pointer;
+}
+.prio-marca { display: inline-flex; align-items: center; gap: 7px; color: var(--prio); }
+.prio-marca svg { display: block; width: 28px; height: 20px; }
+.prio-marca b { font-size: 16px; line-height: 20px; }
+.prio-nivel:hover:not(:disabled) { border-color: var(--prio); }
+.prio-nivel.atual { border-color: var(--prio); background: color-mix(in srgb, var(--prio) 9%, #fff); box-shadow: inset 0 0 0 1px var(--prio); font-weight: 600; }
+.prio-nivel:disabled { cursor: default; }
+.prio-nivel:disabled:not(.atual) { opacity: 0.45; }
+.prio-origem { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 14px; color: #52655a; font-size: 12px; }
+.prio-origem button {
+    flex: 0 0 auto; padding: 5px 10px;
+    border: 1px solid #cdded3; border-radius: 6px;
+    background: #e8f2ec; color: #356443; font: inherit; font-size: 12px; cursor: pointer;
+}
+.prio-titulo { padding-bottom: 4px; border-bottom: 1px solid #e6ece8; font-weight: 600; }
+.prio-historico { max-height: 220px; overflow-y: auto; }
+.prio-linha { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f0f3f1; }
+.prio-linha small { margin-left: auto; color: #6b7d72; white-space: nowrap; }
+.prio-troca { display: inline-flex; align-items: center; gap: 5px; min-width: 112px; }
+.prio-troca i { font-style: normal; color: #6b7d72; }
+.prio-vazio { margin: 10px 0; color: #6b7d72; font-size: 12px; }
+
+/* Vagas (cota) nos botões da escala e troca quando cheio. */
+.prio-vagas { margin-top: auto; padding-top: 4px; border-top: 1px solid #eef2ef; width: 100%; font-size: 10px; line-height: 1.2; color: #6b7d72; font-variant-numeric: tabular-nums; text-align: center; }
+.prio-nivel.cheia .prio-vagas { color: #b42318; font-weight: 600; }
+.prio-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.prio-link { padding: 0; border: 0; background: none; color: #356443; font: inherit; font-size: 12px; font-weight: 500; text-decoration: underline; cursor: pointer; }
+.prio-cheia { margin-top: 10px; padding: 10px; border: 1px solid #f0c9c4; border-radius: 8px; background: #fff7f6; }
+.prio-cheia-topo { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; font-size: 12px; }
+.prio-cheia-topo span { color: #6b7d72; }
+.prio-ocupantes { display: flex; flex-direction: column; max-height: 190px; overflow-y: auto; }
+.prio-ocupante { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid #f3dedb; }
+.prio-ocupante-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; }
+.prio-ocupante-txt small, .prio-sub { display: block; color: #6b7d72; font-size: 11px; }
+.prio-ocupante button, .prio-cheia-acoes button, .prio-acoes button {
+    flex: 0 0 auto; padding: 4px 10px; border: 1px solid #cdded3; border-radius: 6px;
+    background: #fff; color: #356443; font: inherit; font-size: 12px; cursor: pointer;
+}
+.prio-ocupante button:disabled { opacity: 0.45; cursor: not-allowed; }
+.prio-cheia-acoes { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.prio-quem { display: flex; flex-direction: column; min-width: 0; }
+.prio-quem small { color: #6b7d72; font-size: 11px; }
+.prio-quando { margin-left: auto; color: #6b7d72; white-space: nowrap; }
+
+/* Tela de vagas e capacidade (modelo .popup-consulta). */
+.prio-cotas { display: flex; flex-direction: column; }
+.prio-cotas .fis-resumo small { color: #6b7d72; font-size: 11px; }
+.prio-cotas-linha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 10px; }
+.prio-cota { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #e3e9e5; border-radius: 10px; }
+.prio-cota-topo { display: flex; align-items: center; gap: 8px; }
+.prio-cota-uso { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.prio-cota-uso b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.prio-cota-uso input { width: 64px; height: 28px; padding: 0 6px; border: 1px solid #d5ded8; border-radius: 6px; font: inherit; font-weight: 600; }
+.prio-cota-barra { height: 6px; border-radius: 3px; background: #eef2ef; overflow: hidden; }
+.prio-cota-barra i { display: block; height: 100%; background: var(--prio); }
+.prio-cota small { color: #6b7d72; font-size: 11px; }
+.prio-cota-ajuda { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; background: #f6f8f7; font-size: 12px; color: #4b5d52; }
+.prio-cota-ajuda button { align-self: flex-start; }
+.prio-cotas-grade { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 14px; }
+.prio-cotas-grade .fin-extrato-rolagem { max-height: 42vh; }
+.prio-cotas .num { text-align: right; font-variant-numeric: tabular-nums; }
+.prio-ocupantes-tabela th:nth-child(1) { width: 52px; }
+.prio-ocupantes-tabela th:nth-child(5) { width: 48px; }
+.prio-ocupantes-tabela th:nth-child(6) { width: 190px; }
+.prio-acoes { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.prio-parado { color: #b42318; font-weight: 600; }
+.prio-semana-atual td { color: #6b7d72; }
+.prio-rodape { color: #6b7d72; font-size: 11px; }
+@media (max-width: 900px) {
+    .prio-cotas-linha, .prio-cotas-grade { grid-template-columns: minmax(0, 1fr); }
+}

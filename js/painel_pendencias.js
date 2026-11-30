@@ -362,7 +362,7 @@ async function abrirPendenciasUsuario(usuario) {
         <tr><td><b>${esc(p.contrato || '')}</b></td><td>${esc(p.cliente || '')}</td><td>${Number(p.dias) || 0} d</td>
             <td>${String(p.executor || '').toLowerCase() === usuario.toLowerCase() ? 'lançado por esta pessoa' : `assumido de ${esc(p.executor || '')}`}</td></tr>`).join('')
     const chamados = (d.chamados || []).map(c => `
-        <tr><td><b>${esc(c.chamado || '')}</b></td><td>${esc(c.unidade || '')}</td><td>${esc(c.nome || '')}</td>
+        <tr><td>${seloPrioridade({ chamado: c.chamado, aba: c.aba })} <b>${esc(c.chamado || '')}</b></td><td>${esc(c.unidade || '')}</td><td>${esc(c.nome || '')}</td>
             <td>${esc(String(c.dtCorrecao || '').split('-').reverse().join('/'))}${c.dtCorrecaoFinal ? ` → ${esc(String(c.dtCorrecaoFinal).split('-').reverse().join('/'))}` : ''}</td></tr>`).join('')
     const orcamentos = (d.orcamentos || []).map(o => `
         <tr class="clicavel" onclick="abrirEsquema('${esc(o.id)}')" title="Abrir o Histórico do orçamento">

@@ -726,6 +726,9 @@ for (const base of ['tipos', 'sistemas', 'prioridades']) {
     fontesEscolha[base] = { base, campos: ['nome'], valor: 'id', rotulo: d => d.nome, local: true, ordenar: { path: 'nome', direcao: 'ASC' } }
 }
 
+// Serviço do chamado: na ordem do cadastro (corretiva primeiro), não alfabética.
+fontesEscolha.servicos_chamado = { base: 'servicos_chamado', campos: ['nome'], valor: 'id', rotulo: d => d.nome, local: true, ordenar: { path: 'ordem', direcao: 'ASC', tipoOrdenacao: 'valor' } }
+
 // Peças / equipamentos (dados_composicoes, sem serviços). O filtro de LPU vem do seletor da própria linha
 // ([data-lpu]); itens já lançados em outra linha da mesma lista aparecem como "já incluído".
 fontesEscolha.composicoes = {
