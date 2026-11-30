@@ -504,7 +504,8 @@ async function telaFaturasFin(tipo, filtroExtra = null, manterFiltros = false) {
                 '': {},
                 'Situação': { chave: 'situacao', tipoPesquisa: 'select', rotulos: pagar ? {} : { PAGO: 'RECEBIDO' } },
                 'Vencimento': { chave: 'dia_vencimento', tipoPesquisa: 'data' },
-                [pagar ? 'Pago em' : 'Recebido em']: { chave: 'dia_pagamento', tipoPesquisa: 'data' },
+                [pagar ? 'Previsão de pagamento' : 'Previsão de recebimento']: { chave: 'dia_previsao', tipoPesquisa: 'data' },
+                [pagar ? 'Último pagamento' : 'Último recebimento']: { chave: 'dia_pagamento', tipoPesquisa: 'data' },
                 'Inclusão': { chave: 'criado_em', tipoPesquisa: 'data' },
                 'Empresa': { chave: 'app', tipoPesquisa: 'select' },
                 'Nota fiscal': { chave: 'nota_fiscal' },
@@ -688,7 +689,8 @@ async function baixarExcelFaturasFin() {
         const colunas = [
             { titulo: 'Situação', largura: 13, cor: d => corSituacao[d.situacao], valor: d => textoSituacao(d.situacao) },
             { titulo: 'Vencimento', largura: 12, tipo: 'data', valor: d => data(d.vencimento) },
-            { titulo: pagar ? 'Pago em' : 'Recebido em', largura: 12, tipo: 'data', valor: d => data(d.dia_pagamento) },
+            { titulo: pagar ? 'Previsão de pagamento' : 'Previsão de recebimento', largura: 14, tipo: 'data', valor: d => data(d.previsao) },
+            { titulo: pagar ? 'Último pagamento' : 'Último recebimento', largura: 14, tipo: 'data', valor: d => data(d.dia_pagamento) },
             { titulo: 'Inclusão', largura: 12, tipo: 'data', valor: d => data(diaInclusaoFin(d.criado_em)) },
             { titulo: 'Empresa', largura: 9, centro: true, valor: d => d.app || '' },
             { titulo: 'Nota fiscal', largura: 12, centro: true, valor: d => d.nota_fiscal || '' },
@@ -1143,6 +1145,7 @@ function criarLinhaFaturaFin(d) {
             </td>
             <td>${situacaoFin(d.situacao)}</td>
             <td class="fin-centro">${dataFin(d.vencimento)}</td>
+            <td class="fin-centro">${dataFin(d.previsao)}</td>
             <td class="fin-centro">${d.dia_pagamento ? dataFin(d.dia_pagamento) : '<span class="fin-vazio">&lt;não informado&gt;</span>'}</td>
             <td class="fin-centro">${dataFin(diaInclusaoFin(d.criado_em))}</td>
             <td>${escFin(d.app)}</td>
@@ -1198,6 +1201,7 @@ async function abrirFaturaFin(id) {
                     </div>
                     ${resumoDocumentoFis(t, [
                         ['Vencimento', dataFin(t.vencimento)],
+                        [pagar ? 'Previsão de pagamento' : 'Previsão de recebimento', `${dataFin(t.previsao)} <small>${diaSemanaFin(t.previsao)}</small>`],
                         ['Parcela', escFin(t.parcela_texto)],
                         ['Valor', dinheiro(t.valor)],
                         [pagar ? 'Pago' : 'Recebido', `${dinheiro(Number(t.pago) + Number(t.acrescimos || 0))}${t.dia_pagamento ? ` <small>em ${dataFin(t.dia_pagamento)}</small>` : ''}`],
@@ -1331,7 +1335,7 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                         data-tipo="${tipo}" data-aba-ativa="${aba}" data-cliente="${escFin(base?.cliente_id || '')}">
                         <div class="fin-form-topo">
                             <div class="fin-avatar fin-avatar-grande" data-avatar-fin>${escFin(iniciaisFin(base?.participante_nome))}</div>
-                            <div class="fin-form-grade">
+                            <div class="fin-form-grade${rec ? '' : ' fin-grade-topo'}">
                                 <div class="fin-campo fin-campo-favorecido">
                                     <span>${pagar ? 'Favorecido / Fornecedor' : 'Cliente'} <img class="fin-vinculo" data-vinculo-fin src="imagens/link.png" alt="Cadastro" title="Abrir o cadastro" onclick="abrirCadastroFavorecidoFin(event)" ${base?.cliente_id ? '' : 'hidden'}></span>
                                     <span class="opcoes fin-opcoes${livre ? '' : ' travado'}" name="favorecido_fin" ${base?.cliente_id ? `id="${escFin(base.cliente_id)}"` : ''}
@@ -1340,6 +1344,8 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                                 </div>
                                 <label class="fin-campo"><span>Vencimento *</span>
                                     <input class="fis-input" type="date" name="vencimento" value="${escFin(vencimento)}" ${travaVencimento ? 'readonly' : ''} oninput="sincronizarTopoFin()"></label>
+                                ${rec ? '' : `<label class="fin-campo" title="O vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil"><span>Previsão de ${termoFin('pagamento', tipo)}</span>
+                                    <input class="fis-input" type="date" data-previsao-fin value="${escFin(previsaoFin(vencimento))}" readonly tabindex="-1"></label>`}
                                 <label class="fin-campo"><span>Valor *${t ? ` <small class="fin-parcela">${escFin(t.parcela_texto)}</small>` : ''}</span>
                                     <input class="fis-input fis-num" type="number" step="0.01" min="0.01" name="valor" value="${valor}" ${livre ? '' : 'readonly'} oninput="sincronizarTopoFin()"></label>
                                 <label class="fin-campo"><span>Empresa</span>
@@ -1516,6 +1522,8 @@ function sincronizarTopoFin() {
     const valor = form.querySelector('[name="valor"]').value
     const dataPagamento = form.querySelector('[data-data-pagamento-fin]:not([data-fixa])')
     if (dataPagamento) dataPagamento.value = vencimento
+    const previsao = form.querySelector('[data-previsao-fin]')
+    if (previsao) previsao.value = previsaoFin(vencimento)
     const bloco = form.querySelector('[data-bloco-repetir]')
     if (bloco) {
         const primeiro = bloco.querySelector('[name="rep_primeiro"]')
@@ -1582,6 +1590,22 @@ function feriadosFin(ano) {
     pascoa.setUTCDate(pascoa.getUTCDate() - 2)
     const fixos = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(md => `${ano}-${md}`)
     return (feriadosCacheFin[ano] = new Set([...fixos, pascoa.toISOString().slice(0, 10)]))
+}
+
+// Previsão de pagamento/recebimento: o vencimento ou, em fim de semana/feriado (nacional ou bancário), o próximo dia
+// útil. Só prévia do formulário: a que vale é a coluna fin_titulos.previsao (fin_proximo_dia_util, mesma regra).
+function previsaoFin(iso) {
+    const ano = Number(String(iso || '').slice(0, 4))
+    if (!(ano >= 1900)) return '' // data ainda sendo digitada
+    const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`)
+    const bancario = () => {
+        // Carnaval (seg e ter) e Corpus Christi, contados a partir da Sexta-feira Santa (a última da lista do ano).
+        const santa = [...feriadosFin(d.getUTCFullYear())].at(-1)
+        return [-46, -45, 62].includes(Math.round((d - new Date(`${santa}T12:00:00Z`)) / 86400000))
+    }
+    while ([0, 6].includes(d.getUTCDay()) || feriadosFin(d.getUTCFullYear()).has(d.toISOString().slice(0, 10)) || bancario())
+        d.setUTCDate(d.getUTCDate() + 1)
+    return d.toISOString().slice(0, 10)
 }
 
 // regra: MANTER | ANTECIPAR (dia útil anterior) | POSTERGAR (próximo dia útil).

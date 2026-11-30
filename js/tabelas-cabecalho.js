@@ -399,9 +399,14 @@ function larguraAutomaticaCab(event, pag, chave) {
 // Índices originais (ordem do modTab) na ordem que o usuário escolheu. Colunas sem chave (a da caixinha) ficam no começo.
 function ordemFinalCab(pag) {
     const cols = colunasCab(pag)
-    const ordem = controles[pag].cabPrefs?.ordem || []
+    const salva = controles[pag].cabPrefs?.ordem || []
     const fixas = cols.filter(c => !c.chave)
     const moveis = cols.filter(c => c.chave)
+    // Coluna nova (fora do layout salvo): logo depois da vizinha original à esquerda, não no fim da tabela.
+    const ordem = moveis.some(c => salva.includes(c.chave)) ? [...salva] : []
+    if (ordem.length) moveis.forEach((c, i) => {
+        if (!ordem.includes(c.chave)) ordem.splice(i ? ordem.indexOf(moveis[i - 1].chave) + 1 : 0, 0, c.chave)
+    })
     const pos = c => { const i = ordem.indexOf(c.chave); return i < 0 ? ordem.length + c.idx : i }
     return [...fixas, ...moveis.sort((a, b) => pos(a) - pos(b) || a.idx - b.idx)]
 }

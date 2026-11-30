@@ -874,6 +874,12 @@
     gap: 10px 16px;
 }
 
+/* Topo da fatura: favorecido (2), vencimento, previsão / valor, empresa, data, conta. */
+@media (min-width: 901px) {
+    .fin-grade-topo { grid-template-columns: repeat(4, minmax(130px, 1fr)); }
+    .fin-grade-topo .fin-campo-favorecido { grid-column: span 2; }
+}
+
 /* 5 colunas: Nº do documento, Forma, CPF/CNPJ e a Chave Pix ocupando 2 (chave aleatória é comprida). */
 .fin-grade-detalhes {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
