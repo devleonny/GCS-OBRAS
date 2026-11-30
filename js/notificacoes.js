@@ -316,6 +316,12 @@ async function abrirAcaoNotificacao(acao, titulo = '') {
         if (tipo === 'promessas') return await abrirPromessasPedido(!!acao.todas)
         // Remessa a retornar (gcs notificacoes.js, fontes remessas/remessas_resumo): tela das remessas, já na remessa do aviso.
         if (tipo === 'remessas') return await telaRemessasRetorno(acao.id || null)
+        // Cartão novo em A faturar (gcs notificacoes.js, fonte a_faturar): Fluxo de Serviços já no cartão.
+        if (tipo === 'a_faturar') {
+            removerTodosPopups()
+            Object.assign(estadoFluxo, { busca: acao.busca || '', periodo: 0, empresa: '', soRecorrentes: false })
+            return await telaFluxoServicos()
+        }
         // Aviso manual com mensagem formatada (editor): abre a mensagem completa.
         if (tipo === 'aviso') return abrirAvisoNotificacao(acao, titulo)
         // Push de aviso formatado traz só o id (limite de tamanho do push): busca na caixa e abre.
