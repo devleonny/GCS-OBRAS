@@ -53,6 +53,16 @@ const TOUR_OCORRENCIAS = [
         texto: '<p>Cada <b>aba</b> é um fluxo do chamado, com o status atual no rótulo. Num chamado com orçamentos vinculados, a aba mostra de qual orçamento é o fluxo.</p><p>As setinhas passam as abas quando não cabem.</p>'
     },
     {
+        alvo: noChamadoTour('.aba-correcao .selo-prioridade'),
+        titulo: 'Prioridade do fluxo',
+        texto: '<p>Cada aba tem a sua <b>prioridade</b>, de <b>1</b> (muito alta, 5 barrinhas) a <b>5</b> (muito baixa). Clique no selo para definir ou trocar, sempre com o motivo; o histórico fica guardado.</p><p>Chamados com prioridade <b>1</b> e <b>2</b> sobem ao topo aqui, nos Orçamentos e nas pendências da tela inicial. Fluxo encerrado não tem prioridade.</p>'
+    },
+    {
+        alvo: '[data-vagas-prioridade]',
+        titulo: 'Vagas de prioridade',
+        texto: '<p>As prioridades <b>1</b> e <b>2</b> têm <b>vagas</b> limitadas. Com as vagas cheias, para dar 1 ou 2 a um fluxo é preciso escolher outro para descer.</p><p>Aqui você vê as vagas ocupadas e a capacidade da equipe (fluxos concluídos por semana).</p>'
+    },
+    {
         alvo: noChamadoTour('.aba-novo-fluxo'),
         titulo: 'Novo fluxo',
         texto: '<p>Abre uma aba nova para um trabalho que corre à parte. Com vinculados, você escolhe de qual orçamento é o fluxo: o status conta só para ele.</p>'

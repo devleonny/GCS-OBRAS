@@ -66,6 +66,11 @@ const TOUR_ORCAMENTOS = [
         texto: '<p>Um <b>clique na linha</b> abre os atalhos do orçamento: editar, duplicar, histórico, PDF, Excel do orçamento, painel de custos, vincular e o resto do que dá para fazer com ele.</p>'
     },
     {
+        alvo: primeiraLinhaOrc('td.orc-col-prio'),
+        titulo: 'Prioridade',
+        texto: '<p>A prioridade vem dos fluxos do chamado, de <b>1</b> (muito alta, 5 barrinhas) a <b>5</b> (muito baixa). O orçamento mostra a <b>maior</b> entre as abas dele.</p><p>Orçamentos com prioridade <b>1</b> e <b>2</b> sobem ao topo. Clique no selo para ver ou trocar.</p>'
+    },
+    {
         alvo: primeiraLinhaOrc('td.orc-col-empresa'),
         titulo: 'Cliente',
         texto: '<p>A empresa do cliente, com a foto, e logo depois o cliente, o CNPJ e a cidade.</p>'
