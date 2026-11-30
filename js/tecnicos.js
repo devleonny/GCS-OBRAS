@@ -661,7 +661,7 @@ function agendarMeiaNoiteTecnicosLivres() {
 
 // ---------------------------------------------------------------------------
 // Segunda linha do letreiro: técnicos indisponíveis de hoje até 60 dias (Férias, Atestado...),
-// motivo na frente do nome, em vermelho. Dados: /tecnicos/indisponiveis (uma linha por ausência).
+// motivo e período numa etiqueta só na frente do nome, em vermelho. Dados: /tecnicos/indisponiveis (uma linha por ausência).
 // Some quando não há ninguém. Clique abre o popup de hoje, com esta lista no topo.
 // ---------------------------------------------------------------------------
 
@@ -680,8 +680,8 @@ function renderTecnicosIndisponiveis(indisponiveis, dias) {
     if (!indisponiveis.length) return ocultarTecnicosIndisponiveis()
 
     const nomes = indisponiveis.map(l => `
-        <span class="tecnicos-livres-nome tecnicos-indisp-nome"><b class="tecnicos-indisp-motivo">${escaparAtributo(l.motivo || 'Indisponível')}</b>
-            ${escaparAtributo(l.nome || l.usuario)} <small>${diaMesTecnicos(l.de)} a ${diaMesTecnicos(l.ate)}</small></span>`)
+        <span class="tecnicos-livres-nome tecnicos-indisp-nome"><b class="tecnicos-indisp-motivo">${escaparAtributo(l.motivo || 'Indisponível')} · ${diaMesTecnicos(l.de)} a ${diaMesTecnicos(l.ate)}</b>
+            ${escaparAtributo(l.nome || l.usuario)}</span>`)
     const conteudo = nomes.join('<span class="tecnicos-livres-separador tecnicos-indisp-separador" aria-hidden="true">•</span>')
 
     area.innerHTML = `

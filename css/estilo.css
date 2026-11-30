@@ -1616,7 +1616,7 @@ td img[src="imagens/pesquisar.svg"] {
     border-radius: 6px;
 }
 
-/* Linha dos indisponíveis: pílula e nomes em vermelho, motivo em etiqueta na frente do nome. */
+/* Linha dos indisponíveis: pílula e nomes em vermelho, motivo e período em etiqueta na frente do nome. */
 .tecnicos-indisponiveis .tecnicos-indisp-data {
     background: #7f1d1d;
     border-color: #f87171;
@@ -1635,10 +1635,7 @@ td img[src="imagens/pesquisar.svg"] {
     color: #ff8a8a;
 }
 
-/* Período com o mesmo destaque do motivo; o seletor duplo vence .tecnicos-livres-nome small. */
-.tecnicos-livres-nome.tecnicos-indisp-nome small,
 .tecnicos-indisp-motivo {
-    opacity: 1;
     padding: 0 6px;
     font-size: 0.7rem;
     font-weight: 700;
