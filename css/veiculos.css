@@ -289,3 +289,30 @@
 .comb-deps .pagamento-balao-departamento span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .comb-deps .comb-uso { white-space: nowrap; }
 .comb-deps .comb-dividir { flex-shrink: 0; }
+
+/* Ver Combustíveis no layout financeiro (30/11/2026, js/veiculos.js telaVeiculos): botões à direita do título,
+   uma linha por combustível (texto comprido com "..."), departamentos lado a lado e a bandeja da direita. */
+.comb-tela .fin-barra { margin-left: auto; justify-content: flex-end; }
+.comb-tela .fin-barra button:disabled { color: #aab5ae; cursor: not-allowed; background: none; }
+.comb-area { padding: 8px 12px 12px; min-height: 0; }
+.comb-tela .tabela > tbody td { white-space: nowrap; line-height: 1.25; }
+.comb-tela .tabela > tbody > tr.comb-linha { cursor: pointer; }
+.comb-tela .tabela th.comb-col-marcar,
+.comb-tela .tabela td.comb-col-marcar { width: 1.6rem; min-width: 1.6rem; padding-inline: 4px; text-align: center; }
+.comb-tela .tabela > tbody td.comb-corta { max-width: 150px; overflow: hidden; }
+.comb-tela .tabela > tbody td.comb-corta.comb-largo { max-width: 260px; }
+.comb-tela .tabela > tbody td.comb-corta > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comb-tela .comb-placa { display: inline-flex; align-items: center; gap: 6px; }
+.comb-tela .comb-realizado { display: inline-flex; align-items: center; gap: 4px; }
+.comb-tela .comb-realizado .realizado { width: 6.5em; max-width: 6.5em; padding: 2px 4px; font-size: 12px; background: #fff; border-color: #cfd8d3; }
+.comb-tela .comb-realizado .realizado[readonly] { background: transparent; border-color: transparent; }
+.comb-tela .comb-deps { min-width: 0; max-width: 420px; gap: 6px; }
+.comb-tela .comb-deps-lista { flex-direction: row; align-items: center; flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+.comb-tela .comb-deps .pagamento-balao-departamento { margin: 0 !important; padding: 0 6px; font-size: 11px; line-height: 18px; flex: none; }
+.comb-tela .comb-deps .comb-uso { margin: 0; }
+.comb-painel-deps { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
+.comb-painel-dep { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.comb-painel-dep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comb-painel-dep b { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comb-painel-dica { margin: 4px 6px; font-size: 11px; color: #5b6b62; }
+.fin-corpo.recolhido .comb-painel-dica { display: none; }

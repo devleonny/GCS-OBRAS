@@ -150,7 +150,7 @@ function aplicarRateioNaLinhaCombustivel(id) {
         caixa.dataset.deps = JSON.stringify(deps)
         caixa.dataset.pronto = pronto ? 'S' : ''
     }
-    if (MARCADOS_COMBUSTIVEL.has(id)) MARCADOS_COMBUSTIVEL.set(id, { deps, pronto })
+    if (MARCADOS_COMBUSTIVEL.has(id)) MARCADOS_COMBUSTIVEL.set(id, dadosMarcadoCombustivel(id))
 }
 
 // Botão "Dividir": editor de rateio das faturas (js/financeiro.js editorRateioFin), em % ou R$, base = Realizado
@@ -244,60 +244,422 @@ const botaoVeiculos = (valor1, funcao, cor) => `
         <label>${valor1}</label>
     </div>
 `
+// Ver Combustíveis no layout financeiro (30/11/2026), no molde do Controle de Faturamento: ações na barra do
+// topo (à direita), uma linha por abastecimento com o funil em cada coluna, caixinhas com "marcar todos do
+// filtro", Σ de Valor e Realizado no pé da tabela, paginação no rodapé e a bandeja da direita com as marcadas
+// (departamentos do pagamento da Ticket Log) e os totais do filtro. Clique na linha = atalhos (duplicar, editar,
+// excluir); o Realizado continua digitado na própria linha.
+const estadoCombustivel = { painel: true, totais: null, somasRodape: null }
+let assinaturaTotaisCombustivel = null
+const POR_PAGINA_COMBUSTIVEL = 50
+
+const filtrosTabelaCombustivel = (ctrl = controles.custoVeiculos) => combinarFiltros(ctrl?.filtros, ctrl?.filtrosFixos) || {}
+
 async function telaVeiculos() {
 
     try {
 
-        const colunas = {
-            'Data de registro': { chave: 'timestamp', tipoPesquisa: 'data' },
-            'Usuário': { chave: 'usuario' },
-            'Motorista': { chave: 'nomes_motoristas' },
-            'Data Pagamento': { chave: 'data_pagamento', tipoPesquisa: 'data' },
-            'Marcador': {},
-            'Valor': { chave: 'custo_total', tipoPesquisa: 'valor' },
-            'Realizado': { chave: 'realizado' },
-            'Cartão': { chave: 'veiculo.cartao' },
-            'Departamentos': { chave: 'snapshots.departamentos' },
-            'Editar': {}
-        }
-
-        const btnExtras = pode('veiculos.editar_combustivel')
-            ? `<div id="viabilidade"></div>`
-            : ''
-
         MARCADOS_COMBUSTIVEL.clear()
         RATEIOS_COMBUSTIVEL.clear() // a divisão é recalculada de hora em hora no servidor
         totalDepartamentos = {}
+        assinaturaTotaisCombustivel = null
+        estadoCombustivel.totais = null
+        estadoCombustivel.somasRodape = null
+        if (window.matchMedia?.('(max-width: 800px)').matches) estadoCombustivel.painel = false
+        const aberto = estadoCombustivel.painel
 
-        // vw_custo_veiculos = custo_veiculos + nomes_motoristas (nomes do cadastro, pesquisáveis).
-        // As gravações continuam em custo_veiculos.
-        const tabela = await modTab({
-            pag: 'custoVeiculos',
-            detalhes: true,
-            btnExtras,
-            body: 'bodyCustoVeiculos',
-            base: 'vw_custo_veiculos',
-            colunas,
-            criarLinha: 'criarLinhaCusto'
-        })
+        const botoes = [
+            pode('veiculos.adicionar') ? `<button type="button" onclick="painelValores()" title="Novo pedido de combustível">${iconeFin('incluir')} Solicitar combustível</button>` : '',
+            pode('veiculos.cadastro') ? `<button type="button" onclick="auxVeiculos()" title="Cadastro dos veículos, cartões e motoristas">${iconeFin('editar')} Veículos</button>` : '',
+            pode('veiculos.divisao') ? `<button type="button" onclick="telaDivisaoCombustivel()" title="Km de trabalho, a classificar e particular pelo rastreio">${iconeFin('mapa')} Divisão do combustível</button>` : '',
+            pode('veiculos.editar_combustivel') ? `<button type="button" data-criar-pag-comb disabled>${iconeFin('baixa')} Criar pagamento</button>` : '',
+            `<button type="button" onclick="baixarExcelCombustivel()" title="Com combustíveis marcados, baixa só os marcados; sem marcação, todos os resultados dos filtros aplicados">${iconeFin('excel')} Excel</button>`
+        ].join('')
 
         tela.innerHTML = `
-            <div class="pagina-conteudo">
-                <div class="cabecalho-pagina"><h2>Combustíveis</h2></div>
-                ${tabela}
-            </div>
-        `
+            <div class="fis-pagina fin-tela fin-uma-linha comb-tela">
+                <section class="fin-janela">
+                    <header class="fin-janela-topo">
+                        <h2>Combustíveis</h2>
+                        <div class="fin-barra">${botoes}</div>
+                    </header>
+                    <div class="fin-corpo${aberto ? '' : ' recolhido'}" data-corpo-comb>
+                        <div class="fin-tabela-area comb-area" data-tabela-comb></div>
+                        <div class="fin-lateral">
+                            <button type="button" class="fin-recolher" onclick="alternarPainelCombustivel()" aria-expanded="${aberto}"
+                                title="${aberto ? 'Recolher' : 'Mostrar'} os totais">${iconeFin('seta')}</button>
+                            <aside class="fin-painel cf-painel" data-painel-comb>${painelCombustivel()}</aside>
+                        </div>
+                    </div>
+                </section>
+            </div>`
 
-        await paginacao()
+        delete controles.custoVeiculos
+        const area = tela.querySelector('[data-tabela-comb]')
+        // vw_custo_veiculos = custo_veiculos + nomes_motoristas (nomes do cadastro, pesquisáveis).
+        // As gravações continuam em custo_veiculos.
+        area.innerHTML = await modTab({
+            pag: 'custoVeiculos',
+            body: 'bodyCustoVeiculos',
+            base: 'vw_custo_veiculos',
+            criarLinha: 'criarLinhaCusto',
+            caber: true,
+            limite: POR_PAGINA_COMBUSTIVEL,
+            funcaoAdicional: ['aposCarregarCombustivel'],
+            ordenar: [{ path: 'timestamp', direcao: 'desc' }],
+            colunas: {
+                '': {},
+                'Data de registro': { chave: 'timestamp', tipoPesquisa: 'data' },
+                'Usuário': { chave: 'usuario' },
+                'Motorista': { chave: 'nomes_motoristas', principal: true },
+                'Placa': { chave: 'veiculo.placa' },
+                'Modelo': { chave: 'veiculo.modelo' },
+                'Data pagamento': { chave: 'data_pagamento', tipoPesquisa: 'data' },
+                'Valor': { chave: 'custo_total', tipoPesquisa: 'valor' },
+                'Realizado': { chave: 'realizado', tipoPesquisa: 'valor' },
+                'Cartão': { chave: 'veiculo.cartao' },
+                'Departamentos': { chave: 'snapshots.departamentos' },
+                'Comentário': { chave: 'comentario' }
+            }
+        })
+        // Paginação no rodapé e a faixa "selecionar todos do filtro" no topo (como nas Faturas).
+        area.querySelector('.modtab')?.insertAdjacentHTML('beforeend', '<div class="fin-rodape" data-rodape-comb></div>')
+        area.querySelector('.modtab')?.insertAdjacentHTML('afterbegin', '<div class="fin-aviso-selecao" data-aviso-comb hidden></div>')
+
+        await paginacao('custoVeiculos')
         viabilidadeOmie()
 
         removerOverlay()
 
     } catch (err) {
         console.error(err)
+        removerOverlay()
         popup({ mensagem: 'Falha ao abrir tabela de Combustíveis: Fale com o suporte.' })
     }
 
+}
+
+async function aposCarregarCombustivel() {
+    prepararTotaisCombustivel()
+    if (typeof cabecalhoAvancadoTabela === 'function')
+        await cabecalhoAvancadoTabela('custoVeiculos', { prefKey: 'combustiveis' })
+    prepararSelecaoCombustivel()
+    desenharRodapeCombustivel()
+    totaisCombustivel()
+}
+
+function alternarPainelCombustivel() {
+    const corpo = document.querySelector('[data-corpo-comb]')
+    if (!corpo) return
+    estadoCombustivel.painel = corpo.classList.contains('recolhido')
+    corpo.classList.toggle('recolhido', !estadoCombustivel.painel)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(estadoCombustivel.painel))
+    if (botao) botao.title = `${estadoCombustivel.painel ? 'Recolher' : 'Mostrar'} os totais`
+}
+
+// Bandeja da direita: as marcadas (com os departamentos do pagamento da Ticket Log) e os totais do filtro.
+function painelCombustivel(t = estadoCombustivel.totais) {
+    const v = n => t == null ? '…' : n == null ? '—' : dinheiro(n)
+    const n = MARCADOS_COMBUSTIVEL.size
+    const editor = pode('veiculos.editar_combustivel')
+    const soma = chave => centavos([...MARCADOS_COMBUSTIVEL.values()].reduce((s, d) => s + (Number(d[chave]) || 0), 0))
+    const pag = estadoPagamentoCombustivel()
+    const deps = Object.entries(totalDepartamentos).sort((a, b) => b[1] - a[1]).map(([dep, valor]) => `
+        <div class="comb-painel-dep" title="${escFin(dep)}"><span>${escFin(dep || 'Desatualizado...')}</span><b>${dinheiro(valor)}</b></div>`).join('')
+    const marcadas = n ? `
+        <div class="fin-painel-cabeca" title="Combustíveis marcados na tabela">
+            <span class="fin-avatar">${n}</span>
+            <div class="fin-painel-texto"><b>${n.toLocaleString('pt-BR')} combustíve${n === 1 ? 'l marcado' : 'is marcados'}</b><small>O Excel baixa só os marcados.</small></div>
+        </div>
+        <div class="cf-infos">
+            <div class="cf-info"><small>Valor pedido</small><b>${dinheiro(soma('custo_total'))}</b></div>
+            <div class="cf-info cf-ok"><small>Realizado</small><b>${dinheiro(soma('realizado'))}</b></div>
+            ${editor && deps ? `<div class="cf-info"><small>Departamentos do pagamento</small><div class="comb-painel-deps">${deps}</div></div>` : ''}
+            ${editor && pag.semValor ? `<div class="cf-info cf-falta"><small>${pag.semValor} sem Realizado ou sem departamento</small></div>` : ''}
+        </div>
+        ${editor ? `<button type="button" class="fin-acao" ${pag.possivel ? 'onclick="criarPagamentoVeiculo()"' : 'disabled'} title="${escFin(pag.dica)}">${iconeFin('baixa')}<span>Criar pagamento (${dinheiro(pag.total)})</span></button>` : ''}
+        <button type="button" class="fin-acao" title="Desmarcar todos" onclick="limparMarcadosCombustivel()">${iconeFin('fechar')}<span>Desmarcar todos</span></button>
+        <hr>` : ''
+    return `${marcadas}
+        <div class="fin-painel-cabeca" title="Totais com os filtros da tabela">
+            <span class="fin-avatar">R$</span>
+            <div class="fin-painel-texto"><b>Totais do filtro</b>
+                <small>${t ? `${t.qtd} lançamento(s)` : 'Calculando…'}</small></div>
+        </div>
+        <div class="cf-infos">
+            <div class="cf-info"><small>Valor pedido</small><b>${v(t?.valor)}</b></div>
+            <div class="cf-info cf-ok"><small>Realizado</small><b>${v(t?.realizado)}</b></div>
+            <div class="cf-info ${t?.diferenca > 0 ? 'cf-falta' : ''}"><small>Realizado − pedido</small><b>${v(t?.diferenca)}</b></div>
+        </div>
+        <hr>
+        ${!n && editor ? `<p class="comb-painel-dica">Marque os combustíveis na tabela para criar o pagamento da Ticket Log.</p>` : ''}
+        <button type="button" class="fin-acao" title="${n ? 'Baixar em Excel só os marcados' : 'Baixar em Excel todos os combustíveis dos filtros'}" onclick="baixarExcelCombustivel()">${iconeFin('excel')}<span>Baixar Excel${n ? ' (marcados)' : ''}</span></button>`
+}
+
+// Totais do filtro (contar-por-campo em modo soma devolve { todos: linhas, total: soma }).
+async function totaisCombustivel() {
+    const ctrl = controles.custoVeiculos
+    if (!ctrl || !document.querySelector('[data-painel-comb]')) return
+    const filtros = filtrosTabelaCombustivel(ctrl)
+    const assinatura = JSON.stringify(filtros)
+    if (assinatura === assinaturaTotaisCombustivel) return
+    assinaturaTotaisCombustivel = assinatura
+    estadoCombustivel.totais = null
+    estadoCombustivel.somasRodape = null
+    viabilidadeOmie()
+    const somar = async path => {
+        try { return await contarPorCampo({ base: 'vw_custo_veiculos', path, modo: 'soma', filtros }) } catch { return null }
+    }
+    const [valor, realizado] = await Promise.all([somar('custo_total'), somar('realizado')])
+    if (assinatura !== assinaturaTotaisCombustivel) return
+    const n = r => r == null ? null : centavos(r.total || 0)
+    estadoCombustivel.totais = {
+        valor: n(valor), realizado: n(realizado),
+        diferenca: valor && realizado ? centavos(n(realizado) - n(valor)) : null,
+        qtd: valor?.todos != null ? Number(valor.todos).toLocaleString('pt-BR') : '—'
+    }
+    estadoCombustivel.somasRodape = { custo_total: n(valor), realizado: n(realizado) }
+    viabilidadeOmie()
+}
+
+// Linha de totais (tfoot) e a linha de enchimento que segura totais e paginação no pé da janela.
+const COLUNAS_TOTAL_COMB = ['custo_total', 'realizado']
+
+function prepararTotaisCombustivel() {
+    const tabela = document.getElementById('bodyCustoVeiculos')?.closest('table')
+    if (!tabela || tabela.tFoot) return
+    const chaves = Object.values(controles.custoVeiculos?.colunas || {}).map(c => c.chave || '')
+    const linha = tabela.createTFoot().insertRow()
+    linha.className = 'fin-totais'
+    chaves.forEach(chave => {
+        const td = linha.insertCell()
+        if (COLUNAS_TOTAL_COMB.includes(chave)) {
+            td.dataset.totalComb = chave
+            td.className = 'fis-num'
+        }
+    })
+    const enchimento = document.createElement('tbody')
+    enchimento.className = 'fin-enchimento'
+    enchimento.innerHTML = `<tr><td colspan="${chaves.length}"></td></tr>`
+    tabela.insertBefore(enchimento, tabela.tFoot)
+}
+
+// Com combustíveis marcados: a soma deles; sem marcação: o total do filtro.
+function escreverTotaisRodapeCombustivel() {
+    const marcados = MARCADOS_COMBUSTIVEL.size
+    COLUNAS_TOTAL_COMB.forEach((chave, i) => {
+        const td = document.querySelector(`[data-total-comb="${chave}"]`)
+        if (!td) return
+        if (marcados) {
+            const soma = [...MARCADOS_COMBUSTIVEL.values()].reduce((s, d) => s + (Number(d?.[chave]) || 0), 0)
+            td.title = `Soma dos ${marcados} combustível(is) marcado(s). Desmarque todos para ver o total do filtro.`
+            td.innerHTML = `${i === 0 ? `<small class="fin-total-rotulo">${marcados} marcado${marcados === 1 ? '' : 's'}</small> ` : ''}<span class="fin-sigma">Σ</span> ${dinheiro(centavos(soma))}`
+            td.classList.add('fin-total-selecao')
+        } else {
+            const v = estadoCombustivel.somasRodape?.[chave]
+            td.title = 'Total de todos os combustíveis do filtro'
+            td.innerHTML = `<span class="fin-sigma">Σ</span> ${v == null ? '…' : dinheiro(v)}`
+            td.classList.remove('fin-total-selecao')
+        }
+    })
+}
+
+function desenharRodapeCombustivel() {
+    const alvo = document.querySelector('[data-rodape-comb]')
+    const ctrl = controles.custoVeiculos
+    if (!alvo || !ctrl) return
+    const porPagina = Number(ctrl.limite) || POR_PAGINA_COMBUSTIVEL
+    const total = Number(document.getElementById('resultados_custoVeiculos')?.textContent) || 0
+    const paginas = Math.max(1, Number(ctrl.total) || 1)
+    const pagina = Math.min(ctrl.pagina || 1, paginas)
+    const inicio = total ? (pagina - 1) * porPagina + 1 : 0
+    const fim = Math.min(total, pagina * porPagina)
+    const botao = (texto, destino, ativo, titulo = '') =>
+        `<button type="button" ${ativo ? `onclick="irPaginaCombustivel(${destino})"` : 'disabled'} ${titulo ? `title="${titulo}"` : ''}>${texto}</button>`
+    alvo.innerHTML = `
+        <span class="fin-rodape-info"><span>${inicio} - ${fim} de ${total.toLocaleString('pt-BR')} combustíve${total === 1 ? 'l' : 'is'}</span>${typeof filtrosAtivosRodapeCab === 'function' ? filtrosAtivosRodapeCab(ctrl.pag) : ''}</span>
+        <div class="fin-paginas">
+            ${botao('|‹', 1, pagina > 1, 'Primeira página')}
+            ${botao('‹ anterior', pagina - 1, pagina > 1)}
+            <label>Página <input type="number" min="1" max="${paginas}" value="${pagina}" onchange="irPaginaCombustivel(this.value)"></label>
+            <span>de ${paginas.toLocaleString('pt-BR')}</span>
+            ${botao('próximo ›', pagina + 1, pagina < paginas)}
+            ${botao('›|', paginas, pagina < paginas, 'Última página')}
+        </div>`
+}
+
+async function irPaginaCombustivel(n) {
+    const ctrl = controles.custoVeiculos
+    if (!ctrl) return
+    const pagina = Math.min(Math.max(1, parseInt(n) || 1), Math.max(1, Number(ctrl.total) || 1))
+    if (pagina === ctrl.pagina) return desenharRodapeCombustivel()
+    ctrl.pagina = pagina
+    await paginacao('custoVeiculos')
+}
+
+// ------------------------------------------------------------ seleção (caixinhas), como nas Faturas
+function prepararSelecaoCombustivel() {
+    const tabela = document.getElementById('bodyCustoVeiculos')?.closest('table')
+    const th = tabela?.querySelector('thead tr:first-child th:first-child')
+    if (th && !th.querySelector('[data-marcar-todos-comb]')) {
+        th.classList.add('comb-col-marcar')
+        th.innerHTML = '<input type="checkbox" class="fin-marcar" data-marcar-todos-comb title="Marcar todos desta página" aria-label="Marcar todos desta página" onclick="event.stopPropagation(); marcarTodosCombustivel(this)">'
+    }
+    const filtro = tabela?.querySelector('thead tr:nth-child(2) th:first-child')
+    if (filtro?.querySelector('img')) filtro.innerHTML = ''
+    document.querySelectorAll('#bodyCustoVeiculos [name="marcador"]').forEach(c => { c.checked = MARCADOS_COMBUSTIVEL.has(c.dataset.custo) })
+    desenharSelecaoCombustivel()
+}
+
+// Valores guardados de um combustível marcado: divisão (para o pagamento) e Valor/Realizado (para as somas).
+function dadosMarcadoCombustivel(id) {
+    const linha = LINHAS_COMBUSTIVEL.get(id) || {}
+    const { deps, pronto } = divisaoCombustivel(id)
+    return { deps, pronto, custo_total: Number(linha.custo_total) || 0, realizado: Number(linha.realizado) || 0, linha: linha.dados }
+}
+
+function marcarTodosCombustivel(caixa) {
+    document.querySelectorAll('#bodyCustoVeiculos [name="marcador"]').forEach(c => {
+        c.checked = caixa.checked
+        if (caixa.checked) MARCADOS_COMBUSTIVEL.set(c.dataset.custo, dadosMarcadoCombustivel(c.dataset.custo))
+        else MARCADOS_COMBUSTIVEL.delete(c.dataset.custo)
+    })
+    desenharSelecaoCombustivel()
+}
+
+// Busca paginada (2000 por vez) com os filtros dados; guarda cada linha para a divisão.
+async function buscarTodosCombustivelFiltro(filtros, ordenar = null) {
+    const linhas = []
+    let pagina = 1, paginas = 1
+    do {
+        const r = await pesquisarDB({ base: 'vw_custo_veiculos', filtros, ...(ordenar ? { ordenar } : {}), pagina, limite: 2000 })
+        linhas.push(...(r?.resultados || []))
+        paginas = Number(r?.paginas) || 1
+        pagina++
+    } while (pagina <= paginas && pagina <= 50)
+    for (const c of linhas)
+        if (!LINHAS_COMBUSTIVEL.has(c.id))
+            LINHAS_COMBUSTIVEL.set(c.id, { distribuicao: c.distribuicao || {}, rateio_manual: c.rateio_manual, realizado: c.realizado, custo_total: c.custo_total, dados: c })
+    return linhas
+}
+
+// Divisão automática dos que ainda não têm (só quem edita combustível pode pedir; 500 por consulta).
+async function carregarRateiosCombustivel(ids) {
+    if (!pode('veiculos.editar_combustivel')) return
+    const faltam = ids.filter(id => divisaoCombustivel(id).origem === 'carregando')
+    for (let i = 0; i < faltam.length; i += 500) await buscarRateiosCombustivel(faltam.slice(i, i + 500))
+}
+
+async function selecionarTodosFiltroCombustivel() {
+    const ctrl = controles.custoVeiculos
+    if (!ctrl) return
+    overlayAguarde()
+    try {
+        const linhas = await buscarTodosCombustivelFiltro(filtrosTabelaCombustivel(ctrl), ctrl.ordenar)
+        await carregarRateiosCombustivel(linhas.map(c => c.id))
+        linhas.forEach(c => MARCADOS_COMBUSTIVEL.set(c.id, dadosMarcadoCombustivel(c.id)))
+        prepararSelecaoCombustivel()
+    } catch (err) {
+        console.error(err)
+        popup({ mensagem: `Falha ao marcar os combustíveis do filtro: ${escFin(err.message || '')}` })
+    } finally {
+        removerOverlay()
+    }
+}
+
+function desenharSelecaoCombustivel() {
+    const pagina = [...document.querySelectorAll('#bodyCustoVeiculos [name="marcador"]')]
+    const marcadas = pagina.filter(c => c.checked).length
+    const paginaToda = pagina.length > 0 && marcadas === pagina.length
+    const todas = document.querySelector('[data-marcar-todos-comb]')
+    if (todas) {
+        todas.checked = paginaToda
+        todas.indeterminate = marcadas > 0 && marcadas < pagina.length
+    }
+    const aviso = document.querySelector('[data-aviso-comb]')
+    if (aviso) {
+        const n = MARCADOS_COMBUSTIVEL.size
+        const total = Number(document.getElementById('resultados_custoVeiculos')?.textContent) || 0
+        const plural = q => `${q.toLocaleString('pt-BR')} ${q === 1 ? 'combustível' : 'combustíveis'}`
+        const limpar = '<a href="#" onclick="event.preventDefault(); limparMarcadosCombustivel()">limpar a seleção</a>'
+        aviso.hidden = !(n && paginaToda)
+        aviso.innerHTML = aviso.hidden ? '' : n < total
+            ? `Você marcou ${plural(n)}. Você pode ${limpar} ou <a href="#" onclick="event.preventDefault(); selecionarTodosFiltroCombustivel()">marcar todos os ${plural(total)} deste filtro</a>`
+            : `Você marcou ${n === total ? 'todos os ' : ''}${plural(n)}${n === total ? ' deste filtro' : ''}. Você pode ${limpar}`
+    }
+    if (MARCADOS_COMBUSTIVEL.size && !estadoCombustivel.painel) alternarPainelCombustivel()
+    viabilidadeOmie()
+}
+
+// Linha inteira abre os atalhos (fora a caixinha, o Realizado, o Dividir e o rastreio).
+function abrirLinhaCombustivel(event, id) {
+    if (event?.target?.closest('button, a, input, select, img, [data-rastreio-placa]')) return
+    painelAtalhos(id)
+}
+
+// ------------------------------------------------------------ Excel
+// Com combustíveis marcados: só eles (de qualquer página). Sem marcação: todos os dos filtros aplicados.
+async function baixarExcelCombustivel() {
+    const ctrl = controles.custoVeiculos
+    if (!ctrl) return
+    overlayAguarde()
+    try {
+        const marcados = [...MARCADOS_COMBUSTIVEL.keys()]
+        let linhas = []
+        if (marcados.length) {
+            const faltam = marcados.filter(id => !LINHAS_COMBUSTIVEL.get(id)?.dados)
+            for (let i = 0; i < faltam.length; i += 500)
+                await buscarTodosCombustivelFiltro({ id: { modo: 'OR', regras: faltam.slice(i, i + 500).map(id => ({ op: '=', value: id })) } })
+            linhas = marcados.map(id => LINHAS_COMBUSTIVEL.get(id)?.dados).filter(Boolean)
+                .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+        } else {
+            linhas = await buscarTodosCombustivelFiltro(filtrosTabelaCombustivel(ctrl), ctrl.ordenar)
+        }
+        await carregarRateiosCombustivel(linhas.map(c => c.id))
+
+        const dataIso = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? new Date(`${String(v).slice(0, 10)}T12:00:00Z`) : null
+        const divisao = c => {
+            const d = divisaoCombustivel(c.id)
+            if (d.origem === 'carregando') return 'Pelo uso (não calculada)'
+            return Object.entries(d.deps || {}).filter(([, v]) => v).map(([dep, v]) => `${dep}: ${dinheiroTexto(v)}`).join(' · ')
+                || (d.origem === 'antiga' ? Object.values(c.distribuicao || {}).map(x => x?.departamento || x?.nomeDepartamento).filter(Boolean).join(' · ') : '')
+        }
+        const origem = c => ({ manual: 'Dividido à mão', antiga: 'Digitado no pedido', rastreio: 'Km do rastreio', chamados: 'Chamados dos motoristas', carregando: '' })[divisaoCombustivel(c.id).origem] ?? 'Sem destino (EMPRESA)'
+        const moeda = (titulo, k) => ({ titulo, largura: 14, tipo: 'moeda', soma: true, valor: c => Number(c[k]) || 0 })
+
+        await baixarExcelRelatorioGCS({
+            titulo: 'Combustíveis',
+            tela: 'Combustiveis',
+            resumo: `${linhas.length} combustível(is)`,
+            filtrosTexto: marcados.length
+                ? `Combustíveis marcados na tela: ${marcados.length}`
+                : `Filtros: ${typeof descreverFiltrosFin === 'function' ? descreverFiltrosFin(ctrl).replace('nenhum (todas as faturas)', 'nenhum (todos os combustíveis)') : ''}`,
+            linhas,
+            colunas: [
+                { titulo: 'Data de registro', largura: 20, valor: c => c.data || '' },
+                { titulo: 'Usuário', largura: 16, valor: c => c.usuario || '' },
+                { titulo: 'Motorista', largura: 30, valor: c => (c.nomes_motoristas || []).join(', ') },
+                { titulo: 'Placa', largura: 11, centro: true, valor: c => c.veiculo?.placa || '' },
+                { titulo: 'Modelo', largura: 18, valor: c => c.veiculo?.modelo || '' },
+                { titulo: 'Cartão', largura: 14, valor: c => c.veiculo?.cartao || '' },
+                { titulo: 'Data pagamento', largura: 12, tipo: 'data', valor: c => dataIso(c.data_pagamento) },
+                moeda('Valor', 'custo_total'),
+                moeda('Realizado', 'realizado'),
+                { titulo: 'KM', largura: 9, centro: true, valor: c => Number(c.km) || '' },
+                { titulo: 'KM/L', largura: 8, centro: true, valor: c => Number(c.kml) || '' },
+                { titulo: 'Litros', largura: 9, centro: true, valor: c => Number(c.litros) || '' },
+                { titulo: 'Departamentos', largura: 40, quebra: true, valor: divisao },
+                { titulo: 'Origem da divisão', largura: 20, valor: origem },
+                { titulo: 'Comentário', largura: 40, quebra: true, valor: c => textoComentarioCombustivel(c.comentario) }
+            ]
+        })
+    } catch (err) {
+        console.error(err)
+        popup({ mensagem: `Falha ao gerar o Excel: ${escFin(err.message || '')}` })
+    } finally {
+        removerOverlay()
+    }
 }
 
 async function auxVeiculos() {
@@ -360,14 +722,11 @@ async function criarLinhaCusto(custo) {
     const { veiculo, id, usuario, data_pagamento, comentario, data, realizado, custo_total, distribuicao = {} } = custo
     const { cartao, placa, modelo } = veiculo || {}
     const editavel = pode('veiculos.editar_combustivel')
-
-    const nomes = (custo.nomes_motoristas || [])
-        .map(nome => `<b>${escaparAtributo(nome)}</b>`)
-        .join('<br>')
+    const motoristas = (custo.nomes_motoristas || []).join(', ')
 
     const deps = []
     // Divisão da linha (manual > distribuição antiga > automática pelo uso; ver divisaoCombustivel).
-    LINHAS_COMBUSTIVEL.set(id, { distribuicao, rateio_manual: custo.rateio_manual, realizado, custo_total })
+    LINHAS_COMBUSTIVEL.set(id, { distribuicao, rateio_manual: custo.rateio_manual, realizado, custo_total, dados: custo })
     const { deps: valoresDeps, pronto, origem } = divisaoCombustivel(id)
     const antiga = origem === "antiga"
     if (origem === "carregando" && editavel) agendarRateioCombustivel(id)
@@ -375,7 +734,7 @@ async function criarLinhaCusto(custo) {
     // Linha redesenhada (websocket) de um custo marcado: mantém a marcação com os valores novos.
     const marcado = MARCADOS_COMBUSTIVEL.has(id)
     if (marcado) {
-        MARCADOS_COMBUSTIVEL.set(id, { deps: valoresDeps, pronto })
+        MARCADOS_COMBUSTIVEL.set(id, dadosMarcadoCombustivel(id))
         setTimeout(viabilidadeOmie)
     }
 
@@ -393,14 +752,12 @@ async function criarLinhaCusto(custo) {
         const valor = valoresDeps[departamentoEstavel] || 0
 
         deps.push(`
-            <div style="${horizontal}; gap: 2px;">
-                <div class="tag-pendencias pagamento-balao pagamento-balao-departamento"
-                name="departamento"
-                data-departamento="${escaparAtributo(departamentoEstavel)}"
-                data-codigo="${escaparAtributo(departamentoEstavel)}" ${dicaAutorizacao}>
-                    <span>${escaparAtributo(departamentoEstavel || '...')}${autorizacao?.aprovado_por ? ' ✔' : ''}</span>
-                    ${valor ? `<strong style="margin-left: 6px; white-space: nowrap;">${dinheiro(valor)}</strong>` : ''}
-                </div>
+            <div class="tag-pendencias pagamento-balao pagamento-balao-departamento"
+            name="departamento"
+            data-departamento="${escaparAtributo(departamentoEstavel)}"
+            data-codigo="${escaparAtributo(departamentoEstavel)}" ${dicaAutorizacao}>
+                <span>${escaparAtributo(departamentoEstavel || '...')}${autorizacao?.aprovado_por ? ' ✔' : ''}</span>
+                ${valor ? `<strong style="margin-left: 6px; white-space: nowrap;">${dinheiro(valor)}</strong>` : ''}
             </div>`)
     }
     // Distribuição antiga digitada: também pode ser refeita pelo divisor.
@@ -408,87 +765,50 @@ async function criarLinhaCusto(custo) {
         ? `<button type="button" class="comb-dividir" title="Digitado no pedido" onclick="dividirCombustivel('${escaparAtributo(id)}')">Dividir</button>`
         : ''
 
-    const tds = `
-        <td>${data || ''}</td>
-        <td>${usuario}</td>
+    // Uma linha de texto por combustível: o que não cabe termina em "..." (texto inteiro na dica).
+    const corta = (texto, classe = '') => `<td class="comb-corta ${classe}" title="${escFin(texto || '')}"><span>${escFin(texto || '')}</span></td>`
+    const textoComentario = comentario ? textoComentarioCombustivel(comentario) : ''
 
-        <td>
-            <div style="${horizontal}; justify-content: start; gap: 0.5rem; width: 300px;">
-                <span data-rastreio-placa="${escaparAtributo(placa || '')}" data-rastreio-sem="cinza" data-rastreio-de="${/^\d{4}-\d{2}-\d{2}$/.test(data || '') ? data : ''}"></span>
-                <div style="${vertical}; text-align: left;">
-                    <label>${nomes || ''}</label>
-                    <label>${placa || ''}</label>
-                    <label>${modelo || ''}</label>
+    return `
+        <tr class="fin-linha comb-linha" title="Clique para duplicar, editar ou excluir" onclick="abrirLinhaCombustivel(event, '${escaparAtributo(id)}')">
+            <td class="fin-col-marcar comb-col-marcar">
+                <input type="checkbox" class="fin-marcar" name="marcador" ${marcado ? 'checked' : ''} data-custo="${escaparAtributo(id)}"
+                    data-deps="${escaparAtributo(JSON.stringify(valoresDeps))}" data-pronto="${pronto ? 'S' : ''}"
+                    onclick="event.stopPropagation()" onchange="marcarCustoVeiculo(this, '${escaparAtributo(id)}')" aria-label="Marcar combustível">
+            </td>
+            <td class="fin-centro">${escFin(data || '')}</td>
+            ${corta(usuario)}
+            ${corta(motoristas, 'comb-largo')}
+            <td class="fin-centro"><span class="comb-placa"><span data-rastreio-placa="${escaparAtributo(placa || '')}" data-rastreio-sem="cinza" data-rastreio-de="${/^\d{4}-\d{2}-\d{2}$/.test(data || '') ? data : ''}"></span>${escFin(placa || '')}</span></td>
+            ${corta(modelo)}
+            <td class="fin-centro">${conversorData(data_pagamento)}</td>
+            <td class="fis-num">${dinheiro(custo_total)}</td>
+            <td class="comb-col-realizado">
+                <div class="comb-realizado">
+                    <span>R$</span>
+                    <input oninput="mostrarBtn(this)" class="realizado" type="number" min="0" step="0.01" value="${realizado ?? ''}" ${editavel ? '' : 'readOnly'}>
+                    <img onclick="atualizarRealizado(this, '${escaparAtributo(id)}')" style="display: none; width: 1.2rem; cursor: pointer;" src="imagens/concluido.png" title="Salvar realizado">
                 </div>
-            </div>
-        </td>
-
-        <td>
-            <label>${conversorData(data_pagamento)}</label>
-        </td>
-
-        <td style="text-align: center;">
-            <input type="checkbox" name="marcador" ${marcado ? 'checked' : ''} data-custo="${escaparAtributo(id)}"
-                data-deps="${escaparAtributo(JSON.stringify(valoresDeps))}" data-pronto="${pronto ? 'S' : ''}"
-                onchange="marcarCustoVeiculo(this, '${escaparAtributo(id)}')" style="width: 2rem; height: 2rem;">
-        </td>
-
-        <td>
-            <label style="white-space: nowrap;" name="valido">${dinheiro(custo_total)}</label>
-        </td>
-
-        <td>
-            <div style="${horizontal}; gap: 2px;">
-                <span>R$</span>
-                <input oninput="mostrarBtn(this)" class="realizado" type="number" min="0" step="0.01" value="${realizado || ''}" ${editavel ? '' : 'readOnly'}>
-                <img onclick="atualizarRealizado(this, '${escaparAtributo(id)}')" style="display: none; width: 1.5rem; cursor: pointer;" src="imagens/concluido.png" title="Salvar realizado">
-            </div>
-        </td>
-
-        <td>${cartao || ''}</td>
-
-
-        <td>
-            <div class="comb-deps" data-deps-custo="${escaparAtributo(id)}" data-realizado="${Number(realizado) || 0}">${antiga ? `<div class="comb-deps-lista">${deps.join('')}</div>${botaoAntiga}` : deps.join('')}</div>
-        </td>
-
-        <td>
-            <img src="imagens/pesquisar.svg" onclick="painelAtalhos('${id}')">
-        </td>`
-
-    const detalhes = `
-        <div class="veiculo-detalhes">
-            <div><strong>Data de Registro</strong><span>${escaparAtributo(data || 'Sem data')}</span></div>
-            <div><strong>Comentário</strong>${comentario && textoComentarioCombustivel(comentario)
-                ? `<div class="veiculo-comentario">${htmlComentarioCombustivel(comentario)}</div>`
-                : '<span>Sem comentário</span>'}</div>
-        </div>
-    `
-
-    return { linha: `<tr>${tds}</tr>`, detalhes }
+            </td>
+            ${corta(cartao)}
+            <td class="comb-col-deps">
+                <div class="comb-deps" data-deps-custo="${escaparAtributo(id)}" data-realizado="${Number(realizado) || 0}">${antiga ? `<div class="comb-deps-lista">${deps.join('')}</div>${botaoAntiga}` : deps.join('')}</div>
+            </td>
+            ${corta(textoComentario, 'comb-largo')}
+        </tr>`
 }
 
 function marcarCustoVeiculo(caixa, id) {
-    if (caixa.checked) {
-        let deps = {}
-        try { deps = JSON.parse(caixa.dataset.deps || '{}') } catch { }
-        MARCADOS_COMBUSTIVEL.set(id, { deps, pronto: caixa.dataset.pronto === 'S' })
-    } else {
-        MARCADOS_COMBUSTIVEL.delete(id)
-    }
-    viabilidadeOmie()
+    if (caixa.checked) MARCADOS_COMBUSTIVEL.set(id, dadosMarcadoCombustivel(id))
+    else MARCADOS_COMBUSTIVEL.delete(id)
+    desenharSelecaoCombustivel()
 }
 
-// Botão "Criar pagamento": soma o que está marcado (mesmo em outra página da tabela).
-function viabilidadeOmie() {
-
-    const viabilidade = document.getElementById('viabilidade')
-    if (!viabilidade) return
-
+// Pagamento da Ticket Log: soma o que está marcado (mesmo em outra página da tabela).
+function estadoPagamentoCombustivel() {
     totalDepartamentos = {}
     let total = 0
     let semValor = 0
-
     for (const { deps, pronto } of MARCADOS_COMBUSTIVEL.values()) {
         if (!pronto) semValor++
         for (const [departamento, valor] of Object.entries(deps || {})) {
@@ -497,30 +817,37 @@ function viabilidadeOmie() {
             total = centavos(total + valor)
         }
     }
-
     const marcados = MARCADOS_COMBUSTIVEL.size
-    const possibilidade = marcados > 0 && semValor === 0 && total > 0
+    const possivel = marcados > 0 && semValor === 0 && total > 0
     const dica = !marcados
         ? 'Marque os combustíveis que entram no pagamento'
         : semValor
             ? `${semValor} marcado(s) sem Realizado ou sem departamento: preencha e salve o Realizado (✔)`
             : `${marcados} combustível(is) marcado(s)`
+    return { total, semValor, marcados, possivel, dica }
+}
 
-    viabilidade.innerHTML = `
-        <div ${possibilidade ? `onclick="criarPagamentoVeiculo()"` : ''} title="${escaparAtributo(dica)}"
-            class="botao-criar-pagamento" style="${possibilidade ? '' : 'cursor: not-allowed; opacity: .7;'}">
-            <img src="imagens/${possibilidade ? 'concluido' : 'proibido'}.png">
-            <span>Criar pagamento${marcados ? ` (${marcados})` : ''}</span>
-            <span style="white-space: nowrap;">${dinheiro(total)}</span>
-        </div>
-    `
+// Redesenha o botão "Criar pagamento" da barra, a bandeja e o Σ do pé da tabela.
+function viabilidadeOmie() {
+    const pag = estadoPagamentoCombustivel()
+    const botao = document.querySelector('[data-criar-pag-comb]')
+    if (botao) {
+        botao.disabled = !pag.possivel
+        botao.title = pag.dica
+        botao.onclick = pag.possivel ? () => criarPagamentoVeiculo() : null
+        botao.innerHTML = `${iconeFin('baixa')} Criar pagamento${pag.marcados ? ` (${pag.marcados} · ${dinheiroTexto(pag.total)})` : ''}`
+    }
+    const painel = document.querySelector('[data-painel-comb]')
+    if (painel) painel.innerHTML = painelCombustivel()
+    escreverTotaisRodapeCombustivel()
 }
 
 function limparMarcadosCombustivel() {
     MARCADOS_COMBUSTIVEL.clear()
     document.querySelectorAll('#bodyCustoVeiculos [name="marcador"]').forEach(c => c.checked = false)
-    viabilidadeOmie()
+    desenharSelecaoCombustivel()
 }
+
 
 async function criarPagamentoVeiculo() {
 
@@ -713,7 +1040,10 @@ async function atualizarRealizado(img, idCusto) {
 
     // Atualiza já a marcação e os valores da linha (sem esperar a tabela redesenhar).
     const linha = LINHAS_COMBUSTIVEL.get(idCusto)
-    if (linha) linha.realizado = realizado
+    if (linha) {
+        linha.realizado = realizado
+        if (linha.dados) linha.dados.realizado = realizado
+    }
     aplicarRateioNaLinhaCombustivel(idCusto)
     viabilidadeOmie()
 }
