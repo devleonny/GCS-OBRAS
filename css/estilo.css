@@ -1635,11 +1635,8 @@ td img[src="imagens/pesquisar.svg"] {
     color: #ff8a8a;
 }
 
-.tecnicos-indisp-nome small {
-    font-weight: 400;
-    color: #fecaca;
-}
-
+/* Período com o mesmo destaque do motivo; o seletor duplo vence .tecnicos-livres-nome small. */
+.tecnicos-livres-nome.tecnicos-indisp-nome small,
 .tecnicos-indisp-motivo {
     padding: 0 6px;
     font-size: 0.7rem;
