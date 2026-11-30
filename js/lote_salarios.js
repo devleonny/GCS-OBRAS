@@ -159,8 +159,10 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
         if (atual?.lote?.tipo) estadoLoteSal.tipo = atual.lote.tipo
         const [op, base] = await Promise.all([carregarOpcoesFin(), apiFin('salarios/base', { tipo: estadoLoteSal.tipo })])
         removerOverlay()
+        // Transporte: PJ não entra.
+        const pjs = new Set((base.pjs || []).map(String))
         Object.assign(estadoLoteSal, {
-            op, base: new Map(base.pessoas.map(p => [String(p.cliente_id), p])), categoriaSalario: base.categoria_salario_id,
+            pjs, op, base: new Map(base.pessoas.map(p => [String(p.cliente_id), p])), categoriaSalario: base.categoria_salario_id,
             filtro: '', pendente: false, erro: null, salvoEm: null, faturas: {}, timer: null
         })
         if (id) {
@@ -171,6 +173,10 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
                 titulo: fonte.titulo || l.titulo, competencia: fonte.competencia || l.competencia,
                 cabecalho: { ...(fonte.cabecalho || {}) }, itens: (fonte.itens || []).map(i => ({ ...i }))
             })
+            if (pjs.size && l.situacao === 'RASCUNHO' && estadoLoteSal.itens.some(i => pjs.has(String(i.cliente_id)))) {
+                estadoLoteSal.itens = estadoLoteSal.itens.filter(i => !pjs.has(String(i.cliente_id)))
+                estadoLoteSal.pendente = true
+            }
             // Rascunho de antes do valor diário × dias (26/11/2026): já abre com o valor e os dias do mês.
             const cab = estadoLoteSal.cabecalho
             if (diariaSal() && l.situacao === 'RASCUNHO' && !('valor_dia' in cab)) {
@@ -206,7 +212,7 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
                     cab.valor_dia = null
                     const recebia = i => i.incluir !== false && Number(i.valor) > 0 && (pelaRegiao || !vazioSal(i.valor_dia) || !vazioSal(i.dias))
                     const linhas = new Map()
-                    for (const i of fonte.itens || []) {
+                    for (const i of (fonte.itens || []).filter(x => !pjs.has(String(x.cliente_id)))) {
                         const chave = String(i.cliente_id || i.nome)
                         if (!linhas.has(chave) || (recebia(i) && !recebia(linhas.get(chave)))) linhas.set(chave, i)
                     }
@@ -623,6 +629,7 @@ function buscarPessoaLoteSal(input) {
 
 function adicionarPessoaLoteSal(p, botao) {
     const e = estadoLoteSal
+    if (e.pjs?.has(String(p.id))) return popup({ mensagem: `<b>${escFin(p.nome || p.razao_social)}</b> é PJ: não entra no lote de transporte.` })
     const base = e.base.get(String(p.id)) || { cliente_id: String(p.id), nome: p.nome || p.razao_social, documento: p.cnpj, chave_pix: p.chave_pix, cidade: p.cidade, estado: p.estado }
     const linha = linhaDaPessoaSal(base, e.cabecalho)
     linha.incluir = true

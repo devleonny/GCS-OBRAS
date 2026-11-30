@@ -35,6 +35,7 @@ const aEstados = [
 const CORES_TAGS_CLIENTES = {
     'CLIENTE': '#8fd3a8',
     'FUNCIONÁRIO': '#9fc2f0',
+    'PJ': '#a5d8c8',
     'FORNECEDOR': '#f0dc7a',
     'TÉCNICO': '#c3a9ee',
     'TÉCNICO PARCEIRO': '#f1a7cf',
@@ -824,13 +825,16 @@ function criarLinhaClienteGCS(cliente) {
 }
 
 // TÉCNICO (técnico da empresa) e TÉCNICO PARCEIRO (terceiro) não andam juntas: marcar uma desmarca
-// a outra. O servidor também recusa as duas juntas (filtros_seguranca.js).
-const TAGS_TECNICO_EXCLUSIVAS = ['TÉCNICO', 'TÉCNICO PARCEIRO']
+// a outra. FUNCIONÁRIO e PJ (30/11/2026) seguem a mesma regra: PJ vale como FUNCIONÁRIO em tudo, menos no lote de
+// transporte. O servidor também recusa as duas juntas (filtros_seguranca.js).
+const TAGS_EXCLUSIVAS_CLIENTE = [['TÉCNICO', 'TÉCNICO PARCEIRO'], ['FUNCIONÁRIO', 'PJ']]
+const ehFuncionarioCliente = tags => tags.includes('FUNCIONÁRIO') || tags.includes('PJ')
 
 function alternarTagTecnicoCliente(caixa) {
-    if (!caixa.checked || !TAGS_TECNICO_EXCLUSIVAS.includes(caixa.value)) return
+    const grupo = TAGS_EXCLUSIVAS_CLIENTE.find(g => g.includes(caixa.value))
+    if (!caixa.checked || !grupo) return
     caixa.closest('[name="tags"]')?.querySelectorAll('input[type="checkbox"]').forEach(outra => {
-        if (outra !== caixa && TAGS_TECNICO_EXCLUSIVAS.includes(outra.value)) outra.checked = false
+        if (outra !== caixa && grupo.includes(outra.value)) outra.checked = false
     })
 }
 
@@ -840,7 +844,7 @@ function mostrarDesligadoCliente(painel) {
     const caixa = painel?.querySelector('[name="desligado"]')
     const linha = caixa?.closest('.linha-padrao')
     if (!linha) return
-    const visivel = caixa.checked || tagsMarcadasCliente(painel).includes('FUNCIONÁRIO')
+    const visivel = caixa.checked || ehFuncionarioCliente(tagsMarcadasCliente(painel))
     linha.style.display = visivel ? '' : 'none'
 }
 
@@ -852,7 +856,7 @@ function mostrarCamposEmpresaCliente(painel) {
     if (!painel) return
     const tags = tagsMarcadasCliente(painel)
     const cnpj = String(painel.querySelector('[name="cnpj"]')?.value || '').replace(/\D/g, '')
-    const ocultar = tags.includes('FUNCIONÁRIO') && !tags.includes('EMPRESA') && cnpj.length !== 14
+    const ocultar = ehFuncionarioCliente(tags) && !tags.includes('EMPRESA') && cnpj.length !== 14
     CAMPOS_EMPRESA_CLIENTE.forEach(nome => {
         const linha = painel.querySelector(`[name="${nome}"]`)?.closest('.linha-padrao')
         if (linha) linha.style.display = ocultar ? 'none' : ''
@@ -1363,7 +1367,7 @@ async function verificarDisponibilidade(input) {
         </div>
     `
     const painel = [...document.querySelectorAll('.painel-padrao')].at(-1)
-    const tagsValidas = ['FUNCIONÁRIO', 'CLIENTE', 'TÉCNICO', 'TÉCNICO PARCEIRO', 'MATRIZ']
+    const tagsValidas = ['FUNCIONÁRIO', 'PJ', 'CLIENTE', 'TÉCNICO', 'TÉCNICO PARCEIRO', 'MATRIZ']
     const tagValida = tagsMarcadasCliente(painel).some(tag => tagsValidas.includes(tag))
 
     const campoNome = document.querySelector('[name="nome"]')

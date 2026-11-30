@@ -133,9 +133,11 @@ async function telaRH() {
 async function carregarRH() {
     const consulta = ++estadoRH.carregando
     try {
-        const [documentos, funcionarios, tecnicos, acessoPastas] = await Promise.all([
+        const [documentos, funcionarios, pjs, tecnicos, acessoPastas] = await Promise.all([
             pesquisarTodosRH('vw_documentos'),
             pesquisarTodosRH('vw_2_clientes', { tags: { op: 'includes', value: 'FUNCIONÁRIO' } }),
+            // PJ vale como funcionário.
+            pesquisarTodosRH('vw_2_clientes', { tags: { op: 'includes', value: 'PJ' } }),
             // Técnicos sem a tag FUNCIONÁRIO também têm obrigatórios (só os ids importam).
             pesquisarTodosRH('vw_2_clientes', { tags: { op: 'includes', value: 'TÉCNICO' } }),
             // Cadeado das pastas (sem a base ainda no servidor: todas livres).
@@ -146,7 +148,7 @@ async function carregarRH() {
         if (consulta !== estadoRH.carregando) return
         const idsTecnicos = new Set(tecnicos.filter(t => !t.excluido && temTagRH(t, 'TÉCNICO')).map(t => String(t.id)))
         estadoRH.acessoPastas = new Map((acessoPastas || []).map(a => [String(a.id), a]))
-        Object.assign(estadoRH, montarDadosRH(documentos, funcionarios.filter(f => !f.excluido), dataServidor(), idsTecnicos))
+        Object.assign(estadoRH, montarDadosRH(documentos, [...funcionarios, ...pjs.filter(f => temTagRH(f, 'PJ'))].filter(f => !f.excluido), dataServidor(), idsTecnicos))
         renderizarRH()
     } catch (erro) {
         console.error('[RH] carregar', erro)
