@@ -1212,41 +1212,9 @@ async function salvarRequisicaoColaborador() {
 
 // ---------------- Atalhos do menu lateral ----------------
 
-// Alertas da tela inicial (Central de Acessos → módulo "Alertas da tela inicial"): cada um aparece para
-// quem tem a chave e só quando há algo a fazer. contar() devolve o número; abrir é a função do clique.
-// Alerta novo: chave no catálogo (gcs SCRIPTS/acessos_catalogo.js) + uma linha aqui.
-const ALERTAS_TELA_INICIAL = [
-    { chave: 'alertas.nfs_a_despachar', nome: 'NFs a despachar', cor: '#d97706', abrir: 'telaNotasDespachoLog()', contar: () => contarVendasADespacharLog() }
-]
-
-async function alertasTelaInicialHTML() {
-    if (typeof pode !== 'function') return ''
-    const ativos = ALERTAS_TELA_INICIAL.filter(a => pode(a.chave))
-    const contagens = await Promise.all(ativos.map(a => Promise.resolve().then(a.contar).catch(err => (console.error('Alerta', a.chave, err), 0))))
-    return ativos
-        .map((a, i) => contagens[i] ? `
-            <div class="pill" onclick="${a.abrir}">
-                <span class="pill-a" style="background-color: ${a.cor};">${contagens[i]}</span>
-                <span class="pill-b">${escaparAtributo(a.nome)}</span>
-            </div>` : '')
-        .join('')
-}
-
 // Bloco reservado no topo dos atalhos (auxPendencias, js/ocorrencias.js): mesmo layout dos
-// status de chamados, mas separado. Primeiro os alertas, depois ferramentas e materiais.
+// status de chamados, mas separado e abrindo a tela de colaboradores.
 async function atalhosColaboradoresHTML() {
-    const alertas = await alertasTelaInicialHTML().catch(err => (console.error('Alertas da tela inicial:', err), ''))
-    const ferramentas = await pilulasColaboradoresHTML()
-    if (!alertas && !ferramentas)
-        return ''
-    return `
-        ${alertas ? `<div class="atalhos-grupo-titulo">Alertas</div>${alertas}` : ''}
-        ${ferramentas ? `<div class="atalhos-grupo-titulo">Ferramentas e materiais</div>${ferramentas}` : ''}
-        <div class="atalhos-grupo-titulo">Chamados</div>
-    `
-}
-
-async function pilulasColaboradoresHTML() {
     if (['cliente', 'técnico'].includes(acesso?.permissao))
         return ''
 
@@ -1255,7 +1223,7 @@ async function pilulasColaboradoresHTML() {
         if (!contagens.length)
             return ''
 
-        return contagens
+        const pills = contagens
             .map(({ nome, quantidade, cor }) => `
                 <div class="pill" onclick="filtrarStatusColaboradores('${escaparAtributo(nome)}')">
                     <span class="pill-a" style="background-color: ${cor};">${quantidade}</span>
@@ -1263,6 +1231,12 @@ async function pilulasColaboradoresHTML() {
                 </div>
             `)
             .join('')
+
+        return `
+            <div class="atalhos-grupo-titulo">Ferramentas e materiais</div>
+            ${pills}
+            <div class="atalhos-grupo-titulo">Chamados</div>
+        `
     } catch (erro) {
         console.error('Atalhos de colaboradores:', erro)
         return ''

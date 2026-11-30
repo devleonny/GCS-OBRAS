@@ -113,6 +113,22 @@ async function criarElementosIniciais() {
             <p class="pendencia-card-descricao">${escaparAtributo(ferramentas.slice(0, 4).map(f => f.descricao).join(', '))}${ferramentas.length > 4 ? '…' : ''}</p>
         </div>`
 
+    // NFs a despachar (Central de Acessos → Alertas da tela inicial): venda sem envio; abre a decisão (js/logistica.js).
+    const cartaoDespacho = ({ nota_id, nf, app, origem, emissao, loja, uf, orcamento, valor_nota }) => `
+        <div class="pendencia-card" onclick="abrirNotaADespacharLog('${escaparAtributo(nota_id)}')">
+            <div class="pendencia-card-topo">
+                <span class="documento-situacao vence">SEM ENVIO</span>
+                <small>${escaparAtributo(app || '')} · ${origem === 'GCS' ? 'GCS' : 'Omie'}</small>
+            </div>
+            <b class="pendencia-card-titulo">NF ${escaparAtributo(nf || '')}</b>
+            <div class="pendencia-card-campos">
+                ${emissao ? `<span><small>Emissão</small>${escaparAtributo(emissao)}</span>` : ''}
+                ${loja ? `<span><small>Loja</small>${escaparAtributo(loja)}${uf ? ` (${escaparAtributo(uf)})` : ''}</span>` : ''}
+                ${orcamento ? `<span><small>Departamento</small>${escaparAtributo(orcamento)}</span>` : ''}
+                <span><small>Valor</small>${dinheiro(valor_nota || 0)}</span>
+            </div>
+        </div>`
+
     const cartaoPrecos = ({ lpu, quantidade, maisAntigo }) => `
         <div class="pendencia-card" onclick="abrirPrecosVencidos('${escaparAtributo(lpu)}')">
             <div class="pendencia-card-topo">
@@ -143,6 +159,7 @@ async function criarElementosIniciais() {
                 if (tipo == 'documentos') return cartaoDocumento(linha)
                 if (tipo == 'precos') return cartaoPrecos(linha)
                 if (tipo == 'recuperacao') return cartaoRecuperacao(linha)
+                if (tipo == 'despacho') return cartaoDespacho(linha)
 
                 const {
                     nome,

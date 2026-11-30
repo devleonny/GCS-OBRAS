@@ -1762,10 +1762,14 @@ const diasDesdeLog = iso => iso
     ? Math.max(0, Math.round((new Date(`${hojeLog()}T12:00:00`) - new Date(`${iso}T12:00:00`)) / 86400000))
     : null
 
-// Alerta "NFs a despachar" da tela inicial (ALERTAS_TELA_INICIAL em js/colaboradores.js): vendas dos últimos 30 dias sem envio.
-async function contarVendasADespacharLog() {
-    const { notas = [] } = await apiLogistica('notas-pendentes', { dias: 30 })
-    return notas.filter(n => n.tipo === 'V').length
+// Cartão do bloco "NFs a despachar" da tela inicial (js/central_chamados.js, tipo 'despacho'): abre a tela
+// e já a decisão da nota (criar envio | ignorar). Nota que já saiu da lista: fica só a tela.
+async function abrirNotaADespacharLog(notaId) {
+    estadoLogistica.notasTipo = 'venda'
+    estadoLogistica.notasDias = 30
+    await telaNotasDespachoLog()
+    const i = (estadoLogistica.notasPendentes || []).findIndex(n => String(n.nota_id) === String(notaId))
+    if (i >= 0) decidirNotaLog(i)
 }
 
 // Menu "NFs sem Envio" (esquema_botoes) e o botão da barra dos envios abrem a mesma tela.
