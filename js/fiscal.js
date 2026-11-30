@@ -3101,11 +3101,14 @@ function criarLinhaNotaEmitida(d) {
         </tr>`
 }
 
-// Lupa da nota emitida pelo Omie: resumo com "Abrir PDF" e, nas vendas autorizadas, "Registrar devolução".
+// Lupa da nota emitida pelo Omie: resumo com DANFE/XML e, nas vendas autorizadas, "Registrar devolução".
+// DANFE e XML pela rota fiscal/omie/arquivo: backup guardado no GCS, o Omie só se faltar. Nota lançada à mão
+// (id não numérico: NFS-e do Emissor Nacional) vem do Nacional pela chave.
 function abrirNotaOmieFis(id) {
     const d = notasOmieEmitidasFis.get(String(id))
-    if (!d) return abrirDANFE(id)
+    if (!d) return baixarArquivoFiscal(String(id), 'pdf', 'omie/arquivo')
     const nfse = d.modelo === 'NFSE'
+    const lancadaNoGcs = !/^\d+$/.test(String(d.id))
     const podeDevolver = !nfse && d.status === 'AUTORIZADA' && /^venda/i.test(d.natureza_operacao || '') &&
         !soConsultaFis()
     const html = `
@@ -3120,11 +3123,12 @@ function abrirNotaOmieFis(id) {
                 ['Situação', etiquetaFis(STATUS_FISCAL, d.status)]
             ])}
             <div class="fis-acoes-claras fis-nota-acoes" style="margin-top: 12px;">
-                <button type="button" class="fis-mini" onclick="abrirDANFE('${escFis(d.id)}')">${nfse ? 'DANFSe' : 'DANFE'}</button>
+                <button type="button" class="fis-mini" onclick="baixarArquivoFiscal('${escFis(d.id)}', 'pdf', 'omie/arquivo')">${nfse ? 'DANFSe' : 'DANFE'}</button>
+                <button type="button" class="fis-mini" onclick="baixarArquivoFiscal('${escFis(d.id)}', 'xml', 'omie/arquivo')">XML</button>
                 ${podeDevolver ? `<button type="button" class="fis-mini" title="Nota de entrada própria com os itens desta venda" onclick="removerPopup(this.closest('.popup')?.id); abrirDevolucaoFis({ id: '${escFis(d.id)}', lado: 'VENDA' })">Registrar devolução</button>` : ''}
             </div>
         </div>`
-    popup({ titulo: 'Nota emitida pelo Omie', elemento: html })
+    popup({ titulo: lancadaNoGcs ? (nfse ? 'Nota lançada no GCS (Nacional)' : 'Nota lançada no GCS') : 'Nota emitida pelo Omie', elemento: html })
 }
 
 // contexto (opcional): detalhe do item do Fluxo de Vendas (gcs /fluxo-itens/detalhe) — acrescenta o bloco
