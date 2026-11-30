@@ -47,6 +47,8 @@ function regiaoSal(cidade, estado) {
 }
 const valorDiaDoLoteSal = i => regioesSal() ? regioesSal()[i.regiao] ?? null : estadoLoteSal.cabecalho.valor_dia
 const valorDiaDaLinhaSal = i => vazioSal(i.valor_dia) ? valorDiaDoLoteSal(i) : i.valor_dia
+// Com limite de empresa o transporte é em aberto (30/11/2026): sem valor de região nem do último lote, a pessoa digita.
+const abertoSal = () => Boolean(tipoSal().regioes && estadoLoteSal.escopo?.limitado)
 const diasDoLoteSal = () => vazioSal(estadoLoteSal.cabecalho.dias) && regioesSal() ? diasUteisSal(estadoLoteSal.competencia) : estadoLoteSal.cabecalho.dias
 const diasDaLinhaSal = i => vazioSal(i.dias) ? diasDoLoteSal() : i.dias
 // Linha com valor diário e dias (dela ou do lote): o valor é a conta. Sem um dos dois, fica o valor digitado.
@@ -142,10 +144,11 @@ function linhaDaPessoaSal(p, cab) {
     // Transporte: marcado só quem recebeu no último lote lançado; o valor
     // próprio, diferente do da região, fica memorizado da linha dele.
     const proprio = Number(p.anterior?.valor_dia) > 0 && Number(p.anterior.valor_dia) !== Number(doLote) ? Number(p.anterior.valor_dia) : null
+    const aberto = abertoSal()
     return {
         // Vale refeição / transporte: todos entram (o valor vem do valor diário × dias, que pode chegar depois).
-        chave: novaChaveSal(), incluir: cab.regioes ? Boolean(p.anterior?.recebeu) : diariaSal() || valor > 0, cliente_id: p.cliente_id, nome: p.nome, documento: p.documento || '',
-        valor_dia: cab.regioes ? proprio : null, dias: null, regiao,
+        chave: novaChaveSal(), incluir: aberto ? true : cab.regioes ? Boolean(p.anterior?.recebeu) : diariaSal() || valor > 0, cliente_id: p.cliente_id, nome: p.nome, documento: p.documento || '',
+        valor_dia: cab.regioes && !aberto ? proprio : null, dias: null, regiao,
         app: p.ultimo_app || cab.app, conta_id: p.ultima_conta || null, categoria_id: estadoLoteSal.categoriaSalario,
         valor, vencimento: null, departamento: null, rateio_modo: null, rateio: [], forma_pagamento: p.ultima_forma || cab.forma_pagamento || null,
         chave_pix: p.chave_pix || null, observacao: null
@@ -166,6 +169,7 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
         const op = base.opcoes || doFin
         const appsPermitidos = base.escopo?.apps || null
         removerOverlay()
+        if (base.escopo?.limitado && tipoSal().regioes) base.regioes = {}
         // Transporte: PJ não entra.
         const pjs = new Set((base.pjs || []).map(String))
         Object.assign(estadoLoteSal, {
@@ -183,6 +187,13 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
             })
             if (pjs.size && l.situacao === 'RASCUNHO' && estadoLoteSal.itens.some(i => pjs.has(String(i.cliente_id)))) {
                 estadoLoteSal.itens = estadoLoteSal.itens.filter(i => !pjs.has(String(i.cliente_id)))
+                estadoLoteSal.pendente = true
+            }
+            // Em aberto: rascunho ainda sem nenhum valor larga os da região e fica todo marcado.
+            if (abertoSal() && !estadoLoteSal.leitura && l.situacao === 'RASCUNHO' && Object.keys(estadoLoteSal.cabecalho.regioes || {}).length
+                && !estadoLoteSal.itens.some(i => Number(i.valor) > 0 || !vazioSal(i.valor_dia))) {
+                estadoLoteSal.cabecalho.regioes = {}
+                estadoLoteSal.itens.forEach(i => { i.incluir = true })
                 estadoLoteSal.pendente = true
             }
             // Rascunho de antes do valor diário × dias (26/11/2026): já abre com o valor e os dias do mês.
@@ -229,7 +240,7 @@ async function abrirLoteSalarios(id = null, copiarDe = null) {
                         const regiao = regiaoSal(p?.cidade, p?.estado) || i.regiao || null
                         const antes = fonte.cabecalho?.regioes?.[i.regiao]
                         const proprio = !vazioSal(i.valor_dia) && Number(i.valor_dia) !== Number(cab.regioes[regiao]) && Number(i.valor_dia) !== Number(antes)
-                        return { ...i, chave: novaChaveSal(), vencimento: null, dias: null, regiao, valor: 0, incluir: recebia(i), valor_dia: proprio ? i.valor_dia : null }
+                        return { ...i, chave: novaChaveSal(), vencimento: null, dias: null, regiao, valor: 0, incluir: abertoSal() || recebia(i), valor_dia: proprio && !abertoSal() ? i.valor_dia : null }
                     })
                 }
             } else {
@@ -320,7 +331,7 @@ function desenharLoteSal() {
             <button type="button" class="fis-mini" onclick="marcarTodasLoteSal(true)">Marcar todas</button>
             <button type="button" class="fis-mini" onclick="marcarTodasLoteSal(false)">Desmarcar todas</button>
             ${tipoSal().rh ? `<button type="button" class="fis-mini" title="Nas linhas marcadas, valor = salário cadastrado no RH" onclick="valoresLoteSal('rh')">Valor = salário do RH</button>` : ''}
-            ${diariaSal()
+            ${abertoSal() ? '' : diariaSal()
             ? `<button type="button" class="fis-mini" title="Nas linhas marcadas, apaga o valor diário e os dias próprios: voltam aos do lote" onclick="voltarAoLoteSal()">Todos com o valor ${e.cabecalho.regioes ? 'da região' : 'do lote'} e os dias do lote</button>`
             : `<button type="button" class="fis-mini" title="Nas linhas marcadas, valor = último valor lançado para a pessoa" onclick="valoresLoteSal('ultimo')">Valor = último pago</button>`}
             <button type="button" class="fis-mini" title="Nas linhas marcadas, tira o rateio feito à mão: volta ao fixo da pessoa ou ao automático pelos chamados de ${escFin(mesSal(e.competencia))}" onclick="rateioAutomaticoLoteSal()">Rateio automático</button>
@@ -347,6 +358,8 @@ function desenharLoteSal() {
 function blocoRegioesSal() {
     const regioes = regioesSal()
     if (!regioes) return ''
+    // Em aberto só mostra se o lote já tem valor por região.
+    if (abertoSal() && !Object.keys(regioes).length) return ''
     const contagem = new Map()
     for (const i of estadoLoteSal.itens) if (i.regiao) contagem.set(i.regiao, (contagem.get(i.regiao) || 0) + 1)
     const nomes = [...contagem.keys()].sort((a, b) => contagem.get(b) - contagem.get(a) || a.localeCompare(b))
