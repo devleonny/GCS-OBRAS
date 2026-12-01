@@ -1306,6 +1306,8 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
     const comPagamento = Number(t?.pago) > 0
     const livre = manual && !cancelada && !comPagamento
     const travaVencimento = rec || comPagamento || cancelada
+    // Previsão própria (01/12/2026): editável na fatura já gravada, enquanto não está paga.
+    const previsaoEditavel = Boolean(t) && !cancelada && t.situacao !== 'PAGO'
     // Data de pagamento no cabeçalho (27/11/2026, a pedido): a do último pagamento ativo; sem pagamento, igual à previsão.
     const baixaRecente = baixas.filter(b => !b.estornada && b.data).sort((a, b) => String(b.data).localeCompare(String(a.data)))[0] || null
     anexosFormFin = Array.isArray(t?.anexos) ? [...t.anexos] : []
@@ -1348,8 +1350,8 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                                 </div>
                                 <label class="fin-campo"><span>Vencimento *</span>
                                     <input class="fis-input" type="date" name="vencimento" value="${escFin(vencimento)}" ${travaVencimento ? 'readonly' : ''} oninput="sincronizarTopoFin()"></label>
-                                ${rec ? '' : `<label class="fin-campo" title="${t?.previsao && dia(t.previsao) !== previsaoFin(vencimento) ? 'Previsão própria desta fatura; mudar o vencimento volta para o próximo dia útil' : 'O vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil'}"><span>Previsão de ${termoFin('pagamento', tipo)}</span>
-                                    <input class="fis-input" type="date" data-previsao-fin data-venc-gravado="${escFin(t ? vencimento : '')}" data-gravada="${escFin(dia(t?.previsao))}" value="${escFin(dia(t?.previsao) || previsaoFin(vencimento))}" readonly tabindex="-1"></label>`}
+                                ${rec ? '' : `<label class="fin-campo" title="${previsaoEditavel ? 'Pode ser alterada. Sem alteração: o vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil; mudar o vencimento volta para essa regra' : 'O vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil'}"><span>Previsão de ${termoFin('pagamento', tipo)}</span>
+                                    <input class="fis-input" type="date" data-previsao-fin data-venc-gravado="${escFin(t ? vencimento : '')}" data-gravada="${escFin(dia(t?.previsao))}" value="${escFin(dia(t?.previsao) || previsaoFin(vencimento))}" ${previsaoEditavel ? 'name="previsao" oninput="previsaoEditadaFin(this)"' : 'readonly tabindex="-1"'}></label>`}
                                 <label class="fin-campo"><span>Valor *${t ? ` <small class="fin-parcela">${escFin(t.parcela_texto)}</small>` : ''}</span>
                                     <input class="fis-input fis-num" type="number" step="0.01" min="0.01" name="valor" value="${valor}" ${livre ? '' : 'readonly'} oninput="sincronizarTopoFin()"></label>
                                 <label class="fin-campo"><span>Empresa</span>
@@ -1516,6 +1518,16 @@ function mostrarAbaFin(chave) {
 function voltarFaturasFin() {
     const tipo = document.querySelector('[data-form-fatura]')?.dataset.tipo || tipoFaturasFin
     return telaFaturasFin(tipo, filtroExtraFin, true)
+}
+
+// Previsão alterada à mão: vira a "gravada" para o vencimento atual (mudar o valor não desfaz; mudar o
+// vencimento volta para a regra do dia útil, como no banco) e a data de pagamento acompanha.
+function previsaoEditadaFin(campo) {
+    const form = campo.closest('[data-form-fatura]')
+    campo.dataset.gravada = campo.value
+    campo.dataset.vencGravado = form?.querySelector('[name="vencimento"]')?.value || ''
+    const dataPagamento = form?.querySelector('[data-data-pagamento-fin]:not([data-fixa])')
+    if (dataPagamento) dataPagamento.value = campo.value
 }
 
 // Vencimento e valor do topo valem para a edição da repetição antiga e para a simulação da aba Repetições.
@@ -2140,7 +2152,10 @@ async function salvarFaturaFin() {
             const r = (await apiFin('recorrencia', { id: recorrenciaId })).recorrencia
             Object.assign(corpo, { app: r.app, tipo: r.tipo, primeiro_vencimento: String(r.primeiro_vencimento).slice(0, 10), frequencia: r.frequencia })
         }
-    } else if (form.dataset.id) Object.assign(corpo, { vencimento: v('vencimento'), valor: v('valor') })
+    } else if (form.dataset.id) {
+        Object.assign(corpo, { vencimento: v('vencimento'), valor: v('valor') })
+        if (form.querySelector('[name="previsao"]')) corpo.previsao = v('previsao')
+    }
     else {
         if (!v('vencimento') || !(Number(v('valor')) > 0)) return popup({ mensagem: 'Informe o vencimento e o valor.' })
         // A do topo é a 1ª; as da aba Repetições viram as seguintes (mesmo grupo: 001/004, 002/004...).
