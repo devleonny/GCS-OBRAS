@@ -1997,7 +1997,9 @@
 .arvore-filhos {
     display: flex;
     flex-direction: column;
-    margin-left: 22px;
+    /* A linha sai do centro do balão do principal: x medido ao abrir (alternarArvoreOrcamentos);
+       68px = seta + balão "ORC 0000" quando ainda não foi medido. */
+    margin-left: var(--linha-x, 68px);
     /* Escondidos até clicar no principal: descem com a altura. O recuo de 14px em cima guarda a ponta da
        linha que sobe até o principal (a caixa corta o que passa dela). */
     overflow: hidden;

@@ -917,14 +917,25 @@ function exibirAba(idOcorrencia, aba) {
 
 // Vinculados escondidos no esquema do chamado: o clique no principal (ou na seta) desce/sobe a hierarquia.
 // Fica aberto enquanto a tela não recarrega (a lista se redesenha a cada atualização).
-const arvoresOrcamentosAbertas = new Set()
+// Guarda o x da linha (centro do balão do principal) para redesenhar já no lugar.
+const arvoresOrcamentosAbertas = new Map()
 function alternarArvoreOrcamentos(idOcorrencia, no) {
     const arvore = no.closest('.arvore-orcamentos')
     if (!arvore) return
     const abrir = !arvore.classList.contains('aberta')
+    if (abrir) {
+        // A linha dos vinculados desce do centro do balão de cima (a seta e a largura do número mudam o ponto).
+        const balao = arvore.querySelector(':scope > .arvore-no .aba-orcamento')
+        if (balao) {
+            const caixa = arvore.getBoundingClientRect(), b = balao.getBoundingClientRect()
+            const inicio = caixa.left + arvore.clientLeft + parseFloat(getComputedStyle(arvore).paddingLeft || 0)
+            const x = Math.round(b.left + b.width / 2 - inicio - 1)
+            arvore.style.setProperty('--linha-x', `${x}px`)
+            arvoresOrcamentosAbertas.set(idOcorrencia, x)
+        } else arvoresOrcamentosAbertas.set(idOcorrencia, null)
+    }
     arvore.classList.toggle('aberta', abrir)
-    if (abrir) arvoresOrcamentosAbertas.add(idOcorrencia)
-    else {
+    if (!abrir) {
         arvoresOrcamentosAbertas.delete(idOcorrencia)
         // Fechando com um vinculado filtrado: volta a mostrar todas as abas.
         const sel = arvore.querySelector('.arvore-filhos .arvore-no.selecionado')
@@ -1331,7 +1342,7 @@ function criarLinhaOcorrencia(ocorrencia) {
     const [raiz, ...filhos] = listaOrcs
     const spanNumOrcs = raiz
         ? `
-            <div class="arvore-orcamentos${filhos.length && arvoresOrcamentosAbertas.has(id) ? ' aberta' : ''}" style="--qtd-filhos: ${filhos.length};">
+            <div class="arvore-orcamentos${filhos.length && arvoresOrcamentosAbertas.has(id) ? ' aberta' : ''}" style="--qtd-filhos: ${filhos.length};${arvoresOrcamentosAbertas.get(id) != null ? ` --linha-x: ${arvoresOrcamentosAbertas.get(id)}px;` : ''}">
                 ${noOrcamento(raiz, raiz.contrato === id, filhos.length)}
                 ${filhos.length ? `<div class="arvore-filhos">${filhos.map(f => `<div class="arvore-ramo">${noOrcamento(f, false)}</div>`).join('')}</div>` : ''}
             </div>`
