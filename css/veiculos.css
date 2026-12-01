@@ -317,3 +317,10 @@
 .comb-painel-dica { margin: 4px 6px; font-size: 11px; color: #5b6b62; }
 .fin-corpo.recolhido .comb-painel-dica { display: none; }
 .comb-tela .tabela td.comb-col-placa { text-align: left; }
+/* Bandeja da direita do tamanho da tabela, com rolagem própria: muitos departamentos não esticam a página.
+   height 0 + min-height 100% = o painel não empurra a altura da linha, só ocupa a altura que a tabela deu. */
+@media (min-width: 801px) {
+    .comb-tela .fin-painel { height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .comb-tela .fin-painel > * { flex-shrink: 0; }
+    .comb-tela .comb-painel-deps { max-height: none; overflow: visible; }
+}
