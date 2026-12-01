@@ -336,3 +336,4 @@
         max-height: 30vh;
     }
 }
+.ac-limite-padrao input { max-width: 110px; }

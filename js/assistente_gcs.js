@@ -343,7 +343,7 @@ async function alternarChatGCS() {
                 <span class="chatgcs-avatar">${GECE.icone()}</span><b>Gecê</b>
                 <span class="chatgcs-titulo" id="tituloChatGCS"></span>
                 <button type="button" id="configChatGCS" class="chatgcs-engrenagem" hidden aria-label="Ajustes" onclick="configurarChatGCS()">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/><circle cx="12" cy="12" r="7"/></svg><span></span></button>
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="M10.08 4.85L10.16 1.56L13.84 1.56L13.92 4.85L15.70 5.59L18.08 3.32L20.68 5.92L18.41 8.30L19.15 10.08L22.44 10.16L22.44 13.84L19.15 13.92L18.41 15.70L20.68 18.08L18.08 20.68L15.70 18.41L13.92 19.15L13.84 22.44L10.16 22.44L10.08 19.15L8.30 18.41L5.92 20.68L3.32 18.08L5.59 15.70L4.85 13.92L1.56 13.84L1.56 10.16L4.85 10.08L5.59 8.30L3.32 5.92L5.92 3.32L8.30 5.59ZM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2Z"/></svg><span></span></button>
                 <button type="button" title="Fechar" aria-label="Fechar" onclick="fecharChatGCS()">✕</button>
             </header>
             <div class="chatgcs-mensagens" id="mensagensChatGCS" aria-live="polite"></div>
@@ -422,7 +422,7 @@ async function atualizarSituacaoChatGCS() {
     ajustes.hidden = !s.adm
     if (s.adm) {
         ajustes.querySelector('span').textContent = pctGece(s)
-        ajustes.title = s.semCredito ? 'A API está sem crédito: recarregue no console' : `Resta ${pctGece(s)} do limite do mês`
+        ajustes.title = s.semCredito ? 'A API está sem crédito: recarregue no console' : `Saldo estimado: US$ ${s.saldo.toFixed(2)} (${pctGece(s)})`
     }
 }
 
@@ -643,16 +643,15 @@ async function configurarChatGCS() {
     await atualizarSituacaoChatGCS()
     const s = chatGCS.situacao
     if (!s?.adm) return
-    const us = v => `US$ ${Number(v || 0).toFixed(2)}`
+    const us = v => `US$ ${Number(v || 0).toFixed(v < 0.1 ? 4 : 2)}`
     const campo = (nome, html) => `<label class="chatgcs-campo"><span>${nome}</span>${html}</label>`
     popup({
         titulo: 'Gecê: ajustes',
         elemento: `
             <div class="chatgcs-config" id="formConfigChatGCS">
-                ${campo('Modelo', `<select name="modelo">${s.modelos.map(m => `<option ${m === s.config.modelo ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
-                ${campo('Limite do mês (US$, todos)', `<input type="number" min="0" step="0.5" name="teto_mes" value="${Number(s.config.teto_mes)}">`)}
-                ${campo('Limite por dia e pessoa (US$)', `<input type="number" min="0" step="0.5" name="teto_dia_usuario" value="${Number(s.config.teto_dia_usuario)}">`)}
-                <p>${s.semCredito ? '<b>A API está sem crédito: recarregue no console.</b><br>' : ''}Gasto no mês: <b>US$ ${s.gasto.mes.toFixed(4)}</b> · resta <b>${Math.floor(s.pct)}%</b> do limite</p>
+                ${campo('Saldo da API (US$)', `<input type="number" min="0" step="0.01" name="saldo" value="${s.saldo.toFixed(2)}" data-antes="${s.saldo.toFixed(2)}">`)}
+                <p>${s.semCredito ? '<b>A API recusou por falta de crédito.</b> ' : ''}Recarregou no console? Ponha aqui o saldo que ele mostra; o consumo vai descontando sozinho.</p>
+                <p>Gasto no mês: <b>${us(s.gasto.mes)}</b>${s.porModelo.filter(m => m.modelo).map(m => ` · ${m.modelo.includes('opus') ? 'Opus' : 'Haiku'}: ${m.perguntas} (${us(m.custo)})`).join('')}</p>
                 <b>Quem usou (% do gasto do mês)</b>
                 <div id="pessoasGece">${linhasPessoasGece()}</div>
                 <button type="button" class="chatgcs-excel" onclick="salvarConfigChatGCS(this)">Salvar</button>
@@ -662,13 +661,16 @@ async function configurarChatGCS() {
 
 async function salvarConfigChatGCS(botao) {
     const form = document.getElementById('formConfigChatGCS')
-    const v = n => form.querySelector(`[name="${n}"]`).value
+    const campo = form.querySelector('[name="saldo"]')
+    // Sem mudar o número, não grava: gravar recomeçaria a contagem.
+    if (campo.value === campo.dataset.antes) return popup({ mensagem: 'O saldo não mudou.' })
     botao.disabled = true
     try {
-        await apiChatGCS('configurar', { modelo: v('modelo'), teto_mes: Number(v('teto_mes')), teto_dia_usuario: Number(v('teto_dia_usuario')) })
+        await apiChatGCS('saldo', { valor: campo.value })
+        campo.dataset.antes = campo.value
         await atualizarSituacaoChatGCS()
         desenharChatGCS()
-        popup({ mensagem: 'Ajustes do assistente salvos' })
+        popup({ mensagem: 'Saldo do Gecê atualizado' })
     } catch (e) {
         popup({ titulo: 'Assistente GCS', mensagem: escChatGCS(e.message) })
     } finally {

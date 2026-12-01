@@ -85,12 +85,13 @@ async function telaCentralAcessos() {
     if (!ehAdmAcessos()) return popup({ mensagem: 'Só o administrador abre a Central de Acessos.' })
     overlayAguarde()
     try {
-        const [{ catalogo, perfis }, { usuarios }] = await Promise.all([apiAcessos('catalogo'), apiAcessos('usuarios')])
+        const [{ catalogo, perfis }, { usuarios, limite_gece_padrao }] = await Promise.all([apiAcessos('catalogo'), apiAcessos('usuarios')])
         estadoAcessos.catalogo = catalogo
         estadoAcessos.itens = new Map()
         indexarCatalogoAcessos(catalogo)
         estadoAcessos.perfis = perfis
         estadoAcessos.usuarios = usuarios
+        estadoAcessos.limiteGecePadrao = limite_gece_padrao
         estadoAcessos.selecionado = null
         estadoAcessos.alterado = false
     } catch (erro) {
@@ -203,6 +204,7 @@ async function abrirUsuarioAcessos(login) {
     estadoAcessos.selecionado = login
     estadoAcessos.novoPerfil = false
     estadoAcessos.perfilEditor = u.permissao
+    estadoAcessos.limiteGece = u.limite_gece ?? ''
     estadoAcessos.marcados = efetivoUsuarioAcessos(u.permissao, u.adicionados, u.removidos)
     estadoAcessos.alterado = false
     desenharListaAcessos()
@@ -280,6 +282,13 @@ function desenharEditorAcessos() {
                         <option value="desativado" ${estadoAcessos.perfilEditor === 'desativado' ? 'selected' : ''}>Desativado (sem acesso)</option>
                     </select>
                 </label>
+                <label class="ac-campo">Gecê: limite por dia (US$)
+                    <input class="ac-input" type="number" min="0" step="0.1" value="${escAc(estadoAcessos.limiteGece)}" placeholder="padrão: ${escAc(estadoAcessos.limiteGecePadrao)}"
+                        oninput="estadoAcessos.limiteGece = this.value; estadoAcessos.alterado = true">
+                </label>
+                <label class="ac-campo ac-limite-padrao">Padrão de todos (US$)
+                    <input class="ac-input" type="number" min="0" step="0.1" value="${escAc(estadoAcessos.limiteGecePadrao)}" title="Vale para quem não tem limite próprio; grava na hora" onchange="salvarLimitePadraoGece(this)">
+                </label>
             </div>
             <div class="ac-resumo">
                 ${mais || menos
@@ -351,6 +360,20 @@ function copiarPerfilAcessos(codigo) {
     estadoAcessos.marcados = codigo ? itensDoPerfilAcessos(codigo) : new Set()
     estadoAcessos.alterado = true
     desenharArvoreAcessos()
+}
+
+// Vale para quem não tem limite próprio (grava na hora).
+async function salvarLimitePadraoGece(campo) {
+    try {
+        if (campo.value === '') throw new Error('Informe o limite padrão.')
+        await apiAcessos('limiteGece', { valor: campo.value })
+        estadoAcessos.limiteGecePadrao = Number(campo.value)
+        popup({ mensagem: 'Limite padrão do Gecê salvo' })
+        if (estadoAcessos.selecionado && !estadoAcessos.alterado) desenharEditorAcessos()
+    } catch (e) {
+        campo.value = estadoAcessos.limiteGecePadrao
+        popup({ mensagem: e.message })
+    }
 }
 
 // ---------- árvore
@@ -475,11 +498,12 @@ async function salvarEditorAcessos() {
     try {
         if (estadoAcessos.aba === 'usuarios') {
             const login = estadoAcessos.selecionado
-            await apiAcessos('usuario/salvar', { usuario: login, perfil: estadoAcessos.perfilEditor, itens })
+            await apiAcessos('usuario/salvar', { usuario: login, perfil: estadoAcessos.perfilEditor, itens, limite_gece: estadoAcessos.limiteGece })
             const { usuarios } = await apiAcessos('usuarios')
             estadoAcessos.usuarios = usuarios
             const u = usuarios.find(x => x.usuario === login)
             estadoAcessos.marcados = efetivoUsuarioAcessos(u.permissao, u.adicionados, u.removidos)
+            estadoAcessos.limiteGece = u.limite_gece ?? ''
         } else {
             const novo = estadoAcessos.novoPerfil
             const perfil = novo ? document.querySelector('[data-ac-codigo]')?.value : estadoAcessos.selecionado
@@ -545,6 +569,8 @@ async function desenharHistoricoAcessos(corpo) {
             for (const c of a) if (!d.has(c)) linhas.push(`<span class="ac-tag ac-menos">−</span> ${escAc(nome(c))}`)
             for (const c of rd) if (!ra.has(c)) linhas.push(`<span class="ac-tag ac-menos">tirado</span> ${escAc(nome(c))}`)
             for (const c of ra) if (!rd.has(c)) linhas.push(`<span class="ac-tag ac-mais">devolvido</span> ${escAc(nome(c))}`)
+            if (depois && 'limite_gece' in depois)
+                linhas.push(`Limite do Gecê por dia: ${antes?.limite_gece ?? 'padrão'} → <b>${depois.limite_gece ?? 'padrão'}</b>`)
             if (!depois) linhas.push('Perfil excluído')
             if (!antes) linhas.push('Criado')
             return linhas.join('<br>') || 'Sem diferença nas marcações'
