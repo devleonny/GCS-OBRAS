@@ -259,6 +259,7 @@ async function telaVeiculos() {
 
     try {
 
+        if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
         MARCADOS_COMBUSTIVEL.clear()
         RATEIOS_COMBUSTIVEL.clear() // a divisão é recalculada de hora em hora no servidor
         totalDepartamentos = {}
