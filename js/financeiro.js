@@ -502,7 +502,8 @@ async function telaFaturasFin(tipo, filtroExtra = null, manterFiltros = false) {
             limite: POR_PAGINA_FIN,
             funcaoAdicional: ['aposCarregarFaturasFin'],
             filtrosFixos: { tipo: { op: '=', value: tipo }, ativa: { op: '=', value: 'S' }, ...(filtroExtra || {}) },
-            ordenar: [{ path: 'vencimento', direcao: 'asc' }],
+            // Voltando da fatura, a ordenação escolhida no título da coluna continua.
+            ordenar: anterior?.ordenar || [{ path: 'vencimento', direcao: 'asc' }],
             colunas: {
                 '': {},
                 'Situação': { chave: 'situacao', tipoPesquisa: 'select', rotulos: pagar ? {} : { PAGO: 'RECEBIDO' } },
