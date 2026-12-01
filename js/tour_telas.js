@@ -35,7 +35,7 @@ const TOUR_OCORRENCIAS = [
     {
         alvo: noChamadoTour('.arvore-orcamentos'),
         titulo: 'Orçamentos do chamado',
-        texto: '<p>O orçamento <b>principal</b> fica em cima, em laranja. Os <b>vinculados</b> (aditivos, complementos) ficam escondidos: clique no principal (ou na seta) para descer a lista, cada um com o seu status.</p><p>Clicar num vinculado deixa só as abas dele; clicar de novo mostra todas. A lupa abre os atalhos e a pasta abre o histórico do orçamento.</p><p>Para juntar dois fluxos, arraste uma aba sobre a outra (no celular, toque longo na aba).</p>'
+        texto: '<p>O orçamento <b>principal</b> fica em cima, em laranja. Os <b>vinculados</b> (aditivos, complementos) ficam escondidos: clique no principal (ou na seta) para descer a lista, cada um com o seu status.</p><p>Clicar num vinculado deixa só as abas dele; clicar de novo mostra todas. A lupa abre os atalhos e a pasta abre o histórico do orçamento.</p><p>Orçamento criado com o fluxo em EM ORÇAMENTO segue nesse mesmo fluxo. Para juntar ou separar fluxos à mão, clique direito na aba (no celular, toque longo).</p>'
     },
     {
         alvo: noChamadoTour('.chamado-acoes'),

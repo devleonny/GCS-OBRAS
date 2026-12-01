@@ -2350,34 +2350,17 @@
     overflow-wrap: anywhere;
 }
 
-/* Fluxos unidos (js/ocorrencias.js, fim do arquivo): arrastar uma aba sobre outra. */
-.aba-correcao[draggable="true"] {
-    -webkit-user-select: none;
-    user-select: none;
+/* Fluxos unidos (js/ocorrencias.js, fim do arquivo): toque longo na aba sem selecionar texto. */
+.aba-correcao[data-aba] {
     -webkit-touch-callout: none;
 }
 
-.aba-correcao.arrastando {
-    opacity: 0.4;
-}
-
-.aba-correcao.alvo-uniao {
-    opacity: 1;
-    background-color: #fff3e3;
-    border-color: #e47a00;
-    box-shadow: inset 0 0 0 2px #e47a00;
-}
-
-.aba-correcao.unida {
-    border-style: dashed;
-    border-color: #e47a00;
-}
-
-.aba-unida-icone {
-    width: 14px;
-    height: 14px;
-    flex: 0 0 auto;
-    color: #e47a00;
+/* "+7285": orçamento que segue no fluxo desta aba. */
+.aba-unida-extra {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #5b6b7a;
+    font-variant-numeric: tabular-nums;
 }
 
 .aba-unida-mais {

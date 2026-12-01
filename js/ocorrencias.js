@@ -500,26 +500,22 @@ function carregarCorrecoes(ocorrencia) {
             if ((st.includes('PAGAMENTO DE PARCEIRO') || abasParceiro.has(aba)) && permissao == 'cliente')
                 return ''
 
-            // Fluxos unidos (fim do arquivo): arrastar sobre outra aba junta; a unida mostra os ORCs com "+".
+            // Fluxos unidos (fim do arquivo): rótulo do orçamento da aba + "+7285" discreto dos que seguem nela.
             const unida = abas?.[aba]?.unida
             const orcsUnidos = (unida?.orcamentos || []).filter(Boolean)
             const tituloUnida = unida
-                ? `Fluxos unidos${orcsUnidos.length ? `: ${orcsUnidos.join(' + ')}` : ''} (${(unida.unioes || []).map(u => `${u.unido_por} em ${u.unido_em}`).join('; ')}). Toque longo ou clique direito para separar.`
+                ? `Fluxo compartilhado${orcsUnidos.length ? `: ${orcsUnidos.join(' + ')}` : ''} (${(unida.unioes || []).map(u => `${u.unido_por} em ${u.unido_em}`).join('; ')}). Clique direito ou toque longo para separar.`
                 : ''
-            const rotulo = orcsUnidos.length > 1
-                ? orcsUnidos.map(o => rotuloOrcamentoAba(o, o === contratoPrincipal)).join('<span class="aba-unida-mais">+</span>')
-                : abas?.[aba]?.orcamento ? rotuloOrcamentoAba(abas[aba].orcamento, abas[aba].orcamento === contratoPrincipal) : ''
-            // Arrastar só com mouse: no toque, a aba arrastável roubaria o toque longo do menu.
-            const arrastavel = podeUnirFluxos() && matchMedia('(pointer: fine)').matches
-                ? `draggable="true" ondragstart="arrastarAbaFluxo(event)" ondragend="fimArrasteAbaFluxo()" ondragover="sobreAbaFluxo(event)" ondragleave="saiuAbaFluxo(event)" ondrop="soltarAbaFluxo(event)"`
-                : ''
+            const extras = orcsUnidos.filter(o => o !== abas?.[aba]?.orcamento)
+            const rotulo = (abas?.[aba]?.orcamento ? rotuloOrcamentoAba(abas[aba].orcamento, abas[aba].orcamento === contratoPrincipal) : '')
+                + (extras.length ? `<span class="aba-unida-extra">+${extras.map(o => escaparAtributo(String(o).replace(/^ORC_/, ''))).join(' +')}</span>` : '')
 
             return `<div
                 id="aba_${idOcorrencia}_${aba}"
                 onclick="exibirAba('${idOcorrencia}', '${aba}')"
                 data-orcamento="${abas?.[aba]?.orcamento || ''}"
-                data-chamado="${idOcorrencia}" data-aba="${aba}" data-orcamentos="${escaparAtributo([abas?.[aba]?.orcamento, ...orcsUnidos].filter(Boolean).join(' '))}" ${unida ? `data-unida="S" title="${escaparAtributo(tituloUnida)}"` : ''} ${arrastavel}
-                class="aba-correcao${aba == abaInicial ? ' ativa' : ''}${unida ? ' unida' : ''}"><span class="aba-linha-orcamento">${unida ? '<svg class="aba-unida-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>' : ''}${rotulo}${clientesDiferentes[abas?.[aba]?.orcamento] ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${clientesDiferentes[abas[aba].orcamento]}">${clientesDiferentes[abas[aba].orcamento]}</span>` : ''}</span><span class="aba-status-prioridade">${formatacaoTipoCorrecao(st)}${seloPrioridade({ chamado: idOcorrencia, aba })}</span></div>`
+                data-chamado="${idOcorrencia}" data-aba="${aba}" data-orcamentos="${escaparAtributo([abas?.[aba]?.orcamento, ...orcsUnidos].filter(Boolean).join(' '))}" ${unida ? `data-unida="S" title="${escaparAtributo(tituloUnida)}"` : ''}
+                class="aba-correcao${aba == abaInicial ? ' ativa' : ''}"><span class="aba-linha-orcamento">${rotulo}${clientesDiferentes[abas?.[aba]?.orcamento] ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${clientesDiferentes[abas[aba].orcamento]}">${clientesDiferentes[abas[aba].orcamento]}</span>` : ''}</span><span class="aba-status-prioridade">${formatacaoTipoCorrecao(st)}${seloPrioridade({ chamado: idOcorrencia, aba })}</span></div>`
         })
     )]
 
@@ -3889,11 +3885,10 @@ if (/^Win/i.test(navigator.platform)) {
 }
 
 // ---------------------------------------------------------------- Fluxos unidos (01/12/2026)
-// Arrastar uma aba sobre outra junta os dois fluxos numa aba só (cronologia unida). No celular, toque longo
-// na aba (ou clique direito no computador) abre "Juntar com…" e "Separar". Servidor: SCRIPTS/fluxos_unidos.js;
+// Orçamento vinculado criado com o fluxo esperando orçamento já segue nele (servidor). Para as exceções:
+// clique direito (ou toque longo no celular) na aba abre "Juntar com…" e "Separar". Servidor: SCRIPTS/fluxos_unidos.js;
 // ao separar, o que veio da aba arrastada volta sozinho e o lançado depois da união fica, salvo o que for marcado.
 const podeUnirFluxos = () => !['cliente', 'técnico', 'novo', 'visitante'].includes(acesso?.permissao)
-const arrasteAbaFluxo = { chamado: null, aba: null }
 
 async function chamarFluxosUnidos(rota, corpo) {
     const { token } = JSON.parse(localStorage.getItem('acesso') || 'null') || {}
@@ -3917,44 +3912,6 @@ function nomeAbaFluxo(el) {
     return String(el?.innerText || '').replace(/\s+/g, ' ').trim() || 'esta aba'
 }
 
-function arrastarAbaFluxo(ev) {
-    const a = abaFluxoDoElemento(ev.target)
-    if (!a) return
-    arrasteAbaFluxo.chamado = a.chamado
-    arrasteAbaFluxo.aba = a.aba
-    ev.dataTransfer.effectAllowed = 'move'
-    ev.dataTransfer.setData('text/plain', a.aba)
-    a.el.classList.add('arrastando')
-}
-
-function fimArrasteAbaFluxo() {
-    document.querySelectorAll('.aba-correcao.arrastando, .aba-correcao.alvo-uniao')
-        .forEach(e => e.classList.remove('arrastando', 'alvo-uniao'))
-}
-
-function sobreAbaFluxo(ev) {
-    const a = abaFluxoDoElemento(ev.target)
-    if (!a || a.chamado !== arrasteAbaFluxo.chamado || a.aba === arrasteAbaFluxo.aba) return
-    ev.preventDefault()
-    ev.dataTransfer.dropEffect = 'move'
-    a.el.classList.add('alvo-uniao')
-}
-
-function saiuAbaFluxo(ev) {
-    const a = abaFluxoDoElemento(ev.target)
-    if (a && !a.el.contains(ev.relatedTarget)) a.el.classList.remove('alvo-uniao')
-}
-
-function soltarAbaFluxo(ev) {
-    ev.preventDefault()
-    const a = abaFluxoDoElemento(ev.target)
-    const { chamado, aba: origem } = arrasteAbaFluxo
-    fimArrasteAbaFluxo()
-    arrasteAbaFluxo.chamado = arrasteAbaFluxo.aba = null
-    if (!a || a.chamado !== chamado || a.aba === origem) return
-    confirmarUniaoFluxos(chamado, origem, a.aba)
-}
-
 async function confirmarUniaoFluxos(chamado, origem, destino) {
     removerTodosPopups()
     const elOrigem = document.getElementById(`aba_${chamado}_${origem}`)
@@ -3965,7 +3922,7 @@ async function confirmarUniaoFluxos(chamado, origem, destino) {
         : ''
     const ok = await confirmarPopup({
         titulo: 'Juntar fluxos',
-        mensagem: `As correções de <b>${escaparAtributo(nomeAbaFluxo(elOrigem))}</b> passam para <b>${escaparAtributo(nomeAbaFluxo(elDestino))}</b>, na ordem das datas.${mesmoStatus}<br><br>Fica registrado quem juntou, e dá para separar depois (toque longo ou clique direito na aba).`,
+        mensagem: `As correções de <b>${escaparAtributo(nomeAbaFluxo(elOrigem))}</b> passam para <b>${escaparAtributo(nomeAbaFluxo(elDestino))}</b>, na ordem das datas.${mesmoStatus}<br><br>Fica registrado quem juntou, e dá para separar depois (clique direito ou toque longo na aba).`,
         textoConfirmar: 'Juntar'
     })
     if (!ok) return
