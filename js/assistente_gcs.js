@@ -275,8 +275,8 @@ async function iniciarBotaoChatGCS() {
     }
     const usuario = chatGCS.usuario
     const tirar = () => document.getElementById('botaoChatGCS')?.remove()
-    // Todos da equipe interna usam o Gecê: com assistente.usar, o modo de dados; sem, só o almanaque (o servidor decide).
-    if (!acesso?.usuario || acesso.permissao === 'cliente') return tirar()
+    // Quem usa e até onde vai é o servidor que decide (Central de Acessos: básico, intermediário, total; cliente só o básico).
+    if (!acesso?.usuario) return tirar()
     let situacao
     try { situacao = await apiChatGCS('situacao') } catch (e) { return /não está liberado/.test(e.message) ? tirar() : undefined }
     if (usuario !== chatGCS.usuario) return
@@ -352,7 +352,7 @@ async function alternarChatGCS() {
                 <label class="chatgcs-clipe" title="Enviar planilha (.xlsx ou .csv), ou arraste o arquivo para o chat" ${chatGCS.situacao?.planilha ? '' : 'hidden'}>
                     <input type="file" accept=".xlsx,.csv" onchange="escolherPlanilhaGece(this)">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#356443" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13.5 3.4a3.7 3.7 0 0 1 5.2 5.2L10 17.3a1.8 1.8 0 0 1-2.6-2.6l8-8"/></svg></label>
-                <textarea id="textoChatGCS" rows="1" maxlength="8000" placeholder="${chatGCS.situacao?.modo === 'almanaque' ? 'Pergunte como fazer algo no GCS...' : 'Pergunte ou peça uma alteração...'}" oninput="ajustarCampoChatGCS()"
+                <textarea id="textoChatGCS" rows="1" maxlength="8000" placeholder="${chatGCS.situacao?.modo === 'cliente' ? 'Pergunte sobre os seus chamados...' : chatGCS.situacao?.modo === 'basico' ? 'Tire uma dúvida ou consulte algo...' : 'Pergunte ou peça uma alteração...'}" oninput="ajustarCampoChatGCS()"
                     onkeydown="if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) enviarChatGCS(event)"></textarea>
                 <button type="submit" id="botaoEnviarChatGCS" title="Enviar (Enter)" aria-label="Enviar" disabled>
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -559,9 +559,11 @@ function desenharChatGCS() {
     if (!chatGCS.turnos.length) {
         alvo.innerHTML = `<div class="chatgcs-vazio"><div class="chatgcs-gece">${GECE.icone()}</div><b>Oi! Sou o Gecê.</b><br>${chatGCS.situacao?.pronto === false
             ? 'O Gecê ainda não está ligado: falta a chave da API no servidor.'
-            : chatGCS.situacao?.modo === 'almanaque'
-                ? 'Pergunte como fazer qualquer coisa no GCS: onde fica, como faz, o que um status quer dizer. Se eu não souber, a dúvida vira uma sugestão de melhoria.'
-                : 'Tire dúvidas de uso, consulte os dados, peça relatórios em Excel ou alterações, uma ou várias de uma vez. Nada é gravado sem o seu Confirmar.'}</div>`
+            : chatGCS.situacao?.modo === 'cliente'
+                ? 'Pergunte sobre os chamados da sua empresa (quantos, status, datas) ou como fazer algo no GCS.'
+                : chatGCS.situacao?.modo === 'basico'
+                ? 'Tire dúvidas de uso ou consulte o que você já vê nas telas, como "quantos chamados eu abri este mês?". Se eu não souber, a dúvida vira uma sugestão de melhoria.'
+                : 'Tire dúvidas de uso, consulte os dados, peça relatórios em Excel ou peça para lançar algo: se faltar informação, eu pergunto. Nada é gravado sem o seu Confirmar.'}</div>`
         return
     }
     const noFim = alvo.scrollHeight - alvo.scrollTop - alvo.clientHeight < 120
