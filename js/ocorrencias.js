@@ -2097,7 +2097,7 @@ function definirAtrasadosOcorrencias(valor) {
     if (valor) {
         regrasStatus.push(...regrasNaoTerminado('atrasados_status'))
         // Etapas de espera não têm tarefa com prazo: nunca contam como atrasadas.
-        if (valor == 'Sim') regrasStatus.push(...['ORÇAMENTO CRIADO', 'REPROVADO', 'POC'].map(value => ({ op: '!=', value, origem: 'atrasados_status' })))
+        if (valor == 'Sim') regrasStatus.push(...['ORÇAMENTO CRIADO', 'REPROVADO', 'POC', 'SEM RETORNO DO CLIENTE'].map(value => ({ op: '!=', value, origem: 'atrasados_status' })))
         regrasPrazo.push({ op: valor == 'Sim' ? '<d' : '>=d', value: hoje, origem: 'atrasados_data' })
     }
 
