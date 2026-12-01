@@ -338,12 +338,12 @@
 }
 .ac-limite-padrao {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    flex-direction: column;
+    gap: 2px;
     margin: 0 8px;
     color: #475569;
     font-size: 0.8rem;
     white-space: nowrap;
 }
 
-.ac-limite-padrao input { width: 76px; }
+.ac-limite-padrao input { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }
