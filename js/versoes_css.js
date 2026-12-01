@@ -25,7 +25,7 @@ const VERSOES_CSS = {
     "financeiro": "4d872702",
     "fiscal": "ec797e35",
     "fluxo_caixa": "19056cbe",
-    "fluxo_kanban": "c12bfd02",
+    "fluxo_kanban": "5c167896",
     "gcsobras": "44971554",
     "historico_uso": "ba33729f",
     "inicial": "0e21d68b",

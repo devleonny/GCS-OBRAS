@@ -837,6 +837,7 @@ function abrirMenuItemFluxo(evento, id) {
         ...opcoesRecorrenciaItemFluxo(c),
         // Opções do orçamento (18/11/2026, a pedido): os atalhos completos (Histórico, Painel de Custos, PDF, OS...).
         c.orcamento_id ? ['Opções do Orçamento', `abrirAtalhos('${escaparAtributo(c.orcamento_id)}')`] : null,
+        c.espelho ? null : [c.comentario ? 'Editar comentário' : 'Comentário', `comentarioItemFluxo('${id}')`],
         nota && c.etapa === 'separado' ? ['Editar NF-e', `editarNotaItemFluxo('${id}')`] : null,
         // Fluxo de Serviços: NFS-e em preparação e o recebimento das parcelas (19/11/2026, a pedido).
         c.etapa === 'preparacao' ? ['Editar NFS-e', `abrirNfseFluxo(itemFluxo('${id}')).catch(err => { removerOverlay(); popup({ mensagem: mensagemErroEst(err) }) })`] : null,
@@ -946,6 +947,36 @@ function rodadaCartaoFluxo(c) {
         ${conferir ? etiquetaEst('Conferir pedido da nota', '#b91c1c') : ''}</span>`
 }
 
+// Cidade do cartão (01/12/2026, a pedido): a da entrega escolhida na NF-e quando é outra ("Entrega em RECIFE");
+// senão a do orçamento, discreta como sempre. vw_fluxo_itens.entrega_cidade.
+function localCartaoFluxo(c) {
+    const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase()
+    if (c.entrega_cidade && norm(c.entrega_cidade) !== norm(c.cidade))
+        return `<small class="fluxo-cartao-entrega" title="Endereço de entrega da nota: ${escaparAtributo(`${c.entrega_cidade}${c.entrega_uf ? `/${c.entrega_uf}` : ''}`)}">Entrega em ${escaparAtributo(c.entrega_cidade)}</small>`
+    return c.cidade ? `<small>${escaparAtributo(c.cidade)}</small>` : ''
+}
+
+// Comentário auxiliar do cartão (gcs /fluxo-itens/comentario). Vazio apaga.
+async function comentarioItemFluxo(id) {
+    const c = itemFluxo(id)
+    if (!c) return
+    const texto = await pedirTextoPopup({
+        titulo: 'Comentário do cartão', mensagem: 'Aparece no cartão, logo abaixo das etiquetas. Deixe vazio para apagar.',
+        textoConfirmar: 'Salvar', maximo: 255, valor: c.comentario || ''
+    })
+    if (texto == null) return
+    try {
+        overlayAguarde()
+        const r = await apiModuloFiscal('fluxo-itens/comentario', { id: c.id, comentario: texto })
+        removerOverlay()
+        for (const l of estadoFluxo.linhas || []) if (l.id === c.id) l.comentario = r?.comentario || null
+        renderizarFluxo()
+    } catch (err) {
+        removerOverlay()
+        popup({ mensagem: mensagemErroEst(err) })
+    }
+}
+
 // Liberação sem pedido do cartão (vw_fluxo_itens.liberacao; js/status.js formularioLiberacao).
 const LIBERACAO_CARTAO_FLUXO = { POC: 'POC · demonstração', GARANTIA: 'Garantia', INTERNO: 'Uso interno' }
 
@@ -999,7 +1030,8 @@ function cartaoItemFluxo(c, parado, tempo) {
             ${ehItemRecorrenteFluxo(c) ? `<span class="fluxo-cartao-balao" title="NFS-e gerada pela nota recorrente">${etiquetaEst(`Recorrente${mesItemRecorrenteFluxo(c) ? ` · ${mesItemRecorrenteFluxo(c)}` : ''}`, '#0f766e')}</span>` : ''}
             ${c.pedido_prometido ? `<span class="fluxo-cartao-balao" title="Sem o pedido do cliente (ou com valor simbólico): a nota não sai até o pedido ser completado">${etiquetaEst('Pedido pendente', '#b45309')}</span>` : ''}
             ${c.liberacao ? `<span class="fluxo-cartao-balao" title="Orçamento liberado sem pedido: sai como remessa, não conta como faturamento">${etiquetaEst(LIBERACAO_CARTAO_FLUXO[c.liberacao] || 'Sem pedido', '#0e7490')}</span>` : ''}
-            ${c.cidade ? `<small>${escaparAtributo(c.cidade)}</small>` : ''}
+            ${c.comentario ? `<small class="fluxo-cartao-comentario" title="Comentário do cartão (⋮ → Comentário)">${escaparAtributo(c.comentario)}</small>` : ''}
+            ${localCartaoFluxo(c)}
             ${contexto ? `<small class="fluxo-cartao-contexto">${escaparAtributo(contexto)}</small>` : ''}
             <span class="fluxo-cartao-valor" ${c.valor_misto != null && !c.sem_nfse ? `title="${escaparAtributo(`Só a NFS-e · cartão com venda e serviço: ${reaisFluxo(c.valor_misto)}`)}"` : ''}>${reaisFluxo(c.valor)} <small>${c.empresa ? `${escaparAtributo(c.empresa)} · ` : ''}desde ${dataBrFluxo(c.data)}</small></span>
             ${c.sem_nfse ? '<small class="fluxo-cartao-motivo" title="Cartão com venda e serviço sem NFS-e ligada: o valor é o da venda/pedido">Sem NFS-e ligada · valor com a venda</small>' : ''}
