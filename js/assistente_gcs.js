@@ -418,7 +418,7 @@ function desenharChatGCS() {
     if (!alvo) return
     if (!chatGCS.turnos.length) {
         alvo.innerHTML = `<div class="chatgcs-vazio"><div class="chatgcs-gece">${GECE.icone()}</div><b>Oi! Sou o Gecê.</b><br>${chatGCS.situacao?.pronto === false
-            ? 'Falta a chave da API. Abra <b>Ajustes</b> para ligar o assistente.'
+            ? 'O Gecê ainda não está ligado: falta a chave da API no servidor.'
             : chatGCS.situacao?.modo === 'almanaque'
                 ? 'Pergunte como fazer qualquer coisa no GCS: onde fica, como faz, o que um status quer dizer. Se eu não souber, a dúvida vira uma sugestão de melhoria.'
                 : 'Tire dúvidas de uso, consulte os dados, peça relatórios em Excel ou alterações, uma ou várias de uma vez. Nada é gravado sem o seu Confirmar.'}</div>`
@@ -522,10 +522,9 @@ function configurarChatGCS() {
     const us = v => `US$ ${Number(v || 0).toFixed(2)}`
     const campo = (nome, html) => `<label class="chatgcs-campo"><span>${nome}</span>${html}</label>`
     popup({
-        titulo: 'Assistente GCS: ajustes',
+        titulo: 'Gecê: ajustes',
         elemento: `
             <div class="chatgcs-config" id="formConfigChatGCS">
-                ${campo('Chave da API', `<input type="password" name="chave" autocomplete="new-password" placeholder="${s.pronto ? 'Já cadastrada (cole outra para trocar)' : 'sk-ant-...'}">`)}
                 ${campo('Modelo', `<select name="modelo">${s.modelos.map(m => `<option ${m === s.config.modelo ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
                 ${campo('Limite do mês (US$, todos)', `<input type="number" min="0" step="0.5" name="teto_mes" value="${Number(s.config.teto_mes)}">`)}
                 ${campo('Limite por dia e pessoa (US$)', `<input type="number" min="0" step="0.5" name="teto_dia_usuario" value="${Number(s.config.teto_dia_usuario)}">`)}
@@ -541,8 +540,7 @@ async function salvarConfigChatGCS(botao) {
     const v = n => form.querySelector(`[name="${n}"]`).value
     botao.disabled = true
     try {
-        await apiChatGCS('configurar', { chave: v('chave'), modelo: v('modelo'), teto_mes: Number(v('teto_mes')), teto_dia_usuario: Number(v('teto_dia_usuario')) })
-        form.querySelector('[name="chave"]').value = ''
+        await apiChatGCS('configurar', { modelo: v('modelo'), teto_mes: Number(v('teto_mes')), teto_dia_usuario: Number(v('teto_dia_usuario')) })
         await atualizarSituacaoChatGCS()
         desenharChatGCS()
         popup({ mensagem: 'Ajustes do assistente salvos' })
