@@ -44,7 +44,7 @@ const VERSOES_CSS = {
     "planos_diarios": "af2b8af7",
     "popup": "4388b652",
     "postit": "0eefedb4",
-    "prioridades": "22aad3f0",
+    "prioridades": "cc234547",
     "rastreio": "31231677",
     "relatorio": "9fc99329",
     "relatorio_omie": "e91d89db",

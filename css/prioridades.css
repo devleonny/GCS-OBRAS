@@ -84,6 +84,13 @@
 /* Vagas (cota) nos botões da escala e troca quando cheio. */
 .prio-vagas { margin-top: auto; padding-top: 4px; border-top: 1px solid #eef2ef; width: 100%; font-size: 10px; line-height: 1.2; color: #6b7d72; font-variant-numeric: tabular-nums; text-align: center; }
 .prio-nivel.cheia .prio-vagas { color: #b42318; font-weight: 600; }
+/* Celular: a escala vira lista, um nível por linha (barras · nome · vagas). */
+@media (max-width: 600px) {
+    .prio-escala { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    .prio-nivel { flex-direction: row; align-items: center; gap: 10px; min-height: 0; padding: 8px 10px; font-size: 13px; text-align: left; }
+    .prio-marca { min-width: 52px; }
+    .prio-vagas { margin: 0 0 0 auto; padding: 0; border: 0; width: auto; font-size: 11px; text-align: right; }
+}
 .prio-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .prio-link { padding: 0; border: 0; background: none; color: #356443; font: inherit; font-size: 12px; font-weight: 500; text-decoration: underline; cursor: pointer; }
 .prio-cheia { margin-top: 10px; padding: 10px; border: 1px solid #f0c9c4; border-radius: 8px; background: #fff7f6; }
