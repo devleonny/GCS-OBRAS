@@ -509,7 +509,8 @@ function carregarCorrecoes(ocorrencia) {
             const rotulo = orcsUnidos.length > 1
                 ? orcsUnidos.map(o => rotuloOrcamentoAba(o, o === contratoPrincipal)).join('<span class="aba-unida-mais">+</span>')
                 : abas?.[aba]?.orcamento ? rotuloOrcamentoAba(abas[aba].orcamento, abas[aba].orcamento === contratoPrincipal) : ''
-            const arrastavel = podeUnirFluxos()
+            // Arrastar só com mouse: no toque, a aba arrastável roubaria o toque longo do menu.
+            const arrastavel = podeUnirFluxos() && matchMedia('(pointer: fine)').matches
                 ? `draggable="true" ondragstart="arrastarAbaFluxo(event)" ondragend="fimArrasteAbaFluxo()" ondragover="sobreAbaFluxo(event)" ondragleave="saiuAbaFluxo(event)" ondrop="soltarAbaFluxo(event)"`
                 : ''
 
@@ -517,7 +518,7 @@ function carregarCorrecoes(ocorrencia) {
                 id="aba_${idOcorrencia}_${aba}"
                 onclick="exibirAba('${idOcorrencia}', '${aba}')"
                 data-orcamento="${abas?.[aba]?.orcamento || ''}"
-                data-chamado="${idOcorrencia}" data-aba="${aba}" ${unida ? `data-unida="S" title="${escaparAtributo(tituloUnida)}"` : ''} ${arrastavel}
+                data-chamado="${idOcorrencia}" data-aba="${aba}" data-orcamentos="${escaparAtributo([abas?.[aba]?.orcamento, ...orcsUnidos].filter(Boolean).join(' '))}" ${unida ? `data-unida="S" title="${escaparAtributo(tituloUnida)}"` : ''} ${arrastavel}
                 class="aba-correcao${aba == abaInicial ? ' ativa' : ''}${unida ? ' unida' : ''}"><span class="aba-linha-orcamento">${unida ? '<svg class="aba-unida-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>' : ''}${rotulo}${clientesDiferentes[abas?.[aba]?.orcamento] ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${clientesDiferentes[abas[aba].orcamento]}">${clientesDiferentes[abas[aba].orcamento]}</span>` : ''}</span><span class="aba-status-prioridade">${formatacaoTipoCorrecao(st)}${seloPrioridade({ chamado: idOcorrencia, aba })}</span></div>`
         })
     )]
@@ -924,7 +925,8 @@ function filtrarAbasOrcamento(idOcorrencia, contrato, no) {
 
     const abas = [...document.querySelectorAll(`[id^="aba_${idOcorrencia}_"]`)]
     for (const aba of abas)
-        aba.style.display = jaAtivo || aba.dataset.orcamento === contrato ? '' : 'none'
+        // Aba unida (fluxos unidos) aparece para todos os orçamentos dela.
+        aba.style.display = jaAtivo || String(aba.dataset.orcamentos || aba.dataset.orcamento || '').split(' ').includes(contrato) ? '' : 'none'
 
     if (jaAtivo) return
     const visiveis = abas.filter(a => a.style.display !== 'none')
@@ -1289,7 +1291,7 @@ function criarLinhaOcorrencia(ocorrencia) {
             `
             : ''
         const status = variosOrcs
-            ? Object.values(abasSnap).filter(a => a?.orcamento === contrato && a?.nome).map(a => a.nome)
+            ? Object.values(abasSnap).filter(a => (a?.orcamento === contrato || a?.unida?.orcamentos?.includes(contrato)) && a?.nome).map(a => a.nome)
             : []
         const statusHTML = status.length
             ? `<span class="arvore-status">${status.slice(0, 2).join(' · ')}${status.length > 2 ? ` +${status.length - 2}` : ''}</span>`
@@ -3048,7 +3050,12 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
         ...(orcamentoDaAba
             ? [{
                 texto: 'Fluxo do orçamento',
-                elemento: rotuloOrcamentoAba(orcamentoDaAba, orcamentosChamado.some(o => o.master && o.contrato === orcamentoDaAba))
+                // Aba unida (fluxos unidos): todos os orçamentos dela.
+                elemento: (ocorrencia?.snapshots?.abas?.[abaDaCorrecao]?.unida?.orcamentos?.length > 1
+                    ? ocorrencia.snapshots.abas[abaDaCorrecao].unida.orcamentos
+                    : [orcamentoDaAba])
+                    .map(o => rotuloOrcamentoAba(o, orcamentosChamado.some(x => x.master && x.contrato === o)))
+                    .join('<span class="aba-unida-mais">+</span>')
             }]
             : []
         ),
