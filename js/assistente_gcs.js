@@ -304,7 +304,7 @@ async function alternarChatGCS() {
             <form onsubmit="enviarChatGCS(event)">
                 <textarea id="textoChatGCS" rows="1" maxlength="8000" placeholder="${chatGCS.situacao?.modo === 'almanaque' ? 'Pergunte como fazer algo no GCS...' : 'Pergunte ou peça uma alteração...'}" oninput="ajustarCampoChatGCS()"
                     onkeydown="if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) enviarChatGCS(event)"></textarea>
-                <button type="submit" id="enviarChatGCS" title="Enviar (Enter)" aria-label="Enviar" disabled>
+                <button type="submit" id="botaoEnviarChatGCS" title="Enviar (Enter)" aria-label="Enviar" disabled>
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
             </form>
@@ -322,7 +322,7 @@ function ajustarCampoChatGCS() {
     if (!campo) return
     campo.style.height = 'auto'
     campo.style.height = Math.min(campo.scrollHeight, 140) + 'px'
-    const botao = document.getElementById('enviarChatGCS')
+    const botao = document.getElementById('botaoEnviarChatGCS')
     if (botao) botao.disabled = !campo.value.trim()
 }
 
