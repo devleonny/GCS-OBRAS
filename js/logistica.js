@@ -54,9 +54,9 @@ const POR_PAGINA_LOG = 50
 
 async function telaLogistica() {
     if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
-    estadoLogistica.visao = 'notas'
     montarJanelaLogistica()
-    await telaNotasDespachoLog()
+    await abrirAbaLogistica(estadoLogistica.aba)
+    contarPendentesLogistica()
 }
 
 function montarJanelaLogistica() {
@@ -75,7 +75,7 @@ function montarJanelaLogistica() {
                     <div class="fin-lateral">
                         <button type="button" class="fin-recolher" onclick="alternarPainelLog()" aria-expanded="${aberto}"
                             title="${aberto ? 'Recolher' : 'Mostrar'} o painel">${iconeFin('seta')}</button>
-                        <aside class="fin-painel log-painel" data-painel-log></aside>
+                        <aside class="fin-painel log-bandeja" data-painel-log></aside>
                     </div>
                 </div>
             </section>
@@ -91,14 +91,13 @@ function janelaLogistica() {
 
 function desenharSeletorLog() {
     const { seletor } = janelaLogistica()
-    const ativo = estadoLogistica.visao === 'notas' ? 'NOTAS' : estadoLogistica.aba
-    const opcoes = [['NOTAS', 'NFs a despachar'], ...Object.entries(ABAS_LOGISTICA).map(([k, v]) => [k, v.titulo])]
+    const ativo = estadoLogistica.aba
+    const opcoes = Object.entries(ABAS_LOGISTICA).map(([k, v]) => [k, v.titulo])
     seletor.innerHTML = opcoes.map(([v, t]) => `
         <button type="button" class="${v === ativo ? 'ativo' : ''}" aria-pressed="${v === ativo}" onclick="escolherVisaoLog('${v}')">${escLog(t)}</button>`).join('')
 }
 
 function escolherVisaoLog(valor) {
-    if (valor === 'NOTAS') return telaNotasDespachoLog()
     return abrirAbaLogistica(valor)
 }
 
@@ -151,6 +150,7 @@ function colunasLogistica(aba) {
 function barraEnviosLog() {
     return `
         <button type="button" onclick="formularioEnvioLogistica()">${iconeFin('incluir')} Novo envio</button>
+        <button type="button" onclick="painelNotasSemEnvio()" title="NFs de venda e remessa recentes ainda sem envio">${iconeFin('alerta')} NFs sem envio <b class="log-selo" data-pendentes-log${estadoLogistica.pendentes ? '' : ' hidden'}>${estadoLogistica.pendentes || ''}</b></button>
         <button type="button" onclick="painelRequisicoesSemEnvio()" title="Requisições paradas sem envio ligado">${iconeFin('ver')} Requisições sem envio</button>
         <button type="button" onclick="atualizarRastreiosLogistica()" title="Consulta agora nos Correios os envios ainda não entregues">${iconeFin('repetir')} Atualizar rastreios</button>
         <button type="button" onclick="baixarExcelLogistica()" title="Mesmo layout da planilha, com os filtros aplicados">${iconeFin('excel')} Excel</button>`
@@ -159,7 +159,6 @@ function barraEnviosLog() {
 async function abrirAbaLogistica(aba) {
     if (!ABAS_LOGISTICA[aba]) return
     estadoLogistica.aba = aba
-    estadoLogistica.visao = 'envios'
     estadoLogistica.totaisEnvios = null
     const { area, barra, painel } = janelaLogistica()
     desenharSeletorLog()
@@ -269,7 +268,7 @@ function painelEnviosLog(t = estadoLogistica.totaisEnvios) {
 async function totaisEnviosLog() {
     const ctrl = controles.logistica
     const painel = document.querySelector('[data-painel-log]')
-    if (!ctrl || !painel || estadoLogistica.visao !== 'envios') return
+    if (!ctrl || !painel || !document.querySelector('.log-tela')) return
     const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
     try {
         const [frete, valor, situacoes] = await Promise.all([
@@ -283,7 +282,7 @@ async function totaisEnviosLog() {
         console.error('[LOGÍSTICA totais]', err)
         estadoLogistica.totaisEnvios = { frete: null, valor: null, qtd: 0 }
     }
-    if (estadoLogistica.visao === 'envios') painel.innerHTML = painelEnviosLog()
+    painel.innerHTML = painelEnviosLog()
 }
 
 // Clique numa situação da bandeja: a coluna Situação passa a filtrar só ela (de novo no mesmo, tira o filtro).
@@ -298,13 +297,18 @@ async function filtrarSituacaoLog(situacao) {
     await paginacao('logistica')
 }
 
-// Selo do painel das NFs: vendas dos últimos 30 dias sem envio. Com as NFs abertas, recarrega a lista.
+// Selo do botão "NFs sem envio": vendas e remessas dos últimos 30 dias ainda sem envio.
 function atualizarSeloPendentesLog(notas = []) {
-    estadoLogistica.pendentes = notas.filter(x => x.tipo === 'V').length
+    estadoLogistica.pendentes = notas.length
+    const alvo = document.querySelector('[data-pendentes-log]')
+    if (alvo) {
+        alvo.textContent = notas.length >= 300 ? '300+' : notas.length
+        alvo.hidden = !notas.length
+    }
 }
 
 async function contarPendentesLogistica() {
-    if (estadoLogistica.visao === 'notas' && document.querySelector('[data-notas-log]')) return carregarNotasDespachoLog()
+    atualizarTelaInicialLog()
     try {
         const { notas } = await apiLogistica('notas-pendentes', { dias: 30 })
         atualizarSeloPendentesLog(notas)
@@ -789,6 +793,7 @@ async function formularioEnvioLogistica(id = null, inicial = null) {
         // Salvar por último: fica no canto direito do rodapé.
         const botoes = [
             ...(id ? [{ texto: 'Excluir', img: 'cancel', funcao: `excluirEnvioLogistica('${escLog(id)}')` }] : []),
+            ...(!id && inicial?.nota_id ? [{ texto: 'Não vai ser enviada', img: 'cancel', funcao: `naoEnviarNotaLog('${escLog(inicial.nota_id)}')` }] : []),
             { texto: 'Editar manualmente', img: 'editar', funcao: 'editarManualmenteLog()' },
             { texto: 'Salvar', img: 'concluido', funcao: `salvarEnvioLogistica('${escLog(id || '')}')` }
         ]
@@ -1791,225 +1796,180 @@ async function atualizarRastreiosLogistica() {
     }
 }
 
-// ---------------------------------------------------------------- NFs a despachar (tela inicial)
-// Tela inicial do Controle Logístico (30/11/2026, no lugar do popup "NFs sem envio"): notas de venda emitidas
-// (GCS e Omie) que ainda não têm envio nem foram ignoradas. A logística clica na nota e decide: criar o envio
-// (formulário já com a NF) ou ignorar (entrega em mãos, retirada, técnico levou). A Jamef só manda o CT-e
-// depois: quando ele chega, o envio nasce sozinho e a nota sai daqui. Remessa entra pelo filtro de tipo.
-// Dados: /logistica/notas-pendentes (vendas e remessas; o filtro de tipo e a busca são feitos aqui).
+// ---------------------------------------------------------------- NFs sem envio
 
-Object.assign(estadoLogistica, { notasDias: 30, notasTipo: 'venda', notasBusca: '', notasPendentes: [] })
+// Balão "NFs a despachar" da tela inicial (js/central_chamados.js, tipo 'despacho', 30/11/2026): abre direto o
+// formulário do envio já com a NF. No formulário, "Não vai ser enviada" tira a nota da lista e do balão.
+const notaParaEnvioLog = n => ({
+    data_saida: hojeLog(), nota_id: n.nota_id, nf: n.nf, app: n.app, valor_nota: n.valor_nota, tipo: n.tipo,
+    cliente: n.cliente, loja: n.loja, uf: n.uf, orcamento: n.orcamento, material: n.material
+})
 
-const diasDesdeLog = iso => iso
-    ? Math.max(0, Math.round((new Date(`${hojeLog()}T12:00:00`) - new Date(`${iso}T12:00:00`)) / 86400000))
-    : null
-
-// Cartão do bloco "NFs a despachar" da tela inicial (js/central_chamados.js, tipo 'despacho'): abre a tela
-// e já a decisão da nota (criar envio | ignorar). Nota que já saiu da lista: fica só a tela.
 async function abrirNotaADespacharLog(notaId) {
-    estadoLogistica.notasTipo = 'venda'
-    estadoLogistica.notasDias = 30
-    await telaNotasDespachoLog()
-    const i = (estadoLogistica.notasPendentes || []).findIndex(n => String(n.nota_id) === String(notaId))
-    if (i >= 0) decidirNotaLog(i)
-}
-
-// Menu "NFs sem Envio" (esquema_botoes) e o botão da barra dos envios abrem a mesma tela.
-function painelNotasSemEnvio() {
-    return telaNotasDespachoLog()
-}
-
-// Na janela do Controle Logístico (layout financeiro): tabela das notas no meio, busca/tipo/período e
-// indicadores na bandeja da direita, ações dos marcados na barra do topo.
-async function telaNotasDespachoLog() {
-    estadoLogistica.visao = 'notas'
-    delete controles.logistica
-    const { area, barra, painel } = janelaLogistica()
-    desenharSeletorLog()
-    barra.innerHTML = `
-        <button type="button" data-lote-log disabled onclick="criarEnviosMarcadosLog()" title="Um envio por NF marcada">${iconeFin('incluir')} Criar envios</button>
-        <button type="button" data-lote-log disabled onclick="ignorarNotasLog()" title="NFs marcadas que não vão gerar envio">${iconeFin('cancelar')} Ignorar</button>
-        <button type="button" onclick="formularioEnvioLogistica()">${iconeFin('incluir')} Novo envio</button>
-        <button type="button" onclick="carregarNotasDespachoLog()">${iconeFin('repetir')} Atualizar</button>`
-    area.innerHTML = `
-        <div class="log-notas">
-            <div class="log-notas-tabela" data-notas-log><p class="fin-vazio log-notas-vazio">Carregando…</p></div>
-            <div class="fin-rodape" data-rodape-notas-log></div>
-        </div>`
-    painel.innerHTML = painelNotasLog()
-    await carregarNotasDespachoLog()
-}
-
-function painelNotasLog() {
-    const chave = (lista, atual, funcao) => `<div class="fluxo-chave-empresa" role="group">${lista.map(([v, t]) => `
-        <button type="button" class="${String(v) === String(atual) ? 'ativo' : ''}" aria-pressed="${String(v) === String(atual)}" onclick="${funcao}('${v}')">${t}</button>`).join('')}</div>`
-    return `
-        <div class="fin-painel-cabeca" title="Notas emitidas que ainda não têm envio">
-            <span class="fin-avatar">NF</span>
-            <div class="fin-painel-texto"><b>NFs a despachar</b><small>Clique na nota para criar o envio ou ignorar.</small></div>
-        </div>
-        <div class="log-painel-extra">
-            <input type="search" class="log-painel-busca" placeholder="Buscar NF, loja, departamento, material" value="${escLog(estadoLogistica.notasBusca)}"
-                oninput="estadoLogistica.notasBusca = this.value; desenharNotasDespachoLog()">
-            <div class="log-painel-grupo"><small>Tipo</small>${chave([['venda', 'Só vendas'], ['todas', 'Com remessas']], estadoLogistica.notasTipo, 'trocarTipoNotasLog')}</div>
-            <div class="log-painel-grupo"><small>Emitidas nos últimos</small>${chave([[7, '7 d'], [15, '15 d'], [30, '30 d'], [60, '60 d'], [90, '90 d']], estadoLogistica.notasDias, 'trocarDiasNotasLog')}</div>
-            <div class="cf-infos" data-ind-notas-log></div>
-            <div data-marcadas-notas-log></div>
-            <p class="log-painel-dica">Envio pela Jamef nasce sozinho quando o CT-e chega, e a nota sai desta lista.</p>
-        </div>`
-}
-
-function trocarTipoNotasLog(tipo) {
-    estadoLogistica.notasTipo = tipo
-    document.querySelector('[data-painel-log]').innerHTML = painelNotasLog()
-    desenharNotasDespachoLog()
-}
-
-function trocarDiasNotasLog(dias) {
-    estadoLogistica.notasDias = Number(dias)
-    document.querySelector('[data-painel-log]').innerHTML = painelNotasLog()
-    carregarNotasDespachoLog()
-}
-
-async function carregarNotasDespachoLog() {
-    if (!document.querySelector('[data-notas-log]')) return
+    overlayAguarde()
     try {
-        const { notas } = await apiLogistica('notas-pendentes', { dias: estadoLogistica.notasDias })
-        estadoLogistica.notasPendentes = notas || []
-        if (estadoLogistica.notasDias === 30) atualizarSeloPendentesLog(estadoLogistica.notasPendentes)
-        desenharNotasDespachoLog()
+        const { notas = [] } = await apiLogistica('notas-pendentes', { dias: 90 })
+        const nota = notas.find(n => String(n.nota_id) === String(notaId))
+        removerOverlay()
+        if (!nota) {
+            atualizarTelaInicialLog()
+            return popup({ mensagem: 'Esta NF já tem envio ou foi marcada como não enviada.' })
+        }
+        formularioEnvioLogistica(null, notaParaEnvioLog(nota))
     } catch (err) {
-        const lista = document.querySelector('[data-notas-log]')
-        if (lista) lista.innerHTML = `<p class="fin-vazio log-notas-vazio">Falha ao buscar as NFs: ${escLog(err.message)}</p>`
+        removerOverlay()
+        popup({ mensagem: escLog(err.message) })
     }
 }
 
-function notasDespachoFiltradasLog() {
-    const termo = String(estadoLogistica.notasBusca || '').trim().toLowerCase()
-    return (estadoLogistica.notasPendentes || [])
-        .map((n, i) => ({ ...n, i }))
-        .filter(n => estadoLogistica.notasTipo === 'todas' || n.tipo === 'V')
-        .filter(n => !termo || [n.nf, n.loja, n.cliente_nota, n.orcamento, n.material, n.app, n.uf]
-            .some(v => String(v || '').toLowerCase().includes(termo)))
-}
-
-function desenharNotasDespachoLog() {
-    const alvo = document.querySelector('[data-notas-log]')
-    if (!alvo) return
-    const lista = notasDespachoFiltradasLog()
-    const milhar = n => Number(n || 0).toLocaleString('pt-BR')
-
-    const valor = lista.reduce((s, n) => s + (Number(n.valor_nota) || 0), 0)
-    const hoje = lista.filter(n => diasDesdeLog(n.emissao_iso) === 0).length
-    const paradas = lista.filter(n => diasDesdeLog(n.emissao_iso) > 3).length
-    const semDep = lista.filter(n => !n.orcamento).length
-    const ind = document.querySelector('[data-ind-notas-log]')
-    if (ind) ind.innerHTML = `
-        <div class="cf-info"><small>Notas sem envio</small><b>${milhar(lista.length)}</b></div>
-        <div class="cf-info"><small>Valor das notas</small><b>${dinheiro(valor)}</b></div>
-        <div class="cf-info"><small>Emitidas hoje</small><b>${milhar(hoje)}</b></div>
-        <div class="cf-info ${paradas ? 'cf-falta' : ''}"><small>Emitidas há mais de 3 dias</small><b>${milhar(paradas)}</b></div>
-        ${semDep ? `<div class="cf-info"><small>Sem departamento</small><b>${milhar(semDep)}</b></div>` : ''}`
-
-    const texto = (valor, dica = valor) => `<td class="fin-obs"><span class="fin-obs-txt" title="${escLog(dica)}">${escLog(valor)}</span></td>`
-    const linhas = lista.map(n => {
-        const dias = diasDesdeLog(n.emissao_iso)
-        return `
-            <tr class="fin-linha" tabindex="0" onclick="decidirNotaLog(${n.i})" onkeydown="if (event.key === 'Enter') decidirNotaLog(${n.i})">
-                <td class="fin-col-marcar" onclick="event.stopPropagation()">
-                    <input type="checkbox" class="fin-marcar log-sel-nf" value="${n.i}" onchange="contarMarcadasLog()"></td>
-                <td><span class="log-link" onclick="event.stopPropagation(); abrirDanfeLog('${escLog(n.nota_id)}')" title="Abrir DANFE">${escLog(n.nf)}</span></td>
-                <td>${n.tipo === 'R' ? 'Remessa' : 'Venda'}</td>
-                <td>${escLog(n.app)}</td>
-                <td>${n.origem === 'GCS' ? 'GCS' : 'Omie'}</td>
-                <td>${escLog(n.emissao)}</td>
-                <td class="log-num ${dias > 3 ? 'log-parada' : ''}">${dias === null ? '' : dias}</td>
-                ${texto(n.loja || n.cliente_nota || '')}
-                <td class="log-centro">${escLog(n.uf || '')}</td>
-                ${texto(n.orcamento || '')}
-                ${texto(materialEmLinhaLog(n.material), n.material)}
-                <td class="log-num">${dinheiro(n.valor_nota || 0)}</td>
-            </tr>`
-    }).join('')
-
-    alvo.innerHTML = lista.length ? `
-        <table class="log-tabela">
-            <thead><tr>
-                <th class="fin-col-marcar"><input type="checkbox" class="fin-marcar" title="Marcar todas da lista"
-                    onchange="document.querySelectorAll('[data-notas-log] .log-sel-nf').forEach(c => c.checked = this.checked); contarMarcadasLog()"></th>
-                <th>NF</th><th>Tipo</th><th>Empresa</th><th>Emitida pelo</th><th>Emissão</th><th class="log-num" title="Dias desde a emissão">Dias</th>
-                <th>Loja</th><th class="log-centro">UF</th><th>Departamento</th><th>Material</th><th class="log-num">Valor</th>
-            </tr></thead>
-            <tbody>${linhas}</tbody>
-        </table>`
-        : `<p class="fin-vazio log-notas-vazio">${estadoLogistica.notasPendentes.length ? 'Nenhuma nota com esse filtro.' : 'Nenhuma nota esperando envio no período.'}</p>`
-
-    const rodape = document.querySelector('[data-rodape-notas-log]')
-    if (rodape) rodape.innerHTML = `<span class="fin-rodape-info"><span>${milhar(lista.length)} nota${lista.length === 1 ? '' : 's'} sem envio</span></span>`
-    contarMarcadasLog()
-}
-
-function notasMarcadasLog() {
-    const notas = estadoLogistica.notasPendentes || []
-    return [...document.querySelectorAll('[data-notas-log] .log-sel-nf:checked')].map(c => notas[Number(c.value)]).filter(Boolean)
-}
-
-// Marcadas: liga os botões da barra e mostra o resumo na bandeja.
-function contarMarcadasLog() {
-    const marcadas = notasMarcadasLog()
-    document.querySelectorAll('[data-lote-log]').forEach(b => b.disabled = !marcadas.length)
-    const alvo = document.querySelector('[data-marcadas-notas-log]')
-    if (!alvo) return
-    const n = marcadas.length
-    alvo.innerHTML = n ? `
-        <hr>
-        <div class="cf-infos">
-            <div class="cf-info"><small>${n} nota${n > 1 ? 's' : ''} marcada${n > 1 ? 's' : ''}</small><b>${dinheiro(marcadas.reduce((s, x) => s + (Number(x.valor_nota) || 0), 0))}</b></div>
-        </div>
-        <button type="button" class="fin-acao" onclick="criarEnviosMarcadosLog()">${iconeFin('incluir')}<span>Criar envios</span></button>
-        <button type="button" class="fin-acao" onclick="ignorarNotasLog()">${iconeFin('cancelar')}<span>Ignorar</span></button>` : ''
-}
-
-// Clique na nota: dados da NF e a decisão (criar envio | ignorar).
-function decidirNotaLog(i) {
-    const n = (estadoLogistica.notasPendentes || [])[i]
-    if (!n) return
-    const dias = diasDesdeLog(n.emissao_iso)
-    const linha = (rotulo, valor) => `<div><span>${rotulo}</span><b>${valor || '—'}</b></div>`
-    popup({
-        titulo: `NF ${escLog(n.nf)}${n.tipo === 'R' ? ' · Remessa' : ''}`,
-        elemento: `
-            <div class="log-decisao">
-                <div class="log-decisao-grade">
-                    ${linha('Empresa', `${escLog(n.app)} · emitida pelo ${n.origem === 'GCS' ? 'GCS' : 'Omie'}`)}
-                    ${linha('Emissão', `${escLog(n.emissao)}${dias ? ` (há ${dias} dia${dias > 1 ? 's' : ''})` : ''}`)}
-                    ${linha('Loja', escLog(n.loja || n.cliente_nota || ''))}
-                    ${linha('UF', escLog(n.uf || ''))}
-                    ${linha('Departamento', escLog(n.orcamento || ''))}
-                    ${linha('Valor', dinheiro(n.valor_nota || 0))}
-                </div>
-                <div class="log-decisao-material"><span>Material</span><div>${escLog(n.material || '').replace(/\n/g, '<br>') || '—'}</div></div>
-                <p class="log-dica">Vai ser enviada? <b>Criar envio</b> abre o formulário com a NF já preenchida (escolha a aba e o método lá). Não vai (entrega em mãos, retirada)? <b>Ignorar</b> tira a nota da lista.</p>
-            </div>`,
-        botoes: [
-            { texto: 'Ver DANFE', img: 'pdf', funcao: `abrirDanfeLog('${escLog(n.nota_id)}')` },
-            { texto: 'Ignorar', img: 'cancel', funcao: `ignorarNotasLog([${i}])` },
-            { texto: 'Criar envio', img: 'concluido', funcao: `criarEnvioDaNotaLog(${i})` }
-        ]
+async function naoEnviarNotaLog(notaId) {
+    const confirmado = await confirmarPopup({
+        titulo: 'Não vai ser enviada',
+        mensagem: 'Esta NF não gera envio (entrega em mãos, retirada, técnico levou)? Ela sai das NFs sem envio e do balão da tela inicial.',
+        textoConfirmar: 'Confirmar'
     })
+    if (!confirmado) return
+    try {
+        await apiLogistica('ignorar', { notas: [notaId] })
+        removerPopup(formLog()?.closest('.popup')?.id)
+        popup({ mensagem: 'NF marcada como não enviada.', imagem: 'imagens/concluido.png', tempo: 3 })
+        contarPendentesLogistica()
+    } catch (err) {
+        popup({ mensagem: escLog(err.message) })
+    }
 }
 
-function fecharDecisaoLog() {
-    const aberta = document.querySelector('.log-decisao')?.closest('.popup')
-    if (aberta) removerPopup(aberta.id)
+// Tela inicial aberta: os balões se refazem (a NF que ganhou envio ou foi marcada sai do bloco).
+function atualizarTelaInicialLog() {
+    if (document.querySelector('.planoFundo .b-painel') && typeof criarElementosIniciais === 'function') criarElementosIniciais()
 }
 
-function criarEnvioDaNotaLog(i) {
+
+async function painelNotasSemEnvio(dias = 30) {
+    overlayAguarde()
+    try {
+        const { notas } = await apiLogistica('notas-pendentes', { dias })
+        estadoLogistica.notasPendentes = notas
+        if (Number(dias) === 30) {
+            estadoLogistica.pendentes = notas.length
+            const alvo = document.querySelector('[data-pendentes-log]')
+            if (alvo) {
+                alvo.textContent = notas.length >= 300 ? '300+' : notas.length
+                alvo.hidden = !notas.length
+            }
+        }
+
+        const abas = Object.fromEntries(Object.entries(ABAS_LOGISTICA).filter(([k]) => k !== 'TODOS').map(([k, v]) => [k, v.titulo]))
+        const linhas = notas.map((n, i) => `
+            <tr>
+                <td><input type="checkbox" class="log-sel-nf" value="${i}"></td>
+                <td><span class="log-link" onclick="abrirDanfeLog('${escLog(n.nota_id)}')">${escLog(n.nf)}</span></td>
+                <td>${escLog(n.app)}${n.origem === 'GCS' ? ' <small>· GCS</small>' : ''}</td>
+                <td>${escLog(n.emissao)}</td>
+                <td title="${escLog(n.categoria_nota)}">${escLog(n.tipo)}</td>
+                <td>${dinheiro(n.valor_nota || 0)}</td>
+                <td class="log-loja">${escLog(n.loja)}</td>
+                <td>${escLog(n.uf)}</td>
+                <td>${escLog(n.orcamento || '')}</td>
+                <td><div class="log-material" title="${escLog(n.material)}">${escLog(n.material).replace(/\n/g, '<br>')}</div></td>
+                <td><button type="button" class="log-mini" onclick="lancarNotaNoFormularioLog(${i})">Abrir</button></td>
+            </tr>`).join('')
+
+        popup({
+            titulo: 'NFs sem envio',
+            elemento: `
+                <div class="log-pendentes">
+                    <div class="log-pendentes-topo">
+                        ${selectLog({ rotulo: 'Período', nome: 'log_dias', valor: dias, opcoes: { 7: 'Últimos 7 dias', 15: 'Últimos 15 dias', 30: 'Últimos 30 dias', 60: 'Últimos 60 dias', 90: 'Últimos 90 dias' }, extra: 'onchange="removerPopup(this.closest(\'.popup\').id); painelNotasSemEnvio(this.value)"' })}
+                        ${selectLog({ rotulo: 'Lançar na aba', nome: 'log_aba', valor: estadoLogistica.aba === 'TODOS' ? 'CORREIOS' : estadoLogistica.aba, opcoes: abas })}
+                        ${campoLog({ rotulo: 'Método', nome: 'log_metodo', valor: 'PAC', extra: 'list="log-metodos-pend" style="text-transform: uppercase;"' })}
+                        ${campoLog({ rotulo: 'Data de saída', nome: 'log_saida', valor: hojeLog(), tipo: 'date' })}
+                        <datalist id="log-metodos-pend">${[...new Set(Object.values(ABAS_LOGISTICA).flatMap(a => a.metodos || []))].map(m => `<option value="${escLog(m)}">`).join('')}</datalist>
+                    </div>
+                    <p class="log-dica">Notas de venda e remessa emitidas no período que ainda não têm envio. Marque e lance em lote (o rastreio e o frete entram depois, no envio), ou use <b>Abrir</b> para lançar uma com todos os dados. NFs que não vão ser enviadas (entrega em mãos, retirada) podem ser <b>ignoradas</b>.</p>
+                    ${notas.length ? `
+                    <div class="log-pendentes-tabela">
+                        <table class="tabela">
+                            <thead><tr>
+                                <th><input type="checkbox" onchange="document.querySelectorAll('.log-sel-nf').forEach(c => c.checked = this.checked)"></th>
+                                <th>NF</th><th>Emp.</th><th>Emissão</th><th>Tipo</th><th>Valor</th><th>Loja</th><th>UF</th><th>Departamento</th><th>Material</th><th></th>
+                            </tr></thead>
+                            <tbody>${linhas}</tbody>
+                        </table>
+                    </div>` : '<p class="log-dica"><b>Nenhuma NF pendente no período.</b></p>'}
+                </div>`,
+            botoes: notas.length ? [
+                { texto: 'Lançar selecionadas', img: 'concluido', funcao: 'importarNotasLogistica()' },
+                { texto: 'Ignorar selecionadas', img: 'cancel', funcao: 'ignorarNotasLogistica()' }
+            ] : []
+        })
+    } catch (err) {
+        popup({ mensagem: `Falha ao buscar as NFs: ${escLog(err.message)}` })
+    }
+}
+
+function notasSelecionadasLog() {
+    const notas = estadoLogistica.notasPendentes || []
+    return [...document.querySelectorAll('.log-sel-nf:checked')].map(c => notas[Number(c.value)]).filter(Boolean)
+}
+
+async function importarNotasLogistica() {
+    const selecionadas = notasSelecionadasLog()
+    if (!selecionadas.length) return popup({ mensagem: 'Marque pelo menos uma NF.' })
+    const painel = document.querySelector('.log-pendentes')
+    const val = nome => painel.querySelector(`[name="${nome}"]`)?.value?.trim() || ''
+
+    overlayAguarde()
+    try {
+        const { criados, ignorados } = await apiLogistica('importar', {
+            notas: selecionadas.map(n => n.nota_id),
+            categoria: val('log_aba'),
+            metodo: val('log_metodo').toUpperCase(),
+            data_saida: val('log_saida')
+        })
+        removerPopup(painel.closest('.popup')?.id)
+        popup({
+            mensagem: `${criados} envio(s) lançado(s)${ignorados ? ` (${ignorados} já tinham envio)` : ''}. Complete rastreio e frete em cada um.`,
+            imagem: 'imagens/concluido.png',
+            tempo: 5
+        })
+        if (val('log_aba') !== estadoLogistica.aba && estadoLogistica.aba !== 'TODOS' && document.querySelector('.log-tela'))
+            abrirAbaLogistica(val('log_aba'))
+        contarPendentesLogistica()
+    } catch (err) {
+        popup({ mensagem: escLog(err.message) })
+    }
+}
+
+async function ignorarNotasLogistica() {
+    const selecionadas = notasSelecionadasLog()
+    if (!selecionadas.length) return popup({ mensagem: 'Marque pelo menos uma NF.' })
+    const confirmado = await confirmarPopup({
+        titulo: 'Ignorar NFs',
+        mensagem: `Tirar ${selecionadas.length} NF(s) da lista? Use para notas que não geram envio (entrega em mãos, retirada).`,
+        textoConfirmar: 'Ignorar'
+    })
+    if (!confirmado) return
+    const painel = document.querySelector('.log-pendentes')
+    const dias = painel?.querySelector('[name="log_dias"]')?.value || 30
+    try {
+        await apiLogistica('ignorar', { notas: selecionadas.map(n => n.nota_id) })
+        removerPopup(painel?.closest('.popup')?.id)
+        painelNotasSemEnvio(dias)
+    } catch (err) {
+        popup({ mensagem: escLog(err.message) })
+    }
+}
+
+function lancarNotaNoFormularioLog(i) {
     const n = (estadoLogistica.notasPendentes || [])[i]
     if (!n) return
-    fecharDecisaoLog()
+    const painel = document.querySelector('.log-pendentes')
+    const val = nome => painel?.querySelector(`[name="${nome}"]`)?.value?.trim() || ''
     formularioEnvioLogistica(null, {
-        data_saida: hojeLog(),
+        categoria: val('log_aba') || 'CORREIOS',
+        metodo: val('log_metodo').toUpperCase(),
+        data_saida: val('log_saida') || hojeLog(),
         nota_id: n.nota_id,
         nf: n.nf,
         app: n.app,
@@ -2021,76 +1981,6 @@ function criarEnvioDaNotaLog(i) {
         orcamento: n.orcamento,
         material: n.material
     })
-}
-
-// indices = posições em notasPendentes (decisão de uma nota); sem eles, as marcadas na lista.
-async function ignorarNotasLog(indices = null) {
-    const notas = indices ? indices.map(i => estadoLogistica.notasPendentes[i]).filter(Boolean) : notasMarcadasLog()
-    if (!notas.length) return popup({ mensagem: 'Marque pelo menos uma NF.' })
-    const confirmado = await confirmarPopup({
-        titulo: 'Ignorar NF',
-        mensagem: notas.length === 1
-            ? `A NF ${escLog(notas[0].nf)} não vai gerar envio (entrega em mãos, retirada)? Ela sai da lista.`
-            : `As ${notas.length} NFs marcadas não vão gerar envio (entrega em mãos, retirada)? Elas saem da lista.`,
-        textoConfirmar: 'Ignorar'
-    })
-    if (!confirmado) return
-    try {
-        await apiLogistica('ignorar', { notas: notas.map(n => n.nota_id) })
-        fecharDecisaoLog()
-        popup({ mensagem: notas.length === 1 ? `NF ${escLog(notas[0].nf)} ignorada.` : `${notas.length} NFs ignoradas.`, imagem: 'imagens/concluido.png', tempo: 3 })
-        carregarNotasDespachoLog()
-    } catch (err) {
-        popup({ mensagem: escLog(err.message) })
-    }
-}
-
-// Marcadas → um envio por NF na aba/método escolhidos (rastreio e frete entram depois, em cada envio).
-function criarEnviosMarcadosLog() {
-    const notas = notasMarcadasLog()
-    if (!notas.length) return popup({ mensagem: 'Marque pelo menos uma NF.' })
-    const abas = Object.fromEntries(Object.entries(ABAS_LOGISTICA).filter(([k]) => k !== 'TODOS').map(([k, v]) => [k, v.titulo]))
-    popup({
-        titulo: `Criar ${notas.length} envio${notas.length > 1 ? 's' : ''}`,
-        elemento: `
-            <div class="log-pendentes log-lote-envios">
-                <div class="log-pendentes-topo">
-                    ${selectLog({ rotulo: 'Aba', nome: 'log_aba', valor: estadoLogistica.aba === 'TODOS' ? 'CORREIOS' : estadoLogistica.aba, opcoes: abas })}
-                    ${campoLog({ rotulo: 'Método', nome: 'log_metodo', valor: '', extra: 'list="log-metodos-lote" style="text-transform: uppercase;"' })}
-                    ${campoLog({ rotulo: 'Data de saída', nome: 'log_saida', valor: hojeLog(), tipo: 'date' })}
-                    <datalist id="log-metodos-lote">${[...new Set(Object.values(ABAS_LOGISTICA).flatMap(a => a.metodos || []))].map(m => `<option value="${escLog(m)}">`).join('')}</datalist>
-                </div>
-                <p class="log-dica">Um envio por NF, em <b>Aguardando envio</b>. Rastreio, volumes e frete entram depois, em cada envio.</p>
-            </div>`,
-        botoes: [{ texto: 'Criar envios', img: 'concluido', funcao: 'confirmarEnviosMarcadosLog()' }]
-    })
-}
-
-async function confirmarEnviosMarcadosLog() {
-    const painel = document.querySelector('.log-lote-envios')
-    const notas = notasMarcadasLog()
-    if (!painel || !notas.length) return
-    const val = nome => painel.querySelector(`[name="${nome}"]`)?.value?.trim() || ''
-    overlayAguarde()
-    try {
-        const { criados, ignorados } = await apiLogistica('importar', {
-            notas: notas.map(n => n.nota_id),
-            categoria: val('log_aba'),
-            metodo: val('log_metodo').toUpperCase(),
-            data_saida: val('log_saida')
-        })
-        removerOverlay()
-        removerPopup(painel.closest('.popup')?.id)
-        popup({
-            mensagem: `${criados} envio(s) criado(s)${ignorados ? ` (${ignorados} já tinham envio)` : ''}. Complete rastreio e frete em cada um.`,
-            imagem: 'imagens/concluido.png',
-            tempo: 5
-        })
-        carregarNotasDespachoLog()
-    } catch (err) {
-        removerOverlay()
-        popup({ mensagem: escLog(err.message) })
-    }
 }
 
 // ---------------------------------------------------------------- Excel (mesmo layout da planilha)

@@ -1237,72 +1237,14 @@ textarea.log-input {
 .log-area { padding: 8px 12px 12px; min-height: 0; }
 .log-tela .log-num { text-align: right; font-variant-numeric: tabular-nums; }
 .log-tela .log-centro { text-align: center; }
-.log-tela .log-parada { color: #c2410c; font-weight: 600; }
+.log-tela .fin-barra .log-selo { display: inline-block; min-width: 18px; margin-left: 2px; padding: 0 5px; font-size: 11px; color: #fff; text-align: center; background: #d97706; border-radius: 999px; }
+.log-tela .fin-barra .log-selo[hidden] { display: none; }
 
-/* NFs a despachar: tabela própria (lista vem inteira do servidor, sem paginação). */
-.log-notas { display: flex; flex-direction: column; height: 100%; min-height: 0; border: 1px solid var(--fin-borda, #dfe7e2); border-radius: 8px; overflow: hidden; background: #fff; }
-.log-notas-tabela { flex: 1; min-height: 0; overflow: auto; }
-.log-tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; color: #1a241e; }
-.log-tabela th { position: sticky; top: 0; z-index: 1; padding: 8px; text-align: left; white-space: nowrap; font-weight: 600; color: #1f2a24; background: #f3f7f5; border-bottom: 1px solid #dde7e1; }
-.log-tabela td { padding: 6px 8px; white-space: nowrap; background: #fff; border-bottom: 1px solid #eef2ef; }
-.log-tabela td.fin-obs { max-width: 260px; overflow: hidden; }
-.log-tabela td.fin-obs > .fin-obs-txt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.log-tabela tr.fin-linha { cursor: pointer; }
-.log-tabela tr.fin-linha:hover td,
-.log-tabela tr.fin-linha:focus-visible td { background: #f1f7f3; outline: none; }
-.log-tabela .fin-col-marcar { width: 1.6rem; padding-inline: 6px; text-align: center; }
-.log-notas-vazio { margin: 0; padding: 28px; text-align: center; }
-.log-notas .fin-rodape { border-top: 1px solid #eef2ef; }
-
-/* Bandeja: busca, chaves de tipo/período, indicadores e marcadas. Recolhida, só o ícone. */
+/* Bandeja dos envios: totais e situações. Recolhida, só o ícone. */
 .log-painel-extra { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .fin-corpo.recolhido .log-painel-extra { display: none; }
-.log-painel-busca { width: 100%; height: 32px; box-sizing: border-box; padding: 0 10px; font-size: 12.5px; border: 1px solid #cfdcd3; border-radius: 8px; background: #fff; }
-.log-painel-busca:focus { outline: none; border-color: #2f7d4f; box-shadow: 0 0 0 3px rgb(47 125 79 / 15%); }
-.log-painel-grupo { display: flex; flex-direction: column; gap: 4px; }
-.log-painel-grupo > small { font-size: 11px; color: #5d6d63; }
-.log-painel .fluxo-chave-empresa { display: flex; width: 100%; }
-.log-painel .fluxo-chave-empresa button { flex: 1; min-width: 0; padding: 0 4px; font-size: 12px; }
-.log-painel-dica { margin: 0; font-size: 11.5px; color: #66766c; }
 .log-painel-sits { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .log-painel-sit { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 4px; font: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
 .log-painel-sit:hover { background: #e8f1ec; }
 .log-painel-sit b { font-variant-numeric: tabular-nums; }
-
-.log-decisao {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: min(640px, 90vw);
-    padding: 12px;
-    text-align: left;
-}
-
-.log-decisao-grade {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 16px;
-}
-
-.log-decisao-grade span,
-.log-decisao-material > span {
-    display: block;
-    font-size: 11px;
-    color: #66766c;
-}
-
-.log-decisao-grade b {
-    font-size: 13.5px;
-    color: #16271d;
-}
-
-.log-decisao-material > div {
-    max-height: 30vh;
-    overflow: auto;
-    padding: 8px 10px;
-    font-size: 12.5px;
-    background: #f6f8f7;
-    border: 1px solid #e1e9e4;
-    border-radius: 8px;
-}
 
