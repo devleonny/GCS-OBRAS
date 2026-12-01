@@ -188,7 +188,12 @@ function carimbarVersaoSite() {
     const ler = staged ? lerIndexado : lerPasta
     const versaoNova = versaoSite(ler)
     const versaoBase = versaoSite(ler, { semCss: true })
-    const json = `${JSON.stringify({ versao: versaoNova, base: versaoBase, css: versoesCss() })}\n`
+    // Urgente (GCS_URGENTE=1 no commit): quem está com o GCS aberto recebe o aviso na hora, em vez de a versão entrar
+    // sozinha quando a pessoa parar. Rodar de novo na mesma versão mantém a marca.
+    let anterior = {}
+    try { anterior = JSON.parse((ler(ARQUIVO_VERSAO) || '{}').toString('utf8')) } catch { }
+    const urgente = process.env.GCS_URGENTE === '1' || (anterior.versao === versaoNova && anterior.urgente === true)
+    const json = `${JSON.stringify({ versao: versaoNova, base: versaoBase, ...(urgente ? { urgente: true } : {}), css: versoesCss() })}\n`
     const carimbarPagina = conteudo => conteudo
         .replace(VERSAO_PAGINA, `$1'${versaoNova}'`)
         .replace(VERSAO_BASE_PAGINA, `$1'${versaoBase}'`)

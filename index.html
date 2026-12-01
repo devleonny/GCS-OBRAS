@@ -209,6 +209,7 @@
     <script src="js/orcamentos_acompanhamento.js?v=a4207aed"></script>
     <script src="js/conciliacao.js?v=46588676"></script>
     <script src="js/assistente_gcs.js?v=173ee277"></script>
+    <script src="js/atualizacao_gcs.js?v=9c105586"></script>
 
     <script>
         if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -228,9 +229,9 @@
     <script>
 
         // Carimbado por scripts/versionar.js no commit; comparado com versao.json publicado.
-        const versaoAtual = 'e0136ea0'
+        const versaoAtual = '1d45d864'
         // Mesma versão sem os CSS: se só ela bate com a publicada, a mudança foi só de CSS.
-        const versaoBase = '3b1b006b'
+        const versaoBase = '2baf98ed'
         // Versão em uso: muda quando a página troca os CSS sozinha.
         let versaoCarregada = versaoAtual
         // Fechado pelo X ou por "Lembrar mais tarde", o aviso só volta depois de 30 min
@@ -253,9 +254,7 @@
 
         async function verificarVersao() {
 
-            const avisoAberto = () => document.querySelector('.aviso-versao')
-
-            if (avisoAberto() || location.protocol === 'file:' || Date.now() < versaoAdiadaAte)
+            if (location.protocol === 'file:')
                 return
 
             try {
@@ -263,9 +262,9 @@
                 if (!resposta.ok)
                     return
 
-                const { versao = null, base = null, css = null } = await resposta.json()
+                const { versao = null, base = null, css = null, urgente = false } = await resposta.json()
 
-                if (!versao || versao === String(versaoCarregada) || avisoAberto())
+                if (!versao || versao === String(versaoCarregada))
                     return
 
                 // Só CSS mudou: troca os arquivos na página aberta, sem aviso.
@@ -275,28 +274,37 @@
                     return
                 }
 
-                balaoNotificacao({
-                    imagem: 'imagens/atualizacao.png',
-                    texto: `
-                            <div class="aviso-versao">
-                                <strong>Nova versão disponível</strong>
-                                <span>Atualize para carregar as últimas melhorias.</span>
-                                <div class="aviso-versao-botoes">
-                                    <button type="button" class="aviso-versao-atualizar" onclick="atualizarVersao()">Atualizar agora</button>
-                                    <button type="button" class="aviso-versao-adiar" onclick="adiarAvisoVersao(this)">Lembrar mais tarde</button>
-                                </div>
-                            </div>
-                            `,
-                    tempo: 0 // Sempre
-                })
-                // O X do balão também adia.
-                const aviso = avisoAberto()?.closest('.popup-mensagem')
-                aviso?.querySelector('.popup-mensagem-fechar')
-                    ?.addEventListener('click', () => { versaoAdiadaAte = Date.now() + 30 * 60 * 1000 })
+                // Entra sozinha num momento seguro (js/atualizacao_gcs.js); o aviso fica para a urgente
+                // (GCS_URGENTE=1 no commit, scripts/versionar.js) e para quem passou 8 h sem uma brecha.
+                AtualizacaoGCS.avisar(versao, urgente === true)
             } catch {
                 // Sem rede: tenta no próximo ciclo.
             }
 
+        }
+
+        function mostrarAvisoVersao() {
+            if (document.querySelector('.aviso-versao') || Date.now() < versaoAdiadaAte)
+                return
+
+            balaoNotificacao({
+                imagem: 'imagens/atualizacao.png',
+                texto: `
+                        <div class="aviso-versao">
+                            <strong>Nova versão disponível</strong>
+                            <span>Atualize para carregar as últimas melhorias.</span>
+                            <div class="aviso-versao-botoes">
+                                <button type="button" class="aviso-versao-atualizar" onclick="atualizarVersao()">Atualizar agora</button>
+                                <button type="button" class="aviso-versao-adiar" onclick="adiarAvisoVersao(this)">Lembrar mais tarde</button>
+                            </div>
+                        </div>
+                        `,
+                tempo: 0 // Sempre
+            })
+            // O X do balão também adia.
+            const aviso = document.querySelector('.aviso-versao')?.closest('.popup-mensagem')
+            aviso?.querySelector('.popup-mensagem-fechar')
+                ?.addEventListener('click', () => { versaoAdiadaAte = Date.now() + 30 * 60 * 1000 })
         }
 
         // Troca cada <link> de CSS cuja versão mudou. O novo entra ao lado do antigo e o
@@ -328,6 +336,7 @@
             try {
                 await fetch(location.href, { cache: 'reload' })
             } catch { }
+            AtualizacaoGCS.guardarLugar()
             location.reload()
         }
 
