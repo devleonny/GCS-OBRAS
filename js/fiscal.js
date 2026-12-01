@@ -3281,8 +3281,66 @@ async function duplicarDocumentoFiscal(id) {
     else formularioEmissaoNFe(entrada)
 }
 
+// Nota emitida fora do kanban (01/12/2026): cartões de requisição abertos do mesmo destinatário/ORC (lojas de um
+// pedido em lote, remessas) só andam se a nota for ligada a eles. Pergunta de qual é; null = cancelou a emissão.
+function escolherCartaoNotaFis(cartoes, d) {
+    return new Promise(resolve => {
+        const chave = crypto.randomUUID()
+        const linha = (c, i) => `
+            <label style="display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0.6rem; border: 1px solid #ddd; border-radius: 6px; cursor: pointer;">
+                <input type="radio" name="cartao-${chave}" value="${escFis(c.id)}" ${i === 0 && cartoes.length === 1 ? 'checked' : ''} style="margin-top: 0.2rem;">
+                <span style="display: flex; flex-direction: column; gap: 0.1rem;">
+                    <b>${escFis(c.contrato || 'Sem orçamento')} · ${escFis(c.cliente || 'Cliente não informado')}</b>
+                    <small>${escFis(c.entrega_cidade || c.cidade || '')}${c.empresa ? ` · ${escFis(c.empresa)}` : ''} · ${c.etapa === 'requisicao' ? 'Requisição' : 'Separado'} · ${dinheiro(c.valor || 0)}</small>
+                </span>
+            </label>`
+        const id = popup({
+            titulo: 'De qual cartão é esta nota?', modal: true,
+            elemento: `
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; width: min(34rem, 86vw); text-align: left;">
+                    <span>Esta NF-e (${dinheiro(d.valor_total || 0)}, ${escFis(d.participante_nome || '')}) não saiu de um cartão do kanban.
+                        Escolha o cartão a que ela pertence: quando for autorizada, ele vai para Faturado.</span>
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 50vh; overflow: auto;">
+                        ${cartoes.map(linha).join('')}
+                        <label style="display: flex; gap: 0.6rem; align-items: center; padding: 0.5rem 0.6rem; border: 1px dashed #ccc; border-radius: 6px; cursor: pointer;">
+                            <input type="radio" name="cartao-${chave}" value=""> <span>Nenhum: a nota não é de cartão</span>
+                        </label>
+                    </div>
+                    <small id="aviso-${chave}" style="color: #b91c1c;"></small>
+                </div>`,
+            botoes: [
+                { id: `cancelar-${chave}`, texto: 'Cancelar', img: 'cancel' },
+                { id: `confirmar-${chave}`, texto: 'Continuar' }
+            ]
+        })
+        const observador = new MutationObserver(() => { if (!document.getElementById(id)) finalizar(null) })
+        function finalizar(valor) {
+            observador.disconnect()
+            removerPopup(id)
+            resolve(valor)
+        }
+        document.getElementById(`cancelar-${chave}`).addEventListener('click', () => finalizar(null), { once: true })
+        document.getElementById(`confirmar-${chave}`).addEventListener('click', () => {
+            const marcado = document.querySelector(`input[name="cartao-${chave}"]:checked`)
+            if (!marcado) {
+                document.getElementById(`aviso-${chave}`).textContent = 'Escolha um cartão ou "Nenhum".'
+                return
+            }
+            finalizar(marcado.value)
+        })
+        observador.observe(document.body, { childList: true })
+    })
+}
+
 async function emitirDocumentoFiscal(id) {
     const { documento: d } = await apiFiscal('documento', { id })
+    // Fora do kanban: ligar ao cartão da loja/requisição antes de emitir (gcs fluxo-itens/cartoes-para-nota).
+    let cartoes = [], escolhido = ''
+    try { cartoes = (await apiModuloFiscal('fluxo-itens/cartoes-para-nota', { fiscal_id: id }))?.cartoes || [] } catch (err) { console.error('cartoes-para-nota', err) }
+    if (cartoes.length) {
+        escolhido = await escolherCartaoNotaFis(cartoes, d)
+        if (escolhido == null) return
+    }
     const ok = await confirmarPopup({
         titulo: 'Emitir nota',
         mensagem: `${d.modelo === 'NFSE' ? 'NFS-e' : 'NF-e'} da <b>${escFis(d.app)}</b> para <b>${escFis(d.participante_nome)}</b>, ${dinheiro(d.valor_total || 0)}.<br>
@@ -3292,6 +3350,8 @@ async function emitirDocumentoFiscal(id) {
     if (!ok) return
     try {
         overlayAguarde()
+        // Só depois do "Emitir": cancelar a confirmação não mexe no cartão.
+        if (escolhido) await apiModuloFiscal('fluxo-itens/ligar-nota', { id: escolhido, fiscal_id: id })
         const r = await apiFiscal('emissao/emitir', { id })
         removerOverlay()
         if (r.avisos?.length) popup({ mensagem: r.avisos.map(escFis).join('<br>') })
