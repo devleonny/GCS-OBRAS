@@ -3882,7 +3882,7 @@ if (/^Win/i.test(navigator.platform)) {
 // na aba (ou clique direito no computador) abre "Juntar com…" e "Separar". Servidor: SCRIPTS/fluxos_unidos.js;
 // ao separar, o que veio da aba arrastada volta sozinho e o lançado depois da união fica, salvo o que for marcado.
 const podeUnirFluxos = () => !['cliente', 'técnico', 'novo', 'visitante'].includes(acesso?.permissao)
-const arrasteFluxo = { chamado: null, aba: null }
+const arrasteAbaFluxo = { chamado: null, aba: null }
 
 async function chamarFluxosUnidos(rota, corpo) {
     const { token } = JSON.parse(localStorage.getItem('acesso') || 'null') || {}
@@ -3909,8 +3909,8 @@ function nomeAbaFluxo(el) {
 function arrastarAbaFluxo(ev) {
     const a = abaFluxoDoElemento(ev.target)
     if (!a) return
-    arrasteFluxo.chamado = a.chamado
-    arrasteFluxo.aba = a.aba
+    arrasteAbaFluxo.chamado = a.chamado
+    arrasteAbaFluxo.aba = a.aba
     ev.dataTransfer.effectAllowed = 'move'
     ev.dataTransfer.setData('text/plain', a.aba)
     a.el.classList.add('arrastando')
@@ -3923,7 +3923,7 @@ function fimArrasteAbaFluxo() {
 
 function sobreAbaFluxo(ev) {
     const a = abaFluxoDoElemento(ev.target)
-    if (!a || a.chamado !== arrasteFluxo.chamado || a.aba === arrasteFluxo.aba) return
+    if (!a || a.chamado !== arrasteAbaFluxo.chamado || a.aba === arrasteAbaFluxo.aba) return
     ev.preventDefault()
     ev.dataTransfer.dropEffect = 'move'
     a.el.classList.add('alvo-uniao')
@@ -3937,9 +3937,9 @@ function saiuAbaFluxo(ev) {
 function soltarAbaFluxo(ev) {
     ev.preventDefault()
     const a = abaFluxoDoElemento(ev.target)
-    const { chamado, aba: origem } = arrasteFluxo
+    const { chamado, aba: origem } = arrasteAbaFluxo
     fimArrasteAbaFluxo()
-    arrasteFluxo.chamado = arrasteFluxo.aba = null
+    arrasteAbaFluxo.chamado = arrasteAbaFluxo.aba = null
     if (!a || a.chamado !== chamado || a.aba === origem) return
     confirmarUniaoFluxos(chamado, origem, a.aba)
 }
