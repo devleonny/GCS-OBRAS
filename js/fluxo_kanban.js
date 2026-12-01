@@ -1006,7 +1006,9 @@ function cartaoItemFluxo(c, parado, tempo) {
     const cancelada = c.nota_status === 'CANCELADA' && !antesDeFaturar
     // Verde só com nota (do GCS autorizada ou do Omie), em qualquer coluna; sem nota fica azul, mesmo
     // concluído direto (16/11/2026, a pedido).
-    const faturada = !cancelada && (c.nota_status === 'AUTORIZADA' || c.emissao_status === 'OK' || nfs.length > 0)
+    // Nota cancelada nunca conta como faturada: o emissao_status 'OK' da emissão antiga fica no cartão que voltou
+    // para Separado (ORC_6588, 01/12/2026).
+    const faturada = c.nota_status !== 'CANCELADA' && (c.nota_status === 'AUTORIZADA' || c.emissao_status === 'OK' || nfs.length > 0)
     // Nota recusada/denegada pela SEFAZ também é vermelha, mesmo emitida fora do arraste (tela do Fiscal) — 19/11/2026.
     const recusada = c.emissao_status === 'ERRO' || ['REJEITADA', 'DENEGADA'].includes(c.nota_status)
     const estado = recusada ? 'erro' : cancelada ? 'cancelada' : faturada ? 'faturada' : ''
