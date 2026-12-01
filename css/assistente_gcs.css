@@ -1,0 +1,42 @@
+/* Assistente GCS (js/assistente_gcs.js): painel à direita, abaixo dos popups. */
+.chatgcs-botao { border: 0; background: transparent; }
+
+.chatgcs {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 9990;
+    display: flex; flex-direction: column; width: min(460px, 100vw); height: 100dvh; box-sizing: border-box;
+    background: #fff; color: #222; border-left: 1px solid #cfd8d2; box-shadow: -6px 0 24px #0002;
+    font-size: 14px; text-align: left;
+}
+.chatgcs header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: #356443; color: #fff; }
+.chatgcs header select { flex: 1; min-width: 0; padding: 5px; border: 0; border-radius: 6px; }
+.chatgcs header button { padding: 5px 8px; border: 0; border-radius: 6px; background: #ffffff24; color: #fff; cursor: pointer; }
+.chatgcs header button[hidden] { display: none; }
+.chatgcs-mensagens { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow-y: auto; }
+.chatgcs-vazio { margin: auto; max-width: 300px; color: #66736b; text-align: center; line-height: 1.5; }
+.chatgcs-eu { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px; background: #e4f2dc; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chatgcs-ele { max-width: 100%; line-height: 1.45; overflow-wrap: anywhere; }
+.chatgcs-ele p { margin: 0 0 6px; }
+.chatgcs-ele ul { margin: 4px 0 8px; padding-left: 20px; }
+.chatgcs-ele em { color: #66736b; }
+.chatgcs-ele em.erro { color: #b12425; }
+.chatgcs-tabela { margin: 6px 0; overflow-x: auto; }
+.chatgcs-tabela table { border-collapse: collapse; font-size: 13px; }
+.chatgcs-tabela th, .chatgcs-tabela td { padding: 4px 8px; border: 1px solid #dfe5e1; white-space: nowrap; text-align: left; }
+.chatgcs-tabela th { background: #f0f5f1; }
+.chatgcs-excel { margin: 6px 0; padding: 8px 12px; border: 0; border-radius: 8px; background: #2f7d4f; color: #fff; cursor: pointer; }
+.chatgcs-proposta { margin-top: 8px; padding: 10px; border: 1px solid #b9d3c1; border-radius: 10px; background: #f7faf8; }
+.chatgcs-proposta.grave { border-color: #d9a441; background: #fffaf0; }
+.chatgcs-itens { max-height: 300px; margin: 8px 0; overflow-y: auto; }
+.chatgcs-itens > div { padding: 6px 0; border-top: 1px solid #e3e8e4; }
+.chatgcs-itens span, .chatgcs-itens small { display: block; }
+.chatgcs-itens small { color: #555; }
+.chatgcs-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.chatgcs-acoes button { padding: 8px 12px; border: 1px solid #cfd8d2; border-radius: 8px; background: #fff; color: #222; cursor: pointer; }
+.chatgcs-acoes .sim { border-color: #2f7d4f; background: #2f7d4f; color: #fff; }
+.chatgcs form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #dfe5e1; }
+.chatgcs form textarea { flex: 1; min-width: 0; padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; resize: none; font: inherit; font-size: 16px; }
+.chatgcs form button { padding: 0 14px; border: 0; border-radius: 8px; background: #356443; color: #fff; cursor: pointer; }
+.chatgcs-config { display: flex; flex-direction: column; gap: 8px; width: min(420px, 85vw); padding: 12px; text-align: left; }
+.chatgcs-config p { margin: 0; }
+.chatgcs-campo { display: flex; flex-direction: column; gap: 3px; }
+.chatgcs-campo input, .chatgcs-campo select { padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; }

@@ -573,6 +573,9 @@ async function carregarControles() {
     if (pode('sistema.painel_pendencias'))
         barraStatus.push(`<div title="Pendências dos usuários (só ver)">${modelo('pessoas', 'abrirPainelPendencias()', '')}</div>`)
 
+    // Assistente GCS (js/assistente_gcs.js).
+    barraStatus.push('<div id="botaoChatGCS"></div>')
+
     // Sino das notificações do PWA: último, na ponta direita (js/notificacoes.js).
     barraStatus.push('<div id="sinoNotificacoes"></div>')
 
@@ -585,6 +588,9 @@ async function carregarControles() {
 
         if (typeof mostrarLembreteComunicadosGCS === 'function')
             mostrarLembreteComunicadosGCS()
+
+        if (typeof iniciarBotaoChatGCS === 'function')
+            iniciarBotaoChatGCS()
 
         if (typeof iniciarSinoNotificacoes === 'function')
             iniciarSinoNotificacoes()
