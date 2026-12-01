@@ -1950,8 +1950,14 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
-.arvore-orcamentos.filtrando .arvore-no:not(.selecionado) {
+/* Esmaece o conteúdo, não o nó: opacidade no nó põe o balão embaixo da linha da hierarquia (e transparente
+   a ela). O balão clareia por filtro e continua opaco, por cima da linha. */
+.arvore-orcamentos.filtrando .arvore-no:not(.selecionado) > :not(.aba-orcamento) {
     opacity: 0.55;
+}
+
+.arvore-orcamentos.filtrando .arvore-no:not(.selecionado) > .aba-orcamento {
+    filter: saturate(0.6) contrast(0.6) brightness(1.3);
 }
 
 .arvore-tag {
