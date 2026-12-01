@@ -1895,21 +1895,29 @@ button.fis-cred-ind:focus-visible { outline: 2px solid var(--cor); outline-offse
 /* Ficha do item (01/12/2026): ícone na primeira coluna das tabelas de itens e o popup com abas (js/estoque.js abrirFichaItem). */
 .ficha-item-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; margin-right: 4px; vertical-align: middle; border: 0; border-radius: 50%; background: transparent; color: #4b7a5c; cursor: pointer; flex: 0 0 auto; }
 .ficha-item-btn:hover { background: #e6f0ea; color: #1f5a35; }
-.ficha-item { min-height: 420px; }
+.ficha-item.popup-consulta { width: min(900px, 94vw); min-height: 380px; }
+.ficha-item .fin-abas { margin-bottom: 2px; }
 .ficha-item-aba { display: flex; flex-direction: column; gap: 12px; }
 .ficha-item-aba[hidden] { display: none; }
-.ficha-item-dados { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
-.ficha-item-imagem { width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; border: 1px solid #e3e9e5; border-radius: 10px; background: #fafcfb; overflow: hidden; }
-.ficha-item-imagem img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; }
-.ficha-item-imagem span { color: #9aa8a0; font-size: 12px; }
-.ficha-item-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 16px; }
-.ficha-item-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ficha-item-campo > span { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6b7a71; }
-.ficha-item-campo > b { font-weight: 500; color: #1f2a24; overflow-wrap: anywhere; }
+.ficha-item-dados { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+.ficha-item-imagem { width: 300px; height: 300px; padding: 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid #e3e9e5; border-radius: 12px; background: #fff; overflow: hidden; }
+.ficha-item-imagem img { width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.ficha-item-imagem span { color: #9aa8a0; font-size: 13px; }
+.ficha-item-info { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ficha-item-titulo { display: flex; flex-direction: column; gap: 4px; padding-bottom: 14px; border-bottom: 1px solid #e8eeea; }
+.ficha-item-titulo > small { color: #6b7a71; font-size: 12px; }
+.ficha-item-titulo > b { font-size: 1.15rem; line-height: 1.3; color: #1f2a24; }
+.ficha-item-titulo > span { color: #4b5d52; font-size: 13px; }
+.ficha-item-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ficha-item-chips span { padding: 2px 10px; border-radius: 999px; background: #eef4f0; color: #356443; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
+.ficha-item-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin: 0; }
+.ficha-item-linha { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #e8eeea; font-size: 13px; min-width: 0; }
+.ficha-item-linha dt { color: #6b7a71; flex: 0 0 auto; }
+.ficha-item-linha dd { margin: 0; color: #1f2a24; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
 .ficha-item-resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; background: transparent; border: 0; }
 .ficha-item-resumo > div { padding: 12px 14px; border: 1px solid #e3e9e5; border-radius: 10px; display: flex; flex-direction: column; gap: 4px; }
 .ficha-item-resumo > div > span { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6b7a71; }
 .ficha-item-omie { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px dashed #d5ded8; border-radius: 10px; background: #fcfdfc; }
 .ficha-item-sub { font-size: 12px; color: #356443; text-transform: uppercase; letter-spacing: 0.05em; }
 .ficha-item-rolagem { max-height: 300px; overflow: auto; }
-@media (max-width: 720px) { .ficha-item-dados { grid-template-columns: 1fr; } .ficha-item-imagem { width: 100%; } .ficha-item-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .ficha-item-dados { grid-template-columns: 1fr; } .ficha-item-imagem { width: 100%; height: 240px; } .ficha-item-lista { grid-template-columns: 1fr; } .ficha-item-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

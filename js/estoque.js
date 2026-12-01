@@ -2120,36 +2120,39 @@ async function abrirFichaItem(itemId) {
     }
     const { item: i, precos = [], estoque, notas, omie, acesso = {} } = r
     const data = d => d ? new Date(d).toLocaleDateString('pt-BR') : ''
-    const campo = (rotulo, valor) => valor == null || String(valor).trim() === '' ? ''
-        : `<div class="ficha-item-campo"><span>${rotulo}</span><b>${escEst(valor)}</b></div>`
+    const texto = v => v == null || typeof v === 'object' ? '' : String(v).trim()
+    const linha = (rotulo, valor, html) => !texto(valor) && !html ? ''
+        : `<div class="ficha-item-linha"><dt>${rotulo}</dt><dd>${html || escEst(texto(valor))}</dd></div>`
     const datasheet = i.datasheet_arquivo ? `https://api.gcs.app.br/uploads/${encodeURIComponent(i.datasheet_arquivo)}` : i.datasheet_link
+    const ncm = texto(i.ncm).replace(/\D/g, '')
+    const subtitulo = [texto(i.fabricante), texto(i.modelo)].filter(Boolean).join(' · ')
+    const chips = [i.tipo, i.sistema, i.classificacao].map(texto).filter(Boolean)
 
     const abaDados = `
         <div class="ficha-item-dados">
             <div class="ficha-item-imagem">${i.imagem
-                ? `<img src="${escEst(i.imagem)}" alt="" onclick="window.open(this.src, '_blank')" title="Abrir a imagem">`
+                ? `<img src="${escEst(i.imagem)}" alt="" referrerpolicy="no-referrer" onclick="window.open(this.src, '_blank')" title="Abrir a imagem">`
                 : '<span>Sem imagem</span>'}</div>
-            <div class="ficha-item-campos">
-                ${campo('Código', i.codigo || i.id)}
-                ${campo('Descrição', i.descricao)}
-                ${campo('Fabricante', i.fabricante)}
-                ${campo('Modelo', i.modelo)}
-                ${campo('Part number', i.partnumber)}
-                ${campo('Unidade', i.unidade)}
-                ${campo('Tipo', i.tipo)}
-                ${campo('Sistema', i.sistema)}
-                ${campo('Setor', i.setor)}
-                ${campo('Família', i.familia)}
-                ${campo('Grupo', i.grupo)}
-                ${campo('Agrupamento', i.agrupamento)}
-                ${campo('Classificação', i.classificacao)}
-                ${campo('NCM', i.ncm)}
-                ${campo('CEST', i.cest)}
-                ${campo('EAN', i.ean)}
-                ${campo('Origem', i.origem)}
-                ${campo('Estoque mínimo', i.estoque_minimo != null ? qtdEst(i.estoque_minimo) : null)}
-                ${i.excluido ? '<div class="ficha-item-campo"><span>Situação</span><b class="fis-negativo">Excluído do cadastro</b></div>' : ''}
-                ${datasheet ? `<div class="ficha-item-campo"><span>Datasheet</span><b><a class="fis-link" href="${escEst(datasheet)}" target="_blank" rel="noopener">Abrir</a></b></div>` : ''}
+            <div class="ficha-item-info">
+                <div class="ficha-item-titulo">
+                    <small>Código ${escEst(i.codigo || i.id)}${i.excluido ? ' · <b class="fis-negativo">excluído do cadastro</b>' : ''}</small>
+                    <b>${escEst(i.descricao || '')}</b>
+                    ${subtitulo ? `<span>${escEst(subtitulo)}</span>` : ''}
+                    ${chips.length ? `<div class="ficha-item-chips">${chips.map(c => `<span>${escEst(c)}</span>`).join('')}</div>` : ''}
+                </div>
+                <dl class="ficha-item-lista">
+                    ${linha('Unidade', i.unidade)}
+                    ${linha('NCM', i.ncm, ncm.length === 8 ? `${ncm.slice(0, 4)}.${ncm.slice(4, 6)}.${ncm.slice(6)}` : '')}
+                    ${linha('Família', i.familia)}
+                    ${linha('Part number', i.partnumber)}
+                    ${linha('Grupo', i.grupo)}
+                    ${linha('Setor', i.setor)}
+                    ${linha('CEST', i.cest)}
+                    ${linha('EAN', i.ean)}
+                    ${linha('Origem', i.origem)}
+                    ${linha('Estoque mínimo', i.estoque_minimo != null ? qtdEst(i.estoque_minimo) : '')}
+                    ${datasheet ? linha('Datasheet', 'x', `<a class="fis-link" href="${escEst(datasheet)}" target="_blank" rel="noopener">Abrir datasheet</a>`) : ''}
+                </dl>
             </div>
         </div>`
 
