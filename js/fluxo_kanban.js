@@ -1000,8 +1000,10 @@ function cartaoItemFluxo(c, parado, tempo) {
     ].filter(Boolean).join(' · ')
     // Cor da lateral: azul (padrão), verde (nota faturada/emitida), vermelho (emissão recusada: o motivo
     // fica só no "title", ao passar o mouse). Enquanto emite, só a marquinha "Emitindo…".
-    // NF-e do GCS cancelada: balão "Cancelada" e sem o verde de faturada.
-    const cancelada = c.nota_status === 'CANCELADA'
+    // NF-e do GCS cancelada: balão "Cancelada" e sem o verde de faturada. Antes do Faturado (o cartão volta para
+    // Pedido/Separado quando a nota é cancelada) vira cartão comum, sem o balão (01/12/2026, a pedido).
+    const antesDeFaturar = ['pedido', 'requisicao', 'separado'].includes(c.etapa)
+    const cancelada = c.nota_status === 'CANCELADA' && !antesDeFaturar
     // Verde só com nota (do GCS autorizada ou do Omie), em qualquer coluna; sem nota fica azul, mesmo
     // concluído direto (16/11/2026, a pedido).
     const faturada = !cancelada && (c.nota_status === 'AUTORIZADA' || c.emissao_status === 'OK' || nfs.length > 0)
