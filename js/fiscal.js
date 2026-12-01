@@ -4043,6 +4043,9 @@ function marcarEscolhaItemFis(el) {
     el.classList.add('ativo')
 }
 
+// Empresa da nota em edição: o saldo da busca é só o dela.
+const appEmissaoFis = () => document.querySelector('[data-form-nfe] [name="app"]')?.value || undefined
+
 async function pesquisarEscolhaItemFis(input) {
     const caixa = input.closest('[data-escolher-item]')
     const termo = input.value.trim()
@@ -4050,7 +4053,7 @@ async function pesquisarEscolhaItemFis(input) {
     const lista = caixa.querySelector('[data-escolha-lista]')
     lista.classList.add('carregando')
     try {
-        const { itens } = await apiFiscal('itens/sugestoes', { texto: termo, limite: 12 })
+        const { itens } = await apiFiscal('itens/sugestoes', { texto: termo, limite: 12, app: appEmissaoFis() })
         itensBuscadosEmissaoFis = itens
         lista.innerHTML = cartoesItensEmissaoFis(itens, caixa.dataset.escolherItem, termo)
         caixa.querySelector('[data-escolha-contagem]').textContent = contagemEscolhaFis(itens.length)
@@ -4097,7 +4100,7 @@ async function buscarItemEmissaoFis(input) {
     }
     input.dataset.buscando = '1'
     try {
-        const { itens } = await apiFiscal('itens/sugestoes', { texto: termo, limite: 12 })
+        const { itens } = await apiFiscal('itens/sugestoes', { texto: termo, limite: 12, app: appEmissaoFis() })
         itensBuscadosEmissaoFis = itens
         popup({
             titulo: 'Escolher item',

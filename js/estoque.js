@@ -1,7 +1,7 @@
 // Estoque (servidor: SCRIPTS/fiscal.js → rotasEstoque, SCRIPTS/fiscal/estoque.js).
 // Locais por empresa (Matriz, Galpão... e "Divergências"). O saldo é a soma dos movimentos (entrada de nota,
 // saída de nota emitida, inventário, ajuste, transferência); nada é apagado, corrige-se com estorno.
-// - Saldos: vw_estoque_saldos (total do item em todos os locais; o detalhe mostra por local).
+// - Saldos: vw_estoque_saldos_empresas (uma linha por item × empresa; o detalhe mostra por empresa e por local).
 // - Locais: vw_estoque_locais / vw_estoque_saldos_locais; transferência só entre locais da mesma empresa
 //   (entre empresas é nota fiscal: saída numa, entrada na outra).
 // - Movimentações: vw_estoque_movimentos.
@@ -117,7 +117,7 @@ async function telaEstoque(filtroExtra = null) {
         assinaturaSaldosEst = null
         selecaoSaldosEst.clear()
         area.innerHTML = await modTab({
-            base: 'vw_estoque_saldos',
+            base: 'vw_estoque_saldos_empresas',
             pag: 'estoque',
             body: 'bodyEstoque',
             criarLinha: 'criarLinhaEstoque',
@@ -132,6 +132,7 @@ async function telaEstoque(filtroExtra = null) {
                 'Descrição': { chave: 'descricao' },
                 'Un.': { chave: 'unidade' },
                 'Tipo': { chave: 'tipo', tipoPesquisa: 'select' },
+                'Empresa': { chave: 'app', tipoPesquisa: 'select' },
                 'Saldo': { chave: 'saldo', tipoPesquisa: 'valor' },
                 'Custo médio': { chave: 'custo_medio', tipoOrdenacao: 'numero' },
                 'Valor': { chave: 'valor_estoque', tipoOrdenacao: 'numero' },
@@ -161,17 +162,18 @@ function alternarPainelSaldosEst() {
 
 function criarLinhaEstoque(d) {
     const saldo = Number(d.saldo || 0)
-    const id = escEst(d.id)
+    const id = escEst(d.item_id)
     return `
         <tr class="fin-linha" ondblclick="detalheItemEstoque('${id}')" title="Duplo clique abre o item">
             <td class="fin-col-marcar">
-                <input type="checkbox" class="fin-marcar" data-marcar-saldo value="${id}" data-valor="${Number(d.valor_estoque) || 0}" ${selecaoSaldosEst.has(String(d.id)) ? 'checked' : ''}
+                <input type="checkbox" class="fin-marcar" data-marcar-saldo value="${escEst(d.id)}" data-valor="${Number(d.valor_estoque) || 0}" ${selecaoSaldosEst.has(String(d.id)) ? 'checked' : ''}
                     onclick="event.stopPropagation(); marcarSaldoEst(this)" ondblclick="event.stopPropagation()" aria-label="Marcar item">
             </td>
-            <td class="fin-centro fin-doc">${botaoFichaItem(d.id)}<span class="fis-link" onclick="event.stopPropagation(); detalheItemEstoque('${id}')" title="Abrir o item">${escEst(d.codigo)}</span></td>
+            <td class="fin-centro fin-doc">${botaoFichaItem(d.item_id)}<span class="fis-link" onclick="event.stopPropagation(); detalheItemEstoque('${id}')" title="Abrir o item">${escEst(d.codigo)}</span></td>
             <td class="fin-obs fin-nome" title="${escEst([d.descricao, d.modelo].filter(Boolean).join(' · '))}"><span class="fin-obs-txt">${escEst(d.descricao || '')}${d.modelo ? ` <small>${escEst(d.modelo)}</small>` : ''}</span></td>
             <td class="fin-centro">${escEst(d.unidade || '')}</td>
             <td>${escEst(d.tipo || '')}</td>
+            <td class="fin-centro">${d.app ? escEst(d.app) : '<span class="fin-vazio">—</span>'}</td>
             <td class="fis-num ${saldo < 0 ? 'fis-negativo' : ''}"><b>${qtdEst(saldo)}</b></td>
             <td class="fis-num">${d.custo_medio != null ? dinheiro(d.custo_medio) : '<span class="fin-vazio">—</span>'}</td>
             <td class="fis-num">${d.valor_estoque ? dinheiro(d.valor_estoque) : '<span class="fin-vazio">—</span>'}</td>
@@ -217,7 +219,7 @@ async function somarSaldosEst() {
         assinaturaSaldosEst = assinatura
         indicadoresSaldosEst(filtros || {})
         let soma = null
-        try { soma = Number((await contarPorCampo({ base: 'vw_estoque_saldos', path: 'valor_estoque', modo: 'soma', filtros }))?.total || 0) } catch { }
+        try { soma = Number((await contarPorCampo({ base: 'vw_estoque_saldos_empresas', path: 'valor_estoque', modo: 'soma', filtros }))?.total || 0) } catch { }
         if (assinatura !== assinaturaSaldosEst) return
         somaSaldosEst = soma
     }
@@ -271,7 +273,7 @@ async function selecionarTodosFiltroSaldosEst() {
         const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
         let pagina = 1, paginas = 1
         do {
-            const r = await pesquisarDB({ base: 'vw_estoque_saldos', filtros, pagina, limite: 2000 })
+            const r = await pesquisarDB({ base: 'vw_estoque_saldos_empresas', filtros, pagina, limite: 2000 })
             ;(r?.resultados || []).forEach(d => selecaoSaldosEst.set(String(d.id), Number(d.valor_estoque) || 0))
             paginas = Number(r?.paginas) || 1
             pagina++
@@ -317,7 +319,7 @@ function desenharSelecaoSaldosEst() {
 async function indicadoresSaldosEst(filtros = {}) {
     const alvo = document.querySelector('[data-indicadores-saldos-est]')
     if (!alvo) return
-    const base = 'vw_estoque_saldos'
+    const base = 'vw_estoque_saldos_empresas'
     const [valor, situacoes, tipos] = await Promise.all([
         contarPorCampo({ base, path: 'valor_estoque', modo: 'soma', filtros }).catch(() => null),
         contarPorCampo({ base, path: 'situacao', filtros }).catch(() => null),
@@ -383,7 +385,7 @@ async function baixarExcelSaldosEst() {
         const linhas = []
         let pagina = 1, paginas = 1
         do {
-            const r = await pesquisarDB({ base: 'vw_estoque_saldos', filtros, ordenar: ctrl.ordenar || [{ path: 'descricao', direcao: 'asc' }], pagina, limite: 2000 })
+            const r = await pesquisarDB({ base: 'vw_estoque_saldos_empresas', filtros, ordenar: ctrl.ordenar || [{ path: 'descricao', direcao: 'asc' }], pagina, limite: 2000 })
             linhas.push(...(r?.resultados || []))
             paginas = Number(r?.paginas) || 1
             pagina++
@@ -399,6 +401,7 @@ async function baixarExcelSaldosEst() {
                 { titulo: 'Modelo', largura: 18, valor: d => d.modelo || '' },
                 { titulo: 'Un.', largura: 6, centro: true, valor: d => d.unidade || '' },
                 { titulo: 'Tipo', largura: 14, valor: d => d.tipo || '' },
+                { titulo: 'Empresa', largura: 9, centro: true, valor: d => d.app || '' },
                 { titulo: 'Saldo', largura: 10, valor: d => Number(d.saldo) || 0 },
                 { titulo: 'Custo médio', largura: 13, tipo: 'moeda', valor: d => Number(d.custo_medio) || 0 },
                 { titulo: 'Valor', largura: 14, tipo: 'moeda', soma: true, valor: d => Number(d.valor_estoque) || 0 },
@@ -448,12 +451,12 @@ function linhaMovimentoItemEst(m) {
         ? `<span class="fis-link" onclick="abrirDocumentoFiscal('${escEst(m.documento_id)}')" title="${escEst(`NF ${m.documento_numero || ''} ${m.participante_nome || ''}`.trim())}">NF ${escEst(m.documento_numero || '')} ${escEst(m.participante_nome || '')}</span>`
         : ''
     const podeEstornar = !m.estornado && ['MANUAL', 'INVENTARIO'].includes(m.origem) && m.tipo !== 'ESTORNO'
-    const busca = [t.texto || m.tipo, m.local_nome, origem, m.documento_numero, m.participante_nome, m.observacao, m.usuario].join(' ').toLowerCase()
+    const busca = [t.texto || m.tipo, m.app, m.local_nome, origem, m.documento_numero, m.participante_nome, m.observacao, m.usuario].join(' ').toLowerCase()
     return `
         <tr class="${m.estornado ? 'fis-estornado' : ''}" data-tipo="${q < 0 ? 'S' : 'E'}" data-busca="${escEst(busca)}">
             <td class="fin-extrato-data">${new Date(m.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
             <td>${etiquetaEst(t.texto || m.tipo, t.cor)}${m.estornado ? ' <small>(estornado)</small>' : ''}</td>
-            <td title="${escEst(m.local_nome || '')}">${escEst(m.local_nome || '')}</td>
+            <td title="${escEst(`${m.app || ''} · ${m.local_nome || ''}`)}">${escEst(`${m.app || ''} · ${m.local_nome || ''}`)}</td>
             <td class="fis-num ${q < 0 ? 'fis-negativo' : 'fis-positivo'}"><b>${q > 0 ? '+' : ''}${qtdEst(q)}</b></td>
             <td class="fis-num">${m.custo_unitario != null ? dinheiro(m.custo_unitario) : '—'}</td>
             <td class="fin-extrato-quem">${doc || `<span title="${escEst(origem)}">${escEst(origem)}</span>`}${doc ? `<small title="${escEst(origem)}">${escEst(origem)}</small>` : ''}</td>
@@ -463,19 +466,24 @@ function linhaMovimentoItemEst(m) {
         </tr>`
 }
 
+// Saldo, custo médio e valor por empresa (cada uma usa o próprio estoque): detalhe e ficha do item.
+function cartoesSaldoEmpresaEst(empresas, unidade) {
+    if (!empresas?.length) return `<div><span>Saldo</span><b>0 <small>${escEst(unidade || '')}</small></b></div>`
+    return empresas.map(e => `
+        <div><span>Saldo ${escEst(e.app)}</span><b class="${Number(e.saldo) < 0 ? 'fis-negativo' : ''}">${qtdEst(e.saldo)} <small>${escEst(unidade || '')}</small></b>
+            <small>${e.custo_medio != null ? `custo médio ${dinheiro(e.custo_medio)} · valor ${dinheiro(e.valor_estoque || 0)}` : 'sem custo médio'}</small></div>`).join('')
+}
+
 async function detalheItemEstoque(itemId) {
     overlayAguarde()
     try {
-        const { saldo: s, movimentos, locais } = await apiEstoque('item', { item_id: itemId })
+        const { saldo: s, movimentos, locais, empresas } = await apiEstoque('item', { item_id: itemId })
         removerOverlay()
         const entradas = movimentos.filter(m => Number(m.quantidade) >= 0).length
         const elemento = `
             <div class="fis-painel popup-consulta est-item" data-item-estoque="${escEst(itemId)}">
                 <div class="fis-resumo">
-                    <div><span>Saldo</span><b class="${Number(s.saldo) < 0 ? 'fis-negativo' : ''}">${qtdEst(s.saldo)} <small>${escEst(s.unidade || '')}</small></b></div>
-                    <div><span>Custo médio</span><b>${s.custo_medio != null ? dinheiro(s.custo_medio) : '—'}</b></div>
-                    <div><span>Valor em estoque</span><b>${dinheiro(s.valor_estoque || 0)}</b></div>
-                    <div><span>Situação</span><b>${etiquetaEst(s.situacao, SITUACOES_ESTOQUE[s.situacao])}</b></div>
+                    ${cartoesSaldoEmpresaEst(empresas, s.unidade)}
                 </div>
                 ${locais?.length ? `
                 <div class="est-item-onde"><span>Onde está</span>${locais.map(l => `
@@ -728,7 +736,8 @@ function grupoExclusaoEst(l) {
 const nomeItemEst = i => `${i.codigo || i.id} · ${i.descricao || ''}`
 
 async function excluirMarcadosEstoque() {
-    const ids = [...selecaoSaldosEst.keys()]
+    // A linha marcada é item × empresa ("722:AC"); a exclusão é do item.
+    const ids = [...new Set([...selecaoSaldosEst.keys()].map(k => k.split(':')[0]))]
     if (!ids.length) return popup({ mensagem: 'Marque os itens que quer excluir' })
     if (ids.length > MAX_EXCLUSAO_LOTE_EST)
         return popup({ mensagem: `São ${ids.length.toLocaleString('pt-BR')} itens marcados. Exclua no máximo ${MAX_EXCLUSAO_LOTE_EST.toLocaleString('pt-BR')} por vez.` })
@@ -994,7 +1003,7 @@ async function confirmarLoteExclusaoEst(botao) {
         overlayAguarde()
         const r = await apiEstoque('itens/excluir', { itens, motivo })
         removerOverlay()
-        for (const x of r.resultados) if (x.ok) selecaoSaldosEst.delete(String(x.item_id))
+        for (const x of r.resultados) if (x.ok) [...selecaoSaldosEst.keys()].filter(k => k.split(':')[0] === String(x.item_id)).forEach(k => selecaoSaldosEst.delete(k))
         removerPopup(botao.closest('.popup')?.id)
         loteExclusaoEst = null
         if (controles.estoque) paginacao('estoque')
@@ -2185,9 +2194,7 @@ async function abrirFichaItem(itemId) {
         const compras = (notas || []).filter(n => n.direcao === 'ENTRADA' && n.status !== 'CANCELADA')
         abaEstoque = `
             <div class="fis-resumo ficha-item-resumo">
-                <div><span>Saldo</span><b class="${Number(s.saldo) < 0 ? 'fis-negativo' : ''}">${qtdEst(s.saldo ?? 0)} <small>${escEst(i.unidade || '')}</small></b></div>
-                <div><span>CMC (custo médio)</span><b>${s.custo_medio != null ? dinheiro(s.custo_medio) : '—'}</b></div>
-                <div><span>Valor em estoque</span><b>${dinheiro(s.valor_estoque || 0)}</b></div>
+                ${cartoesSaldoEmpresaEst(estoque.empresas, i.unidade)}
                 <div><span>Última compra</span><b>${compras[0] ? dinheiro(compras[0].valor_unitario) : '—'}</b>${compras[0] ? `<small>${data(compras[0].data)} · ${escEst(compras[0].participante_nome || '')}</small>` : ''}</div>
             </div>
             ${estoque.locais?.length ? `
