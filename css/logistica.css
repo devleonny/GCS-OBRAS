@@ -1,63 +1,6 @@
 /* Controle Logístico (js/logistica.js). Abas reaproveitam .relatorio-dep-abas (relatorios.css). */
 
-.logistica-barra {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 16px;
-    min-width: 0;
-}
-
-.logistica-total {
-    color: #e5eee8;
-    font-size: 13px;
-    white-space: nowrap;
-}
-
-.logistica-total b {
-    color: white;
-    font-variant-numeric: tabular-nums;
-}
-
-.logistica-acoes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.logistica-acoes button {
-    margin: 0;
-    padding: 5px 12px;
-    font-size: 12px;
-    font-weight: 600;
-    color: white;
-    background: #ffffff14;
-    border: 1px solid #ffffff4d;
-    border-radius: 6px;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.logistica-acoes button:hover {
-    background: #ffffff2b;
-}
-
-.logistica-acoes button b {
-    display: inline-block;
-    min-width: 18px;
-    margin-left: 4px;
-    padding: 0 5px;
-    font-size: 11px;
-    color: white;
-    background: #d97706;
-    border-radius: 999px;
-}
-
 /* ---------- linhas */
-
-.controle-logistico .log-loja {
-    min-width: 14rem;
-}
 
 .log-material {
     display: -webkit-box;
@@ -420,11 +363,6 @@
         grid-template-columns: 1fr;
         gap: 2px;
     }
-}
-
-/* Texto da tela sempre escuro dentro da tabela (não herda o branco do cabeçalho da página). */
-.controle-logistico .tabela {
-    color: #1f2a24;
 }
 
 /* ---------- "+" detalhes: material */
@@ -1292,79 +1230,44 @@ textarea.log-input {
     color: #5b6b62;
 }
 
-/* ---------- NFs a despachar (tela inicial; base visual = painel de pendências em gcsobras.css) */
+/* ---------- janela no layout financeiro (30/11/2026; js/logistica.js montarJanelaLogistica) */
 
-.log-despacho {
-    width: 100%;
-}
+.log-tela .fin-barra { margin-left: auto; justify-content: flex-end; }
+.log-tela .fin-barra button:disabled { color: #aab5ae; cursor: not-allowed; background: none; }
+.log-area { padding: 8px 12px 12px; min-height: 0; }
+.log-tela .log-num { text-align: right; font-variant-numeric: tabular-nums; }
+.log-tela .log-centro { text-align: center; }
+.log-tela .log-parada { color: #c2410c; font-weight: 600; }
 
-.log-despacho-topo {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
+/* NFs a despachar: tabela própria (lista vem inteira do servidor, sem paginação). */
+.log-notas { display: flex; flex-direction: column; height: 100%; min-height: 0; border: 1px solid var(--fin-borda, #dfe7e2); border-radius: 8px; overflow: hidden; background: #fff; }
+.log-notas-tabela { flex: 1; min-height: 0; overflow: auto; }
+.log-tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; color: #1a241e; }
+.log-tabela th { position: sticky; top: 0; z-index: 1; padding: 8px; text-align: left; white-space: nowrap; font-weight: 600; color: #1f2a24; background: #f3f7f5; border-bottom: 1px solid #dde7e1; }
+.log-tabela td { padding: 6px 8px; white-space: nowrap; background: #fff; border-bottom: 1px solid #eef2ef; }
+.log-tabela td.fin-obs { max-width: 260px; overflow: hidden; }
+.log-tabela td.fin-obs > .fin-obs-txt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-tabela tr.fin-linha { cursor: pointer; }
+.log-tabela tr.fin-linha:hover td,
+.log-tabela tr.fin-linha:focus-visible td { background: #f1f7f3; outline: none; }
+.log-tabela .fin-col-marcar { width: 1.6rem; padding-inline: 6px; text-align: center; }
+.log-notas-vazio { margin: 0; padding: 28px; text-align: center; }
+.log-notas .fin-rodape { border-top: 1px solid #eef2ef; }
 
-.log-despacho-topo h3 {
-    margin: 0;
-    font-size: 16px;
-    color: #16271d;
-}
-
-.log-despacho-topo button,
-.log-despacho-lote button {
-    margin: 0;
-}
-
-.log-despacho .painel-pend-resumo {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.log-despacho-lote {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    padding: 2px 4px 2px 10px;
-    background: #eaf3ed;
-    border: 1px solid #c9dccf;
-    border-radius: 9px;
-    font-size: 13px;
-}
-
-.log-despacho-lote[hidden] {
-    display: none;
-}
-
-.log-despacho .painel-pend-tabela th.log-despacho-chk,
-.log-despacho .painel-pend-tabela td.log-despacho-chk {
-    width: 28px;
-    padding-right: 0;
-    cursor: default;
-}
-
-.log-despacho-tag {
-    display: inline-block;
-    padding: 0 6px;
-    font-size: 10.5px;
-    font-weight: 600;
-    color: #7c2d12;
-    background: #ffedd5;
-    border-radius: 999px;
-}
-
-.log-despacho .painel-pend-tabela td small.log-despacho-parada {
-    color: #c2410c;
-    font-weight: 600;
-}
-
-.log-despacho-material {
-    max-width: 34rem;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: #44544a;
-}
+/* Bandeja: busca, chaves de tipo/período, indicadores e marcadas. Recolhida, só o ícone. */
+.log-painel-extra { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.fin-corpo.recolhido .log-painel-extra { display: none; }
+.log-painel-busca { width: 100%; height: 32px; box-sizing: border-box; padding: 0 10px; font-size: 12.5px; border: 1px solid #cfdcd3; border-radius: 8px; background: #fff; }
+.log-painel-busca:focus { outline: none; border-color: #2f7d4f; box-shadow: 0 0 0 3px rgb(47 125 79 / 15%); }
+.log-painel-grupo { display: flex; flex-direction: column; gap: 4px; }
+.log-painel-grupo > small { font-size: 11px; color: #5d6d63; }
+.log-painel .fluxo-chave-empresa { display: flex; width: 100%; }
+.log-painel .fluxo-chave-empresa button { flex: 1; min-width: 0; padding: 0 4px; font-size: 12px; }
+.log-painel-dica { margin: 0; font-size: 11.5px; color: #66766c; }
+.log-painel-sits { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.log-painel-sit { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 4px; font: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.log-painel-sit:hover { background: #e8f1ec; }
+.log-painel-sit b { font-variant-numeric: tabular-nums; }
 
 .log-decisao {
     display: flex;
@@ -1403,12 +1306,3 @@ textarea.log-input {
     border-radius: 8px;
 }
 
-@media (max-width: 760px) {
-    .log-despacho .painel-pend-resumo {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .log-despacho-lote {
-        margin-left: 0;
-    }
-}

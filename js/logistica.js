@@ -45,22 +45,78 @@ async function apiLogistica(rota, corpo = {}) {
     return retorno
 }
 
-// ---------------------------------------------------------------- tela
+// ---------------------------------------------------------------- tela (layout financeiro, 30/11/2026)
+// Uma janela só (css/financeiro.css: fin-tela/fin-janela): no topo o seletor "NFs a despachar | abas dos envios"
+// e os botões à direita; embaixo a tabela (filtro e ordem no cabeçalho, paginação no rodapé) e a bandeja da direita.
+// Abre pelas NFs a despachar.
+
+const POR_PAGINA_LOG = 50
 
 async function telaLogistica() {
-    tela.innerHTML = `
-        <div class="pagina-conteudo controle-logistico">
-            <div class="cabecalho-pagina"><h2>Controle Logístico</h2></div>
-            <div class="logistica-conteudo"></div>
-        </div>`
-    // Abre pelas NFs a despachar (30/11/2026); "Ver envios lançados" leva às abas dos envios.
+    if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
+    estadoLogistica.visao = 'notas'
+    montarJanelaLogistica()
     await telaNotasDespachoLog()
 }
+
+function montarJanelaLogistica() {
+    if (window.matchMedia?.('(max-width: 800px)').matches) estadoLogistica.painel = false
+    const aberto = estadoLogistica.painel !== false
+    tela.innerHTML = `
+        <div class="fis-pagina fin-tela fin-uma-linha log-tela">
+            <section class="fin-janela">
+                <header class="fin-janela-topo">
+                    <h2>Controle Logístico</h2>
+                    <div class="fluxo-chave-empresa" role="group" aria-label="O que ver" data-seletor-log></div>
+                    <div class="fin-barra" data-barra-log></div>
+                </header>
+                <div class="fin-corpo${aberto ? '' : ' recolhido'}" data-corpo-log>
+                    <div class="fin-tabela-area log-area" data-area-log></div>
+                    <div class="fin-lateral">
+                        <button type="button" class="fin-recolher" onclick="alternarPainelLog()" aria-expanded="${aberto}"
+                            title="${aberto ? 'Recolher' : 'Mostrar'} o painel">${iconeFin('seta')}</button>
+                        <aside class="fin-painel log-painel" data-painel-log></aside>
+                    </div>
+                </div>
+            </section>
+        </div>`
+}
+
+// Peças da janela; monta a janela se ela não estiver na tela (menu "NFs sem Envio", balão da tela inicial).
+function janelaLogistica() {
+    if (!document.querySelector('.log-tela [data-area-log]')) montarJanelaLogistica()
+    const q = s => document.querySelector(s)
+    return { area: q('[data-area-log]'), painel: q('[data-painel-log]'), barra: q('[data-barra-log]'), seletor: q('[data-seletor-log]') }
+}
+
+function desenharSeletorLog() {
+    const { seletor } = janelaLogistica()
+    const ativo = estadoLogistica.visao === 'notas' ? 'NOTAS' : estadoLogistica.aba
+    const opcoes = [['NOTAS', 'NFs a despachar'], ...Object.entries(ABAS_LOGISTICA).map(([k, v]) => [k, v.titulo])]
+    seletor.innerHTML = opcoes.map(([v, t]) => `
+        <button type="button" class="${v === ativo ? 'ativo' : ''}" aria-pressed="${v === ativo}" onclick="escolherVisaoLog('${v}')">${escLog(t)}</button>`).join('')
+}
+
+function escolherVisaoLog(valor) {
+    if (valor === 'NOTAS') return telaNotasDespachoLog()
+    return abrirAbaLogistica(valor)
+}
+
+function alternarPainelLog() {
+    const corpo = document.querySelector('[data-corpo-log]')
+    if (!corpo) return
+    estadoLogistica.painel = corpo.classList.contains('recolhido')
+    corpo.classList.toggle('recolhido', !estadoLogistica.painel)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(estadoLogistica.painel))
+    if (botao) botao.title = `${estadoLogistica.painel ? 'Recolher' : 'Mostrar'} o painel`
+}
+
+// ---------- envios (abas)
 
 function colunasLogistica(aba) {
     if (aba === 'COMPRAS')
         return {
-            '': {},
             'Método': { chave: 'metodo' },
             'Valor Nota': { chave: 'valor_nota', tipoPesquisa: 'valor' },
             'Custo Frete': { chave: 'custo_frete', tipoPesquisa: 'valor' },
@@ -70,10 +126,10 @@ function colunasLogistica(aba) {
             'Data de Saída': { chave: 'data_saida', tipoPesquisa: 'data' },
             'Entrega': { chave: 'previsao_entrega', tipoPesquisa: 'data' },
             'Situação': { chave: 'situacao', tipoPesquisa: 'select' },
+            'Material': { chave: 'material' }
         }
 
     return {
-        '': {},
         ...(aba === 'TODOS' ? { 'Aba': { chave: 'categoria', tipoPesquisa: 'select' } } : {}),
         'Método': { chave: 'metodo' },
         'Rastreio': { chave: 'rastreio' },
@@ -88,57 +144,46 @@ function colunasLogistica(aba) {
         'Nota Fiscal': { chave: 'nf' },
         'Data de Saída': { chave: 'data_saida', tipoPesquisa: 'data' },
         'Entrega': { chave: 'previsao_entrega', tipoPesquisa: 'data' },
+        'Material': { chave: 'material' }
     }
 }
 
-function barraLogistica(abaAtiva) {
-    const abas = Object.entries(ABAS_LOGISTICA)
-        .map(([chave, { titulo }]) => `
-            <button type="button" class="${chave === abaAtiva ? 'ativa' : ''}" aria-selected="${chave === abaAtiva}"
-                onclick="abrirAbaLogistica('${chave}')">${titulo}</button>`)
-        .join('')
-
-    const pendentes = estadoLogistica.pendentes
+function barraEnviosLog() {
     return `
-        <div class="logistica-barra">
-            <nav class="relatorio-dep-abas" role="tablist">${abas}</nav>
-            <span class="logistica-total" title="Soma do custo de frete do que está na lista (segue as pesquisas)">Frete: <b data-total-frete>…</b></span>
-            <div class="logistica-acoes">
-                <button type="button" onclick="formularioEnvioLogistica()">+ Novo envio</button>
-                <button type="button" onclick="painelRequisicoesSemEnvio()">Requisições sem envio</button>
-                <button type="button" onclick="telaNotasDespachoLog()" title="Notas de venda emitidas nos últimos 30 dias ainda sem envio">← NFs a despachar
-                    <b data-pendentes-log${pendentes ? '' : ' hidden'}>${pendentes || ''}</b></button>
-                <button type="button" onclick="atualizarRastreiosLogistica()" title="Consulta agora nos Correios os envios ainda não entregues">Atualizar rastreios</button>
-                <button type="button" onclick="baixarExcelLogistica()">Excel</button>
-            </div>
-        </div>`
+        <button type="button" onclick="formularioEnvioLogistica()">${iconeFin('incluir')} Novo envio</button>
+        <button type="button" onclick="painelRequisicoesSemEnvio()" title="Requisições paradas sem envio ligado">${iconeFin('ver')} Requisições sem envio</button>
+        <button type="button" onclick="atualizarRastreiosLogistica()" title="Consulta agora nos Correios os envios ainda não entregues">${iconeFin('repetir')} Atualizar rastreios</button>
+        <button type="button" onclick="baixarExcelLogistica()" title="Mesmo layout da planilha, com os filtros aplicados">${iconeFin('excel')} Excel</button>`
 }
 
 async function abrirAbaLogistica(aba) {
     if (!ABAS_LOGISTICA[aba]) return
     estadoLogistica.aba = aba
-
-    const conteudo = document.querySelector('.logistica-conteudo')
-    if (!conteudo) return
+    estadoLogistica.visao = 'envios'
+    estadoLogistica.totaisEnvios = null
+    const { area, barra, painel } = janelaLogistica()
+    desenharSeletorLog()
+    barra.innerHTML = barraEnviosLog()
+    painel.innerHTML = painelEnviosLog()
 
     try {
         delete controles.logistica
-        conteudo.innerHTML = await modTab({
+        area.innerHTML = await modTab({
             base: 'controle_logistico',
             pag: 'logistica',
             body: 'bodyLogistica',
             criarLinha: 'criarLinhaLogistica',
-            detalhes: true,
-            topoEmLinha: true,
-            btnExtras: barraLogistica(aba),
+            caber: true,
+            limite: POR_PAGINA_LOG,
             filtrosFixos: aba === 'TODOS' ? null : { categoria: { op: '=', value: aba.toLowerCase() } },
-            funcaoAdicional: ['totalFreteLogistica'],
+            funcaoAdicional: ['aposCarregarLogistica'],
             ordenar: [
                 { path: 'data_saida', direcao: 'desc' },
                 { path: 'timestamp', direcao: 'desc', tipoOrdenacao: 'numero' }
             ],
             colunas: colunasLogistica(aba)
         })
+        area.querySelector('.modtab')?.insertAdjacentHTML('beforeend', '<div class="fin-rodape" data-rodape-log></div>')
         await paginacao('logistica')
     } catch (err) {
         console.error(err)
@@ -148,37 +193,118 @@ async function abrirAbaLogistica(aba) {
     }
 }
 
-async function totalFreteLogistica() {
-    const alvo = document.querySelector('[data-total-frete]')
-    const ctrl = controles.logistica
-    if (!alvo || !ctrl) return
-    try {
-        const { total } = await contarPorCampo({
-            base: 'controle_logistico',
-            path: 'custo_frete',
-            modo: 'soma',
-            filtros: combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
-        })
-        alvo.textContent = dinheiroTexto(total || 0)
-    } catch (err) {
-        console.error(err)
-        alvo.textContent = '—'
+async function aposCarregarLogistica() {
+    const tabela = document.getElementById('bodyLogistica')?.closest('table')
+    if (!tabela) return
+    // Enchimento: as linhas não esticam para ocupar a altura da janela (como nas Faturas).
+    if (!tabela.querySelector('tbody.fin-enchimento')) {
+        const enchimento = document.createElement('tbody')
+        enchimento.className = 'fin-enchimento'
+        enchimento.innerHTML = `<tr><td colspan="${Object.keys(controles.logistica?.colunas || {}).length || 1}"></td></tr>`
+        tabela.appendChild(enchimento)
     }
+    if (typeof cabecalhoAvancadoTabela === 'function')
+        await cabecalhoAvancadoTabela('logistica', { prefKey: `logistica_${String(estadoLogistica.aba).toLowerCase()}` })
+    desenharRodapeLog()
+    totaisEnviosLog()
 }
 
-// Selo do botão "NFs a despachar": vendas dos últimos 30 dias sem envio. Com a tela das NFs aberta, recarrega a lista.
-function atualizarSeloPendentesLog(notas = []) {
-    const n = notas.filter(x => x.tipo === 'V').length
-    estadoLogistica.pendentes = n
-    const alvo = document.querySelector('[data-pendentes-log]')
-    if (alvo) {
-        alvo.textContent = notas.length >= 300 ? '300+' : n
-        alvo.hidden = !n
+function desenharRodapeLog() {
+    const alvo = document.querySelector('[data-rodape-log]')
+    const ctrl = controles.logistica
+    if (!alvo || !ctrl) return
+    const porPagina = Number(ctrl.limite) || POR_PAGINA_LOG
+    const total = Number(document.getElementById('resultados_logistica')?.textContent) || 0
+    const paginas = Math.max(1, Number(ctrl.total) || 1)
+    const pagina = Math.min(ctrl.pagina || 1, paginas)
+    const inicio = total ? (pagina - 1) * porPagina + 1 : 0
+    const fim = Math.min(total, pagina * porPagina)
+    const botao = (texto, destino, ativo, titulo = '') =>
+        `<button type="button" ${ativo ? `onclick="irPaginaLog(${destino})"` : 'disabled'} ${titulo ? `title="${titulo}"` : ''}>${texto}</button>`
+    alvo.innerHTML = `
+        <span class="fin-rodape-info"><span>${inicio} - ${fim} de ${total.toLocaleString('pt-BR')} envio${total === 1 ? '' : 's'}</span>${typeof filtrosAtivosRodapeCab === 'function' ? filtrosAtivosRodapeCab(ctrl.pag) : ''}</span>
+        <div class="fin-paginas">
+            ${botao('|‹', 1, pagina > 1, 'Primeira página')}
+            ${botao('‹ anterior', pagina - 1, pagina > 1)}
+            <label>Página <input type="number" min="1" max="${paginas}" value="${pagina}" onchange="irPaginaLog(this.value)"></label>
+            <span>de ${paginas.toLocaleString('pt-BR')}</span>
+            ${botao('próximo ›', pagina + 1, pagina < paginas)}
+            ${botao('›|', paginas, pagina < paginas, 'Última página')}
+        </div>`
+}
+
+async function irPaginaLog(n) {
+    const ctrl = controles.logistica
+    if (!ctrl) return
+    const pagina = Math.min(Math.max(1, parseInt(n) || 1), Math.max(1, Number(ctrl.total) || 1))
+    if (pagina === ctrl.pagina) return desenharRodapeLog()
+    ctrl.pagina = pagina
+    await paginacao('logistica')
+}
+
+// Bandeja dos envios: totais com os filtros da tabela e quantos em cada situação (clique filtra a coluna).
+function painelEnviosLog(t = estadoLogistica.totaisEnvios) {
+    const v = n => t == null ? '…' : dinheiro(n || 0)
+    const situacoes = t?.situacoes
+        ? SITUACOES_LOGISTICA.filter(s => t.situacoes[s]).map(s => `
+            <button type="button" class="log-painel-sit" onclick="filtrarSituacaoLog('${escLog(s)}')" title="Filtrar a tabela por ${escLog(s)}">
+                <span class="log-situacao log-${classeSituacaoLog(s)}">${escLog(s)}</span><b>${t.situacoes[s].toLocaleString('pt-BR')}</b>
+            </button>`).join('')
+        : ''
+    return `
+        <div class="fin-painel-cabeca" title="Totais com os filtros da tabela">
+            <span class="fin-avatar">R$</span>
+            <div class="fin-painel-texto"><b>Totais do filtro</b><small>${t ? `${(t.qtd || 0).toLocaleString('pt-BR')} envio(s)` : 'Calculando…'}</small></div>
+        </div>
+        <div class="cf-infos log-painel-extra">
+            <div class="cf-info"><small>Custo do frete</small><b>${v(t?.frete)}</b></div>
+            <div class="cf-info"><small>Valor das notas</small><b>${v(t?.valor)}</b></div>
+            ${situacoes ? `<div class="cf-info"><small>Por situação</small><div class="log-painel-sits">${situacoes}</div></div>` : ''}
+        </div>
+        <hr>
+        <button type="button" class="fin-acao" onclick="formularioEnvioLogistica()">${iconeFin('incluir')}<span>Novo envio</span></button>
+        <button type="button" class="fin-acao" onclick="baixarExcelLogistica()">${iconeFin('excel')}<span>Baixar Excel</span></button>`
+}
+
+async function totaisEnviosLog() {
+    const ctrl = controles.logistica
+    const painel = document.querySelector('[data-painel-log]')
+    if (!ctrl || !painel || estadoLogistica.visao !== 'envios') return
+    const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
+    try {
+        const [frete, valor, situacoes] = await Promise.all([
+            contarPorCampo({ base: 'controle_logistico', path: 'custo_frete', modo: 'soma', filtros }),
+            contarPorCampo({ base: 'controle_logistico', path: 'valor_nota', modo: 'soma', filtros }),
+            contarPorCampo({ base: 'controle_logistico', path: 'situacao', filtros })
+        ])
+        const { todos, ...porSituacao } = situacoes || {}
+        estadoLogistica.totaisEnvios = { frete: frete?.total, valor: valor?.total, qtd: todos, situacoes: porSituacao }
+    } catch (err) {
+        console.error('[LOGÍSTICA totais]', err)
+        estadoLogistica.totaisEnvios = { frete: null, valor: null, qtd: 0 }
     }
+    if (estadoLogistica.visao === 'envios') painel.innerHTML = painelEnviosLog()
+}
+
+// Clique numa situação da bandeja: a coluna Situação passa a filtrar só ela (de novo no mesmo, tira o filtro).
+async function filtrarSituacaoLog(situacao) {
+    const ctrl = controles.logistica
+    if (!ctrl) return
+    ctrl.filtros ??= {}
+    const atual = ctrl.filtros.situacao?.regras?.[0]?.value
+    if (atual === situacao) delete ctrl.filtros.situacao
+    else ctrl.filtros.situacao = { modo: 'OR', origem: 'dropdown', regras: [{ op: '=', value: situacao }] }
+    ctrl.pagina = 1
+    await paginacao('logistica')
+}
+
+// Selo do painel das NFs: vendas dos últimos 30 dias sem envio. Com as NFs abertas, recarrega a lista.
+function atualizarSeloPendentesLog(notas = []) {
+    estadoLogistica.pendentes = notas.filter(x => x.tipo === 'V').length
 }
 
 async function contarPendentesLogistica() {
-    if (document.querySelector('.log-despacho')) return carregarNotasDespachoLog()
+    if (estadoLogistica.visao === 'notas' && document.querySelector('[data-notas-log]')) return carregarNotasDespachoLog()
     try {
         const { notas } = await apiLogistica('notas-pendentes', { dias: 30 })
         atualizarSeloPendentesLog(notas)
@@ -195,143 +321,83 @@ function celulaEntregaLog({ previsao_entrega, data_entrega, situacao }) {
     return `<span class="log-entrega${atrasado ? ' atrasado' : ''}" title="${atrasado ? 'Previsão vencida' : 'Previsão de entrega'}">PREV ${dataCurtaLog(previsao_entrega)}</span>`
 }
 
+// Uma linha só: o último evento (ou o aviso) vai para a dica do código.
 function celulaRastreioLog({ id, rastreio, rastreio_info }) {
     const info = rastreio_info || {}
     const jamef = info.fonte === 'JAMEF'
     if (!rastreio && !jamef) return ''
     const codigo = String(rastreio || info.codigo || '').trim().toUpperCase()
     const ultimo = info.ultimo_evento
-    const detalhe = info.mensagem
-        ? `<small class="log-alerta">${escLog(info.mensagem)}</small>`
-        : ultimo ? `<small title="${escLog(ultimo.descricao)}">${escLog(ultimo.local || ultimo.descricao)}</small>` : ''
-
-    // Jamef: consultada pela NF (sem código digitado); o "código" é o CT-e.
-    if (jamef)
-        return `
-        <div class="log-rastreio">
-            <span class="log-link" onclick="detalhesRastreioLogistica('${escLog(id)}')" title="Ver o histórico na Jamef">${escLog(codigo || 'Jamef')}</span>
-            ${detalhe}
-        </div>`
-
-    if (!RE_RASTREIO_CORREIOS.test(codigo))
-        return `<span class="log-rastreio">${escLog(rastreio)}</span>`
-
-    return `
-        <div class="log-rastreio">
-            <span class="log-link" onclick="detalhesRastreioLogistica('${escLog(id)}')" title="Ver o histórico nos Correios">${escLog(codigo)}</span>
-            ${detalhe}
-        </div>`
+    const dica = info.mensagem || (ultimo ? [ultimo.descricao, ultimo.local].filter(Boolean).join(' · ') : '')
+    const alerta = info.mensagem ? ' <span class="log-alerta" title="' + escLog(info.mensagem) + '">⚠</span>' : ''
+    if (!jamef && !RE_RASTREIO_CORREIOS.test(codigo))
+        return `<span title="${escLog(rastreio)}">${escLog(rastreio)}</span>`
+    return `<span class="log-link" onclick="event.stopPropagation(); detalhesRastreioLogistica('${escLog(id)}')"
+        title="${escLog(dica || `Ver o histórico ${jamef ? 'na Jamef' : 'nos Correios'}`)}">${escLog(codigo || 'Jamef')}</span>${alerta}`
 }
 
-// "Código: X | Qtde: N | Desc: Y" por linha (formato da NF/planilha) → tabela; outro texto vai como está.
-function detalhesMaterialLog(material) {
-    const texto = String(material || '').trim()
-    if (!texto) return '<div class="log-detalhes-vazio">Sem material informado.</div>'
-
-    const itens = texto.split('\n').map(l => l.trim()).filter(Boolean).map(linha => {
-        const m = linha.match(/^C[óo]digo:\s*(.*?)\s*\|\s*Qtde:\s*(.*?)\s*\|\s*Desc:\s*(.*)$/i)
-        return m ? { codigo: m[1], qtde: m[2], desc: m[3] } : { livre: linha }
-    })
-
-    if (itens.some(i => i.livre))
-        return `<div class="log-detalhes-livre">${escLog(texto).replace(/\n/g, '<br>')}</div>`
-
-    return `
-        <table class="log-itens">
-            <thead><tr><th>Código</th><th>Qtde</th><th>Descrição</th></tr></thead>
-            <tbody>${itens.map(i => `
-                <tr><td>${escLog(i.codigo)}</td><td class="num">${escLog(i.qtde)}</td><td>${escLog(i.desc)}</td></tr>`).join('')}
-            </tbody>
-        </table>`
+// Material numa linha: "Código: X | Qtde: N | Desc: Y" vira "N× Y", itens separados por " · " (o texto inteiro fica na dica).
+function materialEmLinhaLog(material) {
+    return String(material || '').split('\n').map(l => l.trim()).filter(Boolean)
+        .map(l => {
+            const m = l.match(/^C[óo]digo:\s*(.*?)\s*\|\s*Qtde:\s*(.*?)\s*\|\s*Desc:\s*(.*)$/i)
+            return m ? `${m[2]}× ${m[3]}` : l
+        }).join(' · ')
 }
 
-// Dados da encomenda que vêm do Rastro dos Correios (só envios com rastreio consultado).
-function detalhesEncomendaLog(info) {
-    if (!info || info.mensagem || !(info.servico || info.peso || info.dimensoes || info.postagem)) return ''
-    const p = info.postagem || {}
-    const linhas = [
-        ['Serviço', p.servico || info.servico],
-        ['Frete (Correios)', p.valor != null ? dinheiroTexto(p.valor) : ''],
-        ['Postado em', p.data_postagem ? `${conversorDt(p.data_postagem)}${p.hora_postagem ? ` ${p.hora_postagem}` : ''}` : ''],
-        ['Peso', info.peso ? `${String(info.peso).replace('.', ',')} kg` : ''],
-        ['Peso tarifado', p.peso_tarifado ? `${String(p.peso_tarifado).replace('.', ',')} kg` : ''],
-        ['Dimensões', info.dimensoes],
-        ['Formato', info.formato]
-    ].filter(([, v]) => v)
-    return `
-        <div class="log-detalhes"><b>Encomenda</b>
-            <table class="log-itens">
-                <tbody>${linhas.map(([k, v]) => `<tr><th>${k}</th><td>${escLog(v)}</td></tr>`).join('')}</tbody>
-            </table>
-        </div>`
-}
-
+// Linha do envio: uma linha de altura (fin-uma-linha); clique abre o envio. NF e rastreio abrem DANFE/histórico.
 function criarLinhaLogistica(dado) {
     const {
         id, categoria, metodo, volumes, valor_nota, custo_frete, loja, remetente, orcamento, tipo, uf,
-        nf, nota_id, data_saida, material, situacao, observacao, rastreio_info
+        nf, nota_id, data_saida, material, situacao
     } = dado || {}
 
     const aba = estadoLogistica.aba
-    const detalhes = `
-        <div class="log-detalhes-grade">
-            <div class="log-detalhes"><b>Material</b>${detalhesMaterialLog(material)}</div>
-            ${detalhesEncomendaLog(rastreio_info)}
-            ${detalhesEtiquetaLog(dado)}
-            <div class="log-detalhes"><b>Observação</b>${String(observacao || '').trim()
-                ? `<div class="log-detalhes-livre">${escLog(observacao).replace(/\n/g, '<br>')}</div>`
-                : '<div class="log-detalhes-vazio">Sem observação.</div>'}</div>
-        </div>`
+    const texto = (valor, dica = valor) => `<td class="fin-obs"><span class="fin-obs-txt" title="${escLog(dica)}">${escLog(valor)}</span></td>`
     const celulaNF = nf
         ? nota_id
-            ? `<span class="log-link" onclick="abrirDanfeLog('${escLog(nota_id)}')" title="Abrir DANFE">${escLog(nf)}</span>`
+            ? `<span class="log-link" onclick="event.stopPropagation(); abrirDanfeLog('${escLog(nota_id)}')" title="Abrir DANFE">${escLog(nf)}</span>`
             : escLog(nf)
         : ''
     const celulaSituacao = situacao ? `<span class="log-situacao log-${classeSituacaoLog(situacao)}">${escLog(situacao)}</span>` : ''
-    const acoes = `
-        <td class="log-acoes">
-            <img src="imagens/pesquisar.svg" title="Editar" onclick="formularioEnvioLogistica('${escLog(id)}')">
-        </td>`
+    const dinheiroOuVazio = v => v != null && v !== '' ? dinheiro(v) : ''
+    const abrir = `<tr class="fin-linha" onclick="formularioEnvioLogistica('${escLog(id)}')">`
+    const colMaterial = texto(materialEmLinhaLog(material), material)
 
     if (aba === 'COMPRAS')
-        return {
-            detalhes,
-            linha: `
-            <tr>
-                ${acoes}
+        return `
+            ${abrir}
                 <td>${escLog(metodo)}</td>
-                <td>${valor_nota != null ? dinheiro(valor_nota) : ''}</td>
-                <td>${custo_frete != null ? dinheiro(custo_frete) : ''}</td>
-                <td>${escLog(remetente)}</td>
-                <td>${escLog(loja)}</td>
+                <td class="log-num">${dinheiroOuVazio(valor_nota)}</td>
+                <td class="log-num">${dinheiroOuVazio(custo_frete)}</td>
+                ${texto(remetente)}
+                ${texto(loja)}
                 <td>${celulaNF}</td>
                 <td>${conversorDt(data_saida)}</td>
                 <td>${celulaEntregaLog(dado)}</td>
                 <td>${celulaSituacao}</td>
+                ${colMaterial}
             </tr>`
-        }
 
-    return {
-        detalhes,
-        linha: `
-        <tr>
-            ${acoes}
+    const departamentos = String(orcamento || '').split(/\s*[\n,]\s*/).filter(Boolean).join(', ')
+    return `
+        ${abrir}
             ${aba === 'TODOS' ? `<td>${escLog(ABAS_LOGISTICA[categoria]?.titulo || categoria)}</td>` : ''}
             <td>${escLog(metodo)}</td>
             <td>${celulaRastreioLog(dado)}</td>
             <td>${celulaSituacao}</td>
-            <td style="text-align: center;">${escLog(volumes)}</td>
-            <td>${valor_nota != null ? dinheiro(valor_nota) : ''}</td>
-            <td>${custo_frete != null ? dinheiro(custo_frete) : ''}</td>
-            <td class="log-loja">${escLog(loja)}</td>
-            <td>${escLog(orcamento).replace(/\n/g, '<br>')}</td>
-            <td style="text-align: center;" title="${escLog(TIPOS_LOGISTICA[tipo] || '')}">${escLog(tipo)}</td>
-            <td style="text-align: center;">${escLog(uf)}</td>
+            <td class="log-centro">${escLog(volumes)}</td>
+            <td class="log-num">${dinheiroOuVazio(valor_nota)}</td>
+            <td class="log-num">${dinheiroOuVazio(custo_frete)}</td>
+            ${texto(loja)}
+            ${texto(departamentos)}
+            <td class="log-centro" title="${escLog(TIPOS_LOGISTICA[tipo] || '')}">${escLog(tipo)}</td>
+            <td class="log-centro">${escLog(uf)}</td>
             <td>${celulaNF}</td>
             <td>${conversorDt(data_saida)}</td>
             <td>${celulaEntregaLog(dado)}</td>
+            ${colMaterial}
         </tr>`
-    }
 }
 
 // ---------------------------------------------------------------- formulário
@@ -1393,30 +1459,6 @@ function mostrarEtiquetaEmitidaLog(form, etiqueta, idEnvio, postada) {
         </div>`)
 }
 
-function detalhesEtiquetaLog({ id, etiqueta, rastreio_info } = {}) {
-    if (!etiqueta) return ''
-    const postada = Boolean(rastreio_info?.postagem)
-    const linhas = [
-        ['Código', etiqueta.codigo],
-        ['Serviço', etiqueta.servico_nome],
-        ['Emitida em', etiqueta.emitida_em ? new Date(etiqueta.emitida_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''],
-        ['Postar até', !postada && etiqueta.prazo_postagem ? conversorDt(etiqueta.prazo_postagem) : ''],
-        ['Caixa', [etiqueta.dimensoes, etiqueta.peso_g ? `${String(etiqueta.peso_g / 1000).replace('.', ',')} kg` : ''].filter(Boolean).join(' · ')
-            || (etiqueta.medidas_na_agencia ? 'Pesada e medida na agência' : '')],
-        ['Situação', etiqueta.cancelada_em ? 'Cancelada' : postada ? 'Postada' : 'Aguardando postagem']
-    ].filter(([, v]) => v)
-    const acoes = etiqueta.cancelada_em ? '' : `
-        <div class="log-etiqueta-acoes">
-            <button type="button" class="log-mini" onclick="imprimirEtiquetaLog('${escLog(etiqueta.id)}', '${escLog(etiqueta.codigo)}')">Imprimir etiqueta</button>
-            ${postada ? '' : `<button type="button" class="log-mini" onclick="cancelarEtiquetaLog('${escLog(id)}')">Cancelar etiqueta</button>`}
-        </div>`
-    return `
-        <div class="log-detalhes"><b>Etiqueta</b>
-            <table class="log-itens"><tbody>${linhas.map(([k, v]) => `<tr><th>${k}</th><td>${escLog(v)}</td></tr>`).join('')}</tbody></table>
-            ${acoes}
-        </div>`
-}
-
 async function imprimirEtiquetaLog(idPrePostagem, codigo = '') {
     overlayAguarde()
     try {
@@ -1777,61 +1819,68 @@ function painelNotasSemEnvio() {
     return telaNotasDespachoLog()
 }
 
+// Na janela do Controle Logístico (layout financeiro): tabela das notas no meio, busca/tipo/período e
+// indicadores na bandeja da direita, ações dos marcados na barra do topo.
 async function telaNotasDespachoLog() {
-    let conteudo = document.querySelector('.controle-logistico .logistica-conteudo')
-    if (!conteudo) {
-        tela.innerHTML = `
-            <div class="pagina-conteudo controle-logistico">
-                <div class="cabecalho-pagina"><h2>Controle Logístico</h2></div>
-                <div class="logistica-conteudo"></div>
-            </div>`
-        conteudo = document.querySelector('.controle-logistico .logistica-conteudo')
-    }
     estadoLogistica.visao = 'notas'
     delete controles.logistica
-
-    const opcoes = (lista, atual) => Object.entries(lista)
-        .map(([v, t]) => `<option value="${v}" ${String(v) === String(atual) ? 'selected' : ''}>${t}</option>`).join('')
-
-    conteudo.innerHTML = `
-        <div class="painel-pend painel-pend-tela log-despacho">
-            <div class="log-despacho-topo">
-                <h3>NFs a despachar</h3>
-                <button type="button" onclick="verEnviosLogistica()">Ver envios lançados →</button>
-            </div>
-            <div class="painel-pend-barra">
-                <input type="search" placeholder="Buscar NF, loja, departamento ou material" value="${escLog(estadoLogistica.notasBusca)}"
-                    oninput="estadoLogistica.notasBusca = this.value; desenharNotasDespachoLog()">
-                <select onchange="estadoLogistica.notasTipo = this.value; desenharNotasDespachoLog()">
-                    ${opcoes({ venda: 'Só vendas', todas: 'Vendas e remessas' }, estadoLogistica.notasTipo)}
-                </select>
-                <select onchange="estadoLogistica.notasDias = Number(this.value); carregarNotasDespachoLog()">
-                    ${opcoes({ 7: 'Últimos 7 dias', 15: 'Últimos 15 dias', 30: 'Últimos 30 dias', 60: 'Últimos 60 dias', 90: 'Últimos 90 dias' }, estadoLogistica.notasDias)}
-                </select>
-                <button type="button" onclick="carregarNotasDespachoLog()">Atualizar</button>
-                <span class="log-despacho-lote" hidden>
-                    <b data-marcadas-log></b>
-                    <button type="button" onclick="criarEnviosMarcadosLog()">Criar envios</button>
-                    <button type="button" onclick="ignorarNotasLog()">Ignorar</button>
-                </span>
-            </div>
-            <div class="painel-pend-resumo"></div>
-            <small class="painel-pend-nota">Notas emitidas que ainda não têm envio. Clique na nota para <b>criar o envio</b> ou <b>ignorar</b> (entrega em mãos, retirada). Envio pela Jamef nasce sozinho quando o CT-e chega, e a nota sai desta lista.</small>
-            <div class="painel-pend-lista"><p class="painel-pend-vazio">Carregando…</p></div>
+    const { area, barra, painel } = janelaLogistica()
+    desenharSeletorLog()
+    barra.innerHTML = `
+        <button type="button" data-lote-log disabled onclick="criarEnviosMarcadosLog()" title="Um envio por NF marcada">${iconeFin('incluir')} Criar envios</button>
+        <button type="button" data-lote-log disabled onclick="ignorarNotasLog()" title="NFs marcadas que não vão gerar envio">${iconeFin('cancelar')} Ignorar</button>
+        <button type="button" onclick="formularioEnvioLogistica()">${iconeFin('incluir')} Novo envio</button>
+        <button type="button" onclick="carregarNotasDespachoLog()">${iconeFin('repetir')} Atualizar</button>`
+    area.innerHTML = `
+        <div class="log-notas">
+            <div class="log-notas-tabela" data-notas-log><p class="fin-vazio log-notas-vazio">Carregando…</p></div>
+            <div class="fin-rodape" data-rodape-notas-log></div>
         </div>`
+    painel.innerHTML = painelNotasLog()
     await carregarNotasDespachoLog()
 }
 
+function painelNotasLog() {
+    const chave = (lista, atual, funcao) => `<div class="fluxo-chave-empresa" role="group">${lista.map(([v, t]) => `
+        <button type="button" class="${String(v) === String(atual) ? 'ativo' : ''}" aria-pressed="${String(v) === String(atual)}" onclick="${funcao}('${v}')">${t}</button>`).join('')}</div>`
+    return `
+        <div class="fin-painel-cabeca" title="Notas emitidas que ainda não têm envio">
+            <span class="fin-avatar">NF</span>
+            <div class="fin-painel-texto"><b>NFs a despachar</b><small>Clique na nota para criar o envio ou ignorar.</small></div>
+        </div>
+        <div class="log-painel-extra">
+            <input type="search" class="log-painel-busca" placeholder="Buscar NF, loja, departamento, material" value="${escLog(estadoLogistica.notasBusca)}"
+                oninput="estadoLogistica.notasBusca = this.value; desenharNotasDespachoLog()">
+            <div class="log-painel-grupo"><small>Tipo</small>${chave([['venda', 'Só vendas'], ['todas', 'Com remessas']], estadoLogistica.notasTipo, 'trocarTipoNotasLog')}</div>
+            <div class="log-painel-grupo"><small>Emitidas nos últimos</small>${chave([[7, '7 d'], [15, '15 d'], [30, '30 d'], [60, '60 d'], [90, '90 d']], estadoLogistica.notasDias, 'trocarDiasNotasLog')}</div>
+            <div class="cf-infos" data-ind-notas-log></div>
+            <div data-marcadas-notas-log></div>
+            <p class="log-painel-dica">Envio pela Jamef nasce sozinho quando o CT-e chega, e a nota sai desta lista.</p>
+        </div>`
+}
+
+function trocarTipoNotasLog(tipo) {
+    estadoLogistica.notasTipo = tipo
+    document.querySelector('[data-painel-log]').innerHTML = painelNotasLog()
+    desenharNotasDespachoLog()
+}
+
+function trocarDiasNotasLog(dias) {
+    estadoLogistica.notasDias = Number(dias)
+    document.querySelector('[data-painel-log]').innerHTML = painelNotasLog()
+    carregarNotasDespachoLog()
+}
+
 async function carregarNotasDespachoLog() {
-    if (!document.querySelector('.log-despacho')) return
+    if (!document.querySelector('[data-notas-log]')) return
     try {
         const { notas } = await apiLogistica('notas-pendentes', { dias: estadoLogistica.notasDias })
         estadoLogistica.notasPendentes = notas || []
         if (estadoLogistica.notasDias === 30) atualizarSeloPendentesLog(estadoLogistica.notasPendentes)
         desenharNotasDespachoLog()
     } catch (err) {
-        const lista = document.querySelector('.log-despacho .painel-pend-lista')
-        if (lista) lista.innerHTML = `<p class="painel-pend-vazio">Falha ao buscar as NFs: ${escLog(err.message)}</p>`
+        const lista = document.querySelector('[data-notas-log]')
+        if (lista) lista.innerHTML = `<p class="fin-vazio log-notas-vazio">Falha ao buscar as NFs: ${escLog(err.message)}</p>`
     }
 }
 
@@ -1845,62 +1894,80 @@ function notasDespachoFiltradasLog() {
 }
 
 function desenharNotasDespachoLog() {
-    const painel = document.querySelector('.log-despacho')
-    if (!painel) return
+    const alvo = document.querySelector('[data-notas-log]')
+    if (!alvo) return
     const lista = notasDespachoFiltradasLog()
     const milhar = n => Number(n || 0).toLocaleString('pt-BR')
-    const kpi = (n, rotulo, cor, sub = '') => `<div class="painel-pend-kpi" style="--cor: ${cor}"><b>${n}</b><span>${rotulo}</span>${sub ? `<small>${sub}</small>` : ''}</div>`
 
     const valor = lista.reduce((s, n) => s + (Number(n.valor_nota) || 0), 0)
     const hoje = lista.filter(n => diasDesdeLog(n.emissao_iso) === 0).length
     const paradas = lista.filter(n => diasDesdeLog(n.emissao_iso) > 3).length
     const semDep = lista.filter(n => !n.orcamento).length
-    painel.querySelector('.painel-pend-resumo').innerHTML =
-        kpi(milhar(lista.length), estadoLogistica.notasTipo === 'todas' ? 'notas a despachar' : 'notas de venda a despachar', '#2a78d6') +
-        kpi(dinheiro(valor), 'valor das notas', '#1baf7a') +
-        kpi(milhar(hoje), 'emitidas hoje', '#475569') +
-        kpi(milhar(paradas), 'emitidas há mais de 3 dias', '#eb6834', semDep ? `${milhar(semDep)} sem departamento` : '')
+    const ind = document.querySelector('[data-ind-notas-log]')
+    if (ind) ind.innerHTML = `
+        <div class="cf-info"><small>Notas sem envio</small><b>${milhar(lista.length)}</b></div>
+        <div class="cf-info"><small>Valor das notas</small><b>${dinheiro(valor)}</b></div>
+        <div class="cf-info"><small>Emitidas hoje</small><b>${milhar(hoje)}</b></div>
+        <div class="cf-info ${paradas ? 'cf-falta' : ''}"><small>Emitidas há mais de 3 dias</small><b>${milhar(paradas)}</b></div>
+        ${semDep ? `<div class="cf-info"><small>Sem departamento</small><b>${milhar(semDep)}</b></div>` : ''}`
 
+    const texto = (valor, dica = valor) => `<td class="fin-obs"><span class="fin-obs-txt" title="${escLog(dica)}">${escLog(valor)}</span></td>`
     const linhas = lista.map(n => {
         const dias = diasDesdeLog(n.emissao_iso)
-        const idade = dias === null ? '' : dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`
         return `
-            <tr tabindex="0" onclick="decidirNotaLog(${n.i})" onkeydown="if (event.key === 'Enter') decidirNotaLog(${n.i})" title="Criar o envio ou ignorar">
-                <td class="log-despacho-chk" onclick="event.stopPropagation()">
-                    <input type="checkbox" class="log-sel-nf" value="${n.i}" onchange="contarMarcadasLog()"></td>
-                <td><b>${escLog(n.nf)}</b>${n.tipo === 'R' ? ' <span class="log-despacho-tag">Remessa</span>' : ''}
-                    <small>${escLog(n.app)} · ${n.origem === 'GCS' ? 'GCS' : 'Omie'}</small></td>
-                <td>${escLog(n.emissao)}<small class="${dias > 3 ? 'log-despacho-parada' : ''}">${idade}</small></td>
-                <td class="log-loja">${escLog(n.loja || n.cliente_nota || '')}<small>${escLog(n.uf || '')}</small></td>
-                <td>${n.orcamento ? escLog(n.orcamento) : '<span class="zero">—</span>'}</td>
-                <td><div class="log-despacho-material" title="${escLog(n.material)}">${escLog(n.material)}</div></td>
-                <td class="num">${dinheiro(n.valor_nota || 0)}</td>
+            <tr class="fin-linha" tabindex="0" onclick="decidirNotaLog(${n.i})" onkeydown="if (event.key === 'Enter') decidirNotaLog(${n.i})">
+                <td class="fin-col-marcar" onclick="event.stopPropagation()">
+                    <input type="checkbox" class="fin-marcar log-sel-nf" value="${n.i}" onchange="contarMarcadasLog()"></td>
+                <td><span class="log-link" onclick="event.stopPropagation(); abrirDanfeLog('${escLog(n.nota_id)}')" title="Abrir DANFE">${escLog(n.nf)}</span></td>
+                <td>${n.tipo === 'R' ? 'Remessa' : 'Venda'}</td>
+                <td>${escLog(n.app)}</td>
+                <td>${n.origem === 'GCS' ? 'GCS' : 'Omie'}</td>
+                <td>${escLog(n.emissao)}</td>
+                <td class="log-num ${dias > 3 ? 'log-parada' : ''}">${dias === null ? '' : dias}</td>
+                ${texto(n.loja || n.cliente_nota || '')}
+                <td class="log-centro">${escLog(n.uf || '')}</td>
+                ${texto(n.orcamento || '')}
+                ${texto(materialEmLinhaLog(n.material), n.material)}
+                <td class="log-num">${dinheiro(n.valor_nota || 0)}</td>
             </tr>`
     }).join('')
 
-    painel.querySelector('.painel-pend-lista').innerHTML = lista.length ? `
-        <table class="painel-pend-tabela">
+    alvo.innerHTML = lista.length ? `
+        <table class="log-tabela">
             <thead><tr>
-                <th class="log-despacho-chk"><input type="checkbox" title="Marcar todas da lista"
-                    onchange="document.querySelectorAll('.log-despacho .log-sel-nf').forEach(c => c.checked = this.checked); contarMarcadasLog()"></th>
-                <th>NF</th><th>Emissão</th><th>Loja</th><th>Departamento</th><th>Material</th><th class="num">Valor</th>
+                <th class="fin-col-marcar"><input type="checkbox" class="fin-marcar" title="Marcar todas da lista"
+                    onchange="document.querySelectorAll('[data-notas-log] .log-sel-nf').forEach(c => c.checked = this.checked); contarMarcadasLog()"></th>
+                <th>NF</th><th>Tipo</th><th>Empresa</th><th>Emitida pelo</th><th>Emissão</th><th class="log-num" title="Dias desde a emissão">Dias</th>
+                <th>Loja</th><th class="log-centro">UF</th><th>Departamento</th><th>Material</th><th class="log-num">Valor</th>
             </tr></thead>
             <tbody>${linhas}</tbody>
-        </table>` : `<p class="painel-pend-vazio">${estadoLogistica.notasPendentes.length ? 'Nenhuma nota com esse filtro.' : 'Nenhuma nota esperando envio no período. 🎉'}</p>`
+        </table>`
+        : `<p class="fin-vazio log-notas-vazio">${estadoLogistica.notasPendentes.length ? 'Nenhuma nota com esse filtro.' : 'Nenhuma nota esperando envio no período.'}</p>`
+
+    const rodape = document.querySelector('[data-rodape-notas-log]')
+    if (rodape) rodape.innerHTML = `<span class="fin-rodape-info"><span>${milhar(lista.length)} nota${lista.length === 1 ? '' : 's'} sem envio</span></span>`
     contarMarcadasLog()
 }
 
 function notasMarcadasLog() {
     const notas = estadoLogistica.notasPendentes || []
-    return [...document.querySelectorAll('.log-despacho .log-sel-nf:checked')].map(c => notas[Number(c.value)]).filter(Boolean)
+    return [...document.querySelectorAll('[data-notas-log] .log-sel-nf:checked')].map(c => notas[Number(c.value)]).filter(Boolean)
 }
 
+// Marcadas: liga os botões da barra e mostra o resumo na bandeja.
 function contarMarcadasLog() {
-    const lote = document.querySelector('.log-despacho-lote')
-    if (!lote) return
-    const n = notasMarcadasLog().length
-    lote.hidden = !n
-    lote.querySelector('[data-marcadas-log]').textContent = `${n} marcada${n > 1 ? 's' : ''}:`
+    const marcadas = notasMarcadasLog()
+    document.querySelectorAll('[data-lote-log]').forEach(b => b.disabled = !marcadas.length)
+    const alvo = document.querySelector('[data-marcadas-notas-log]')
+    if (!alvo) return
+    const n = marcadas.length
+    alvo.innerHTML = n ? `
+        <hr>
+        <div class="cf-infos">
+            <div class="cf-info"><small>${n} nota${n > 1 ? 's' : ''} marcada${n > 1 ? 's' : ''}</small><b>${dinheiro(marcadas.reduce((s, x) => s + (Number(x.valor_nota) || 0), 0))}</b></div>
+        </div>
+        <button type="button" class="fin-acao" onclick="criarEnviosMarcadosLog()">${iconeFin('incluir')}<span>Criar envios</span></button>
+        <button type="button" class="fin-acao" onclick="ignorarNotasLog()">${iconeFin('cancelar')}<span>Ignorar</span></button>` : ''
 }
 
 // Clique na nota: dados da NF e a decisão (criar envio | ignorar).
@@ -2024,12 +2091,6 @@ async function confirmarEnviosMarcadosLog() {
         removerOverlay()
         popup({ mensagem: escLog(err.message) })
     }
-}
-
-function verEnviosLogistica() {
-    estadoLogistica.visao = 'envios'
-    abrirAbaLogistica(estadoLogistica.aba)
-    contarPendentesLogistica()
 }
 
 // ---------------------------------------------------------------- Excel (mesmo layout da planilha)
