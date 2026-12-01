@@ -3,7 +3,9 @@ const autE = ['adm', 'gerente', 'diretoria']
 // Correções que encerram o atendimento: verdes na tela e fora de agenda/atrasados.
 // A FATURAR (24/11/2026): lançado sozinho depois da SOLUCIONADA quando o pedido tem saldo; conta como solucionado.
 const statusSolucionados = ['SOLUCIONADA', 'SOLUCIONADA - ASSISTÊNCIA TÉCNICA', 'SOLUCIONADA - INFRA', 'FATURADO', 'A FATURAR']
-const statusTerminados = [...statusSolucionados, 'CANCELADO']
+// SEM RETORNO DO CLIENTE (01/12/2026): finalizadora, em vermelho, como o CANCELADO.
+const statusEncerradosVermelhos = ['CANCELADO', 'SEM RETORNO DO CLIENTE', 'PAGAMENTO DE PARCEIRO REPROVADO']
+const statusTerminados = [...statusSolucionados, 'CANCELADO', 'SEM RETORNO DO CLIENTE']
 const regrasNaoTerminado = (origem) => statusTerminados.map(value => ({ op: '!=', value, ...(origem ? { origem } : {}) }))
 
 // ultimaCorrecao traz o último status de cada fluxo (array ou texto JSON).
@@ -25,7 +27,7 @@ const formatacaoTipoCorrecao = (tipoCorrecaoNome) => {
 
     const estilo = statusSolucionados.includes(tipoCorrecaoNome)
         ? 'fin'
-        : ['CANCELADO', 'PAGAMENTO DE PARCEIRO REPROVADO'].includes(tipoCorrecaoNome)
+        : statusEncerradosVermelhos.includes(tipoCorrecaoNome)
             ? 'na'
             : 'and'
 
@@ -39,6 +41,7 @@ const padraoCor = (st) => {
         return '#3c9f15'
     switch (st) {
         case 'CANCELADO':
+        case 'SEM RETORNO DO CLIENTE':
             return '#b12425'
         case 'todos':
             return '#004cff'
@@ -347,7 +350,7 @@ function carregarCorrecoes(ocorrencia) {
         // Cor da faixa do cartão: mesma regra da etiqueta do status (formatacaoTipoCorrecao).
         const estiloCorrecao = statusSolucionados.includes(tipoCorrecaoNome)
             ? 'fin'
-            : ['CANCELADO', 'PAGAMENTO DE PARCEIRO REPROVADO'].includes(tipoCorrecaoNome) ? 'na' : 'and'
+            : statusEncerradosVermelhos.includes(tipoCorrecaoNome) ? 'na' : 'and'
 
         // Pagamento de parceiro
         const aprovacaoParceiro = descricao && descricao.includes('🟢 Pagamento aprovado')
@@ -1329,7 +1332,7 @@ function criarLinhaOcorrencia(ocorrencia) {
                 ${qtdFilhos ? `<span class="arvore-abrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>` : ''}
                 ${rotuloOrcamentoAba(contrato, principal && variosOrcs)}
                 ${principal && variosOrcs ? '<span class="arvore-tag">principal</span>' : ''}
-                ${qtdFilhos ? `<span class="arvore-contagem">${qtdFilhos} vinculado${qtdFilhos > 1 ? 's' : ''}</span>` : ''}
+                ${qtdFilhos ? `<span class="arvore-contagem" title="${qtdFilhos} orçamento(s) vinculado(s)"><span class="longo">${qtdFilhos} vinculado${qtdFilhos > 1 ? 's' : ''}</span><span class="curto">+${qtdFilhos}</span></span>` : ''}
                 ${cliente_diferente?.nome && acesso?.permissao !== 'cliente' ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${textoClienteDiferente(cliente_diferente)}">${textoClienteDiferente(cliente_diferente)}</span>` : ''}
                 ${statusHTML}
                 ${btns}

@@ -443,3 +443,12 @@
     .dash-unidades th:nth-child(2),
     .dash-unidades td:nth-child(2) { display: none; }
 }
+
+/* Sem retorno do cliente: finalizadora, em vermelho e por último (SCRIPTS/dashboard_chamados.js). */
+.dash-barra-linha.finalizadora .dash-barra-trilho i {
+    background: #b12425;
+}
+
+.dash-barra-linha.finalizadora .dash-barra-nome {
+    color: #b12425;
+}

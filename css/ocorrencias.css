@@ -2427,3 +2427,42 @@
 .fluxo-separar-item:has(input:checked) em {
     display: block;
 }
+
+/* Árvore em tela estreita: balão, etiqueta e contagem nunca quebram; quem encolhe (com "…") é o status. */
+.arvore-orcamentos {
+    container-type: inline-size;
+}
+
+.arvore-no .aba-orcamento,
+.arvore-tag,
+.arvore-contagem,
+.arvore-abrir {
+    flex: none;
+    white-space: nowrap;
+}
+
+.arvore-no .arvore-status {
+    flex: 1 1 0;
+}
+
+.arvore-contagem .curto {
+    display: none;
+}
+
+@container (max-width: 420px) {
+    .arvore-tag {
+        display: none;
+    }
+
+    .arvore-contagem .longo {
+        display: none;
+    }
+
+    .arvore-contagem .curto {
+        display: inline;
+    }
+
+    .arvore-no {
+        gap: 6px;
+    }
+}
