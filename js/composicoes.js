@@ -170,7 +170,7 @@ async function criarLinhaComposicao(produto) {
 
     const linha = `
         <tr>
-            <td>${id}</td>
+            <td style="white-space: nowrap;">${typeof botaoFichaItem === 'function' ? botaoFichaItem(id) : ''}${id}</td>
             <td style="text-align: center;">
                 ${pode('composicoes.editar')
             ? `<img src="imagens/pesquisar.svg" style="width: 1.5rem; cursor: pointer;" onclick="cadastrarItem('${id}')">`

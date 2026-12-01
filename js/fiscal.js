@@ -3815,7 +3815,7 @@ function adicionarItemNFe(item = {}) {
     // Código numa coluna própria (antes ficava embaixo da descrição e desalinhava as linhas);
     // saldo e "sem NCM" ficam na dica do código.
     tr.innerHTML = `
-        <td class="fis-item-cod" data-item-info>${item.item_id ? escFis(item.codigo || item.item_id) : ''}</td>
+        <td class="fis-item-cod" data-item-info>${item.item_id ? botaoFichaItem(item.item_id) + escFis(item.codigo || item.item_id) : ''}</td>
         <td class="fis-item-cel">
             <input type="hidden" name="item_id" value="${escFis(item.item_id || '')}">
             <input type="hidden" name="codigo" value="${escFis(item.codigo || '')}">
@@ -4081,7 +4081,7 @@ function usarItemEmissaoFis(linha, indice, botao) {
         el.classList.remove('fis-pendente-busca')
     }
     const info = tr.querySelector('[data-item-info]')
-    info.textContent = c.codigo || ''
+    info.innerHTML = c.id ? botaoFichaItem(c.id) + escFis(c.codigo || '') : escFis(c.codigo || '')
     info.title = [c.saldo != null ? `Saldo ${qtdEst(c.saldo)}` : '', c.ncm ? '' : 'SEM NCM no cadastro'].filter(Boolean).join(' · ')
     info.classList.toggle('fis-negativo', !c.ncm)
     agendarPreviaFis()

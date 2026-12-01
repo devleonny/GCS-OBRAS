@@ -168,7 +168,7 @@ function criarLinhaEstoque(d) {
                 <input type="checkbox" class="fin-marcar" data-marcar-saldo value="${id}" data-valor="${Number(d.valor_estoque) || 0}" ${selecaoSaldosEst.has(String(d.id)) ? 'checked' : ''}
                     onclick="event.stopPropagation(); marcarSaldoEst(this)" ondblclick="event.stopPropagation()" aria-label="Marcar item">
             </td>
-            <td class="fin-centro fin-doc"><span class="fis-link" onclick="event.stopPropagation(); detalheItemEstoque('${id}')" title="Abrir o item">${escEst(d.codigo)}</span></td>
+            <td class="fin-centro fin-doc">${botaoFichaItem(d.id)}<span class="fis-link" onclick="event.stopPropagation(); detalheItemEstoque('${id}')" title="Abrir o item">${escEst(d.codigo)}</span></td>
             <td class="fin-obs fin-nome" title="${escEst([d.descricao, d.modelo].filter(Boolean).join(' · '))}"><span class="fin-obs-txt">${escEst(d.descricao || '')}${d.modelo ? ` <small>${escEst(d.modelo)}</small>` : ''}</span></td>
             <td class="fin-centro">${escEst(d.unidade || '')}</td>
             <td>${escEst(d.tipo || '')}</td>
@@ -2088,4 +2088,168 @@ async function desfazerConferenciaUso(requisicaoId) {
         removerOverlay()
         popup({ mensagem: mensagemErroEst(err) })
     }
+}
+
+// ---------------------------------------------------------------- ficha do item (01/12/2026, a pedido)
+// Ícone de detalhes na primeira coluna das tabelas de itens (NF-e, requisição, orçamento, saldos, composições):
+// popup com abas Dados | Preços | Estoque | Movimentações (gcs /estoque/item/ficha). Estoque, CMC, custos e
+// movimentos só para quem vê os saldos; notas só para quem vê o Fiscal (o servidor já não manda).
+const ICONE_FICHA_ITEM = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+
+function botaoFichaItem(itemId) {
+    if (itemId == null || itemId === '') return ''
+    return `<button type="button" class="ficha-item-btn" title="Detalhes do item" aria-label="Detalhes do item"
+        onclick="event.stopPropagation(); abrirFichaItem('${escEst(itemId)}')">${ICONE_FICHA_ITEM}</button>`
+}
+
+function mostrarAbaFichaItem(botao) {
+    const painel = botao.closest('.ficha-item')
+    painel.querySelectorAll('.fin-abas button').forEach(b => b.setAttribute('aria-selected', String(b === botao)))
+    painel.querySelectorAll('[data-painel-ficha]').forEach(p => { p.hidden = p.dataset.painelFicha !== botao.dataset.aba })
+}
+
+async function abrirFichaItem(itemId) {
+    overlayAguarde()
+    let r
+    try {
+        r = await apiEstoque('item/ficha', { item_id: itemId })
+        removerOverlay()
+    } catch (err) {
+        removerOverlay()
+        return popup({ mensagem: mensagemErroEst(err) })
+    }
+    const { item: i, precos = [], estoque, notas, omie, acesso = {} } = r
+    const data = d => d ? new Date(d).toLocaleDateString('pt-BR') : ''
+    const campo = (rotulo, valor) => valor == null || String(valor).trim() === '' ? ''
+        : `<div class="ficha-item-campo"><span>${rotulo}</span><b>${escEst(valor)}</b></div>`
+    const datasheet = i.datasheet_arquivo ? `https://api.gcs.app.br/uploads/${encodeURIComponent(i.datasheet_arquivo)}` : i.datasheet_link
+
+    const abaDados = `
+        <div class="ficha-item-dados">
+            <div class="ficha-item-imagem">${i.imagem
+                ? `<img src="${escEst(i.imagem)}" alt="" onclick="window.open(this.src, '_blank')" title="Abrir a imagem">`
+                : '<span>Sem imagem</span>'}</div>
+            <div class="ficha-item-campos">
+                ${campo('Código', i.codigo || i.id)}
+                ${campo('Descrição', i.descricao)}
+                ${campo('Fabricante', i.fabricante)}
+                ${campo('Modelo', i.modelo)}
+                ${campo('Part number', i.partnumber)}
+                ${campo('Unidade', i.unidade)}
+                ${campo('Tipo', i.tipo)}
+                ${campo('Sistema', i.sistema)}
+                ${campo('Setor', i.setor)}
+                ${campo('Família', i.familia)}
+                ${campo('Grupo', i.grupo)}
+                ${campo('Agrupamento', i.agrupamento)}
+                ${campo('Classificação', i.classificacao)}
+                ${campo('NCM', i.ncm)}
+                ${campo('CEST', i.cest)}
+                ${campo('EAN', i.ean)}
+                ${campo('Origem', i.origem)}
+                ${campo('Estoque mínimo', i.estoque_minimo != null ? qtdEst(i.estoque_minimo) : null)}
+                ${i.excluido ? '<div class="ficha-item-campo"><span>Situação</span><b class="fis-negativo">Excluído do cadastro</b></div>' : ''}
+                ${datasheet ? `<div class="ficha-item-campo"><span>Datasheet</span><b><a class="fis-link" href="${escEst(datasheet)}" target="_blank" rel="noopener">Abrir</a></b></div>` : ''}
+            </div>
+        </div>`
+
+    const custos = precos.some(p => p.custo != null || p.valor_custo != null || p.fornecedor)
+    const custoDe = p => p.valor_custo ?? p.custo
+    const abaPrecos = precos.length ? `
+        <div class="fis-tabela-rolagem">
+            <table class="fis-tabela">
+                <thead><tr><th>Tabela</th><th class="fis-num">Valor</th>${custos ? '<th class="fis-num">Custo</th><th class="fis-num">Margem</th><th>Fornecedor</th>' : ''}<th>Cotação</th><th>Por</th></tr></thead>
+                <tbody>${precos.map(p => `
+                    <tr>
+                        <td>${escEst(p.lpu)}${p.lpu_tipo === 'derivada' ? ' <small title="Calculada a partir de outra tabela">🔒</small>' : ''}</td>
+                        <td class="fis-num"><b>${dinheiro(p.valor)}</b></td>
+                        ${custos ? `<td class="fis-num">${custoDe(p) != null && custoDe(p) !== '' ? dinheiro(custoDe(p)) : '—'}</td>
+                        <td class="fis-num">${p.margem != null && p.margem !== '' ? `${Number(p.margem).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%` : '—'}</td>
+                        <td>${escEst(p.fornecedor || '') || '—'}</td>` : ''}
+                        <td>${data(p.data)}</td>
+                        <td>${escEst(p.usuario || '')}</td>
+                    </tr>`).join('')}
+                </tbody>
+            </table>
+        </div>` : '<div class="fis-vazio">Item sem preço nas tabelas (LPUs).</div>'
+
+    let abaEstoque = '<div class="fis-vazio">Sem acesso ao estoque.</div>'
+    if (estoque) {
+        const s = estoque.saldo || {}
+        const comCmc = (omie || []).filter(o => Number(o.saldo) > 0 && Number(o.cmc) > 0)
+        const qtdOmie = comCmc.reduce((t, o) => t + Number(o.saldo), 0)
+        const mediaOmie = qtdOmie ? comCmc.reduce((t, o) => t + Number(o.saldo) * Number(o.cmc), 0) / qtdOmie : null
+        const compras = (notas || []).filter(n => n.direcao === 'ENTRADA' && n.status !== 'CANCELADA')
+        abaEstoque = `
+            <div class="fis-resumo ficha-item-resumo">
+                <div><span>Saldo</span><b class="${Number(s.saldo) < 0 ? 'fis-negativo' : ''}">${qtdEst(s.saldo ?? 0)} <small>${escEst(i.unidade || '')}</small></b></div>
+                <div><span>CMC (custo médio)</span><b>${s.custo_medio != null ? dinheiro(s.custo_medio) : '—'}</b></div>
+                <div><span>Valor em estoque</span><b>${dinheiro(s.valor_estoque || 0)}</b></div>
+                <div><span>Última compra</span><b>${compras[0] ? dinheiro(compras[0].valor_unitario) : '—'}</b>${compras[0] ? `<small>${data(compras[0].data)} · ${escEst(compras[0].participante_nome || '')}</small>` : ''}</div>
+            </div>
+            ${estoque.locais?.length ? `
+            <div class="est-item-onde"><span>Onde está</span>${estoque.locais.map(l => `
+                <span class="est-local-chip ${l.local_tipo === 'DIVERGENCIA' ? 'divergencia' : ''}">${escEst(l.app)} · ${escEst(l.local_nome)} <b>${qtdEst(l.saldo)}</b></span>`).join('')}
+            </div>` : '<div class="fis-vazio">Sem saldo nos locais do GCS.</div>'}
+            ${omie?.length ? `
+            <div class="ficha-item-omie">
+                <div><b>Posição do Omie em ${data(omie[0].data_posicao)}</b> <small>(referência provisória, até a contagem)</small></div>
+                <table class="fis-tabela">
+                    <thead><tr><th>Empresa</th><th>Local</th><th>Produto no Omie</th><th class="fis-num">Saldo</th><th class="fis-num">CMC</th></tr></thead>
+                    <tbody>${omie.map(o => `
+                        <tr><td>${escEst(o.app)}</td><td>${escEst(o.local_nome)}</td><td title="${escEst(o.descricao || '')}">${escEst(o.codigo || '')} ${escEst(o.descricao || '')}</td>
+                            <td class="fis-num">${qtdEst(o.saldo)}</td><td class="fis-num">${o.cmc != null ? dinheiro(o.cmc) : '—'}</td></tr>`).join('')}
+                    </tbody>
+                </table>
+                ${mediaOmie != null ? `<small>CMC médio no Omie: <b>${dinheiro(mediaOmie)}</b></small>` : ''}
+            </div>` : ''}`
+    }
+
+    const movimentos = estoque?.movimentos || []
+    const linhasNotas = (notas || []).map(n => {
+        const q = Number(n.quantidade) || 0, entrada = n.direcao === 'ENTRADA'
+        return `
+            <tr class="${n.status === 'CANCELADA' ? 'fis-estornado' : ''}">
+                <td>${data(n.data)}</td>
+                <td>${etiquetaEst(entrada ? 'Compra' : 'Saída', entrada ? '#1f7a3d' : '#2563eb')}${n.status === 'CANCELADA' ? ' <small>(cancelada)</small>' : ''}</td>
+                <td><span class="fis-link" onclick="abrirDocumentoFiscal('${escEst(n.id)}')">${n.modelo === 'NFSE' ? 'NFS-e' : 'NF-e'} ${escEst(n.numero || '')}</span> <small>${escEst(n.app || '')}</small></td>
+                <td title="${escEst(n.participante_nome || '')}">${escEst(n.participante_nome || '')}${n.orcamento ? ` <small>${escEst(n.orcamento)}</small>` : ''}</td>
+                <td class="fis-num ${entrada ? 'fis-positivo' : 'fis-negativo'}"><b>${entrada ? '+' : '−'}${qtdEst(q)}</b></td>
+                <td class="fis-num">${dinheiro(n.valor_unitario)}</td>
+                <td>${escEst(n.cfop || '')}</td>
+            </tr>`
+    }).join('')
+    const blocoMovEstoque = !acesso.estoque ? '' : `
+        <b class="ficha-item-sub">Estoque do GCS</b>
+        ${movimentos.length ? `
+        <div class="fis-tabela-rolagem ficha-item-rolagem">
+            <table class="fis-tabela fin-extrato est-item-mov">
+                <thead><tr><th>Data</th><th>Tipo</th><th>Local</th><th class="fis-num">Qtd</th><th class="fis-num">Custo unit.</th><th>Origem / documento</th><th>Observação</th><th>Usuário</th><th></th></tr></thead>
+                <tbody>${movimentos.map(linhaMovimentoItemEst).join('')}</tbody>
+            </table>
+        </div>${movimentos.length >= 100 ? '<small>últimos 100 movimentos</small>' : ''}` : '<div class="fis-vazio">Nenhum movimento de estoque no GCS ainda.</div>'}`
+    const blocoNotas = !acesso.notas ? '' : `
+        <b class="ficha-item-sub">Notas com este item (compras e saídas)</b>
+        ${linhasNotas ? `
+        <div class="fis-tabela-rolagem ficha-item-rolagem">
+            <table class="fis-tabela">
+                <thead><tr><th>Data</th><th>Tipo</th><th>Nota</th><th>Fornecedor / cliente</th><th class="fis-num">Qtd</th><th class="fis-num">Valor unit.</th><th>CFOP</th></tr></thead>
+                <tbody>${linhasNotas}</tbody>
+            </table>
+        </div>${(notas || []).length >= 60 ? '<small>últimas 60 notas</small>' : ''}` : '<div class="fis-vazio">Nenhuma nota do GCS com este item.</div>'}`
+    const abaMov = acesso.estoque || acesso.notas ? blocoMovEstoque + blocoNotas : '<div class="fis-vazio">Sem acesso ao estoque e ao Fiscal.</div>'
+
+    const abas = [['dados', 'Dados'], ['precos', `Preços <small>${precos.length}</small>`], ['estoque', 'Estoque'], ['mov', 'Movimentações']]
+    popup({
+        titulo: `${i.codigo || i.id} · ${i.descricao || 'Item'}`,
+        elemento: `
+            <div class="fis-painel popup-consulta ficha-item" data-ficha-item="${escEst(i.id)}">
+                <div class="fin-abas" role="tablist">${abas.map(([k, n], x) =>
+                    `<button type="button" role="tab" data-aba="${k}" aria-selected="${x === 0}" onclick="mostrarAbaFichaItem(this)">${n}</button>`).join('')}</div>
+                <div class="ficha-item-aba" data-painel-ficha="dados">${abaDados}</div>
+                <div class="ficha-item-aba" data-painel-ficha="precos" hidden>${abaPrecos}</div>
+                <div class="ficha-item-aba" data-painel-ficha="estoque" hidden>${abaEstoque}</div>
+                <div class="ficha-item-aba" data-painel-ficha="mov" hidden>${abaMov}</div>
+            </div>`
+    })
 }

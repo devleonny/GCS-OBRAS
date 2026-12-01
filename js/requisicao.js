@@ -418,8 +418,8 @@ async function criarLinhaRequisicao(item) {
             data-avulso=${avulso ? 'S' : 'N'} 
             ${codigo !== 'novo' ? `data-codigo="${codigo}"` : ''}>
             
-            <td>
-                <img src="${imagem || logo}" onerror="this.onerror = null; this.src = logo">
+            <td style="white-space: nowrap;">
+                ${!avulso && codigo && codigo !== 'novo' ? botaoFichaItem(codigo) : ''}<img src="${imagem || logo}" onerror="this.onerror = null; this.src = logo">
             </td>
 
             <td style="font-size: 1.2em; white-space: nowrap;">
@@ -790,8 +790,8 @@ async function gerarPdfRequisicao(id, visualizar) {
 
             const tr = `
             <tr>
-                <td>
-                    <img src="${imagem || logo}" style="width: 4rem;" onerror="this.onerror = null; this.src = logo">
+                <td style="white-space: nowrap;">
+                    ${codigo ? botaoFichaItem(codigo) : ''}<img src="${imagem || logo}" style="width: 4rem;" onerror="this.onerror = null; this.src = logo">
                 </td>
                 <td>${codigo}</td>
                 <td>

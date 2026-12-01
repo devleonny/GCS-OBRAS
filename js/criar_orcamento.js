@@ -765,8 +765,8 @@ function carregarLinhaOrcamento(produto) {
             </div>`
 
         const celulas = `
-            <div style="${horizontal}; padding: 0.5rem; gap: 0.5rem;">
-                <span>${codigo}</span>
+            <div style="${horizontal}; padding: 0.5rem; gap: 0.25rem; align-items: center;">
+                ${ehItemAvulso(produto) ? '' : botaoFichaItem(codigo)}<span>${codigo}</span>
             </div>
 
             <div style="${vertical}">
@@ -1450,7 +1450,7 @@ function linhasComposicoesOrcamento(produto) {
     const tds = `
         <td>
             <div class="campo-codigo-composicao">
-                <span>${codigo}</span>
+                <span>${botaoFichaItem(codigo)}${codigo}</span>
                 <div class="composicao">
                     <img src="imagens/elo_${agrupamentoON}.png" onclick="verAgrupamento('${codigo}')">
                     ${moduloComposicoes ? `<img src="imagens/editar.png" onclick="cadastrarItem('${codigo}')">` : ''}
