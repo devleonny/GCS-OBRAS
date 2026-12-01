@@ -179,3 +179,4 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 @media (max-width: 600px) { .chatgcs { width: 100vw; } }
 .chatgcs-balao { touch-action: none; user-select: none; }
 .chatgcs-balao.arrastando { cursor: grabbing; }
+.chatgcs.soltando::after { content: 'Solte a planilha aqui (.xlsx ou .csv)'; position: absolute; inset: 8px; z-index: 5; display: grid; place-items: center; border: 2px dashed #356443; border-radius: 10px; background: #f3faf0; color: #2c5338; font-size: 16px; font-weight: 600; pointer-events: none; }

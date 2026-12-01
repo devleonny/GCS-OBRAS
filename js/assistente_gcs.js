@@ -349,7 +349,7 @@ async function alternarChatGCS() {
             <div class="chatgcs-mensagens" id="mensagensChatGCS" aria-live="polite"></div>
             <div id="planilhaGece" class="chatgcs-planilha" hidden></div>
             <form onsubmit="enviarChatGCS(event)">
-                <label class="chatgcs-clipe" title="Enviar planilha (.xlsx ou .csv)" ${chatGCS.situacao?.planilha ? '' : 'hidden'}>
+                <label class="chatgcs-clipe" title="Enviar planilha (.xlsx ou .csv), ou arraste o arquivo para o chat" ${chatGCS.situacao?.planilha ? '' : 'hidden'}>
                     <input type="file" accept=".xlsx,.csv" onchange="escolherPlanilhaGece(this)">
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#356443" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13.5 3.4a3.7 3.7 0 0 1 5.2 5.2L10 17.3a1.8 1.8 0 0 1-2.6-2.6l8-8"/></svg></label>
                 <textarea id="textoChatGCS" rows="1" maxlength="8000" placeholder="${chatGCS.situacao?.modo === 'almanaque' ? 'Pergunte como fazer algo no GCS...' : 'Pergunte ou peça uma alteração...'}" oninput="ajustarCampoChatGCS()"
@@ -360,6 +360,7 @@ async function alternarChatGCS() {
             </form>
             </section>
         </aside>`)
+    arrastarPlanilhaGece(document.getElementById('painelChatGCS'))
     aplicarGece()
     if (chatGCS.planilha) mostrarPlanilhaGece(chatGCS.planilha)
     await atualizarSituacaoChatGCS()
@@ -372,10 +373,38 @@ async function alternarChatGCS() {
 function escolherPlanilhaGece(input) {
     const arquivo = input.files[0]
     input.value = ''
+    receberPlanilhaGece(arquivo)
+}
+function receberPlanilhaGece(arquivo) {
     if (!arquivo) return
     if (!/\.(xlsx|csv)$/i.test(arquivo.name)) return popup({ mensagem: 'Envie uma planilha .xlsx ou .csv.' })
     if (arquivo.size > 3 * 1024 * 1024) return popup({ mensagem: 'A planilha pode ter até 3 MB.' })
     mostrarPlanilhaGece(arquivo)
+}
+// Arquivo arrastado do computador e solto em qualquer ponto do chat.
+function arrastarPlanilhaGece(painel) {
+    const temArquivo = e => [...(e.dataTransfer?.types || [])].includes('Files')
+    const marcar = sim => painel.classList.toggle('soltando', sim)
+    const sobre = e => {
+        if (!temArquivo(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        e.dataTransfer.dropEffect = 'copy'
+        marcar(!!chatGCS.situacao?.planilha)
+    }
+    painel.addEventListener('dragenter', sobre)
+    painel.addEventListener('dragover', sobre)
+    painel.addEventListener('dragleave', e => { if (!painel.contains(e.relatedTarget)) marcar(false) })
+    painel.addEventListener('drop', e => {
+        if (!temArquivo(e)) return
+        e.preventDefault()
+        marcar(false)
+        const { files } = e.dataTransfer
+        if (!chatGCS.situacao?.planilha) return popup({ mensagem: 'Seu acesso não envia planilha ao Gecê.' })
+        if (files.length > 1) return popup({ mensagem: 'Envie uma planilha por vez.' })
+        painel.classList.remove('na-lista')
+        receberPlanilhaGece(files[0])
+    })
 }
 function mostrarPlanilhaGece(arquivo) {
     chatGCS.planilha = arquivo || null
