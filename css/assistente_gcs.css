@@ -26,7 +26,7 @@
 .gece-rosto { display: none; }
 .gece[data-humor="neutro"] .gece-r-neutro, .gece[data-humor="feliz"] .gece-r-feliz, .gece[data-humor="apaixonado"] .gece-r-apaixonado,
 .gece[data-humor="sono"] .gece-r-sono, .gece[data-humor="bravo"] .gece-r-bravo, .gece[data-humor="surpreso"] .gece-r-surpreso,
-.gece[data-humor="triste"] .gece-r-triste, .gece[data-humor="pensando"] .gece-r-pensando, .gece[data-humor="comemorando"] .gece-r-comemorando { display: inline; }
+.gece[data-humor="triste"] .gece-r-triste, .gece[data-humor="pensando"] .gece-r-pensando, .gece[data-humor="comemorando"] .gece-r-comemorando, .gece[data-humor="binoculo"] .gece-r-binoculo { display: inline; }
 
 /* Rostos */
 .gece-olhar { transition: transform .12s steps(1); }
@@ -58,6 +58,13 @@
 .gece-z1, .gece-z2 { opacity: 0; animation: gece-z 2.4s steps(1) 2.4s infinite; }
 .gece-z2 { animation-delay: 3.2s; }
 @keyframes gece-z { 0% { opacity: 1; } 70% { opacity: 0; } }
+/* Binóculo: sobe até os olhos, depois varre de um lado para o outro com um brilho na lente */
+.gece[data-lado="direita"] .gece-lado { transform: translateX(39px) scaleX(-1); }
+.gece-bino { animation: gece-bino-sobe .3s steps(3) 1, gece-bino-varre 1s steps(1) .3s infinite; }
+.gece-brilho { animation: gece-batida .5s steps(1) infinite; }
+.gece[data-humor="binoculo"] .gece-tudo { transform: translateY(.8px); }
+@keyframes gece-bino-sobe { 0% { transform: translate(-3px, 9px); } 100% { transform: none; } }
+@keyframes gece-bino-varre { 0% { transform: none; } 25% { transform: translate(-1px, 1px); } 50% { transform: none; } 75% { transform: translate(1px, 0); } }
 .gece-pisca { animation: gece-batida .5s steps(1) infinite; }
 .gece-lagrima { animation: gece-lagrima 1.6s steps(4) infinite; }
 @keyframes gece-lagrima { 0% { transform: none; opacity: 1; } 100% { transform: translateY(3px); opacity: 0; } }

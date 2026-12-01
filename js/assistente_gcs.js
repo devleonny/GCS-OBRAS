@@ -55,7 +55,7 @@ function markdownChatGCS(textoBruto) {
 // A animação é quadro a quadro, nas classes gece-* de css/assistente_gcs.css.
 const GECE = (() => {
     const COR = { K: '#14201a', W: '#f7f9f8', G: '#cfd8d2', Y: '#f2c230', O: '#d99a0e', S: '#0d1d16', E: '#7de3a0', D: '#2b3631',
-        T: '#e4f2dc', C: '#c5dccb', N: '#356443', B: '#1a4dff', L: '#4fd67a', M: '#b12425', P: '#ff6b9a', R: '#ff5a4f', A: '#6ec1ff', Z: '#dfe7e2' }
+        T: '#e4f2dc', C: '#c5dccb', N: '#356443', B: '#1a4dff', L: '#4fd67a', M: '#b12425', P: '#ff6b9a', R: '#ff5a4f', A: '#6ec1ff', Z: '#dfe7e2', V: '#5f7168', H: '#94a69c' }
     const nova = () => new Map()
     const pinta = (m, x, y, c) => m.set(x + ',' + y, c)
     const ret = (m, x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) pinta(m, x, y, c) }
@@ -140,6 +140,16 @@ const GECE = (() => {
         })) + so(mapa(m => { pinta(m, 1, -2, 'P'); pinta(m, 36, -4, 'L'); pinta(m, 41, 7, 'Y'); pinta(m, -2, 9, 'A'); pinta(m, 20, -6, 'P') }), 'gece-confete') +
             so(mapa(m => { pinta(m, 8, -5, 'Y'); pinta(m, 31, -3, 'P'); pinta(m, -1, 2, 'L'); pinta(m, 41, 0, 'A'); pinta(m, 27, -7, 'Y') }), 'gece-confete gece-atraso')
     }
+    // Binóculo na diagonal, apontado para o canto de baixo (do lado de dentro da tela: data-lado). Sai da moldura.
+    const tubo = (m, x0, y0, x1, y1) => { linha(m, x0, y0, x1, y1, 5, 'V'); linha(m, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 1, 'H') }
+    const lente = (m, x, y) => { disco(m, x, y, 4, 'D'); disco(m, x, y, 2.6, 'A'); pts(m, [[x - 1, y - 1], [x, y - 1], [x - 1, y]], 'W') }
+    ROSTOS.binoculo = '<g class="gece-lado">' + so(mapa(m => ret(m, 24, 21, 25, 22, 'E'))) +
+        '<g class="gece-bino">' + svg(mapa(m => {
+        tubo(m, 24, 17, 17, 24); tubo(m, 15, 16, 8, 23)
+        linha(m, 13, 20, 19, 21, 3, 'O')                         // ponte entre os tubos
+        ret(m, 13, 14, 17, 17, 'O'); ret(m, 22, 15, 26, 18, 'O')   // oculares
+        lente(m, 16, 26); lente(m, 6, 24)
+    })) + so(mapa(m => pts(m, [[7, 25], [6, 26], [17, 27], [16, 28]], 'W')), 'gece-brilho') + '</g></g>'
     const rostos = Object.entries(ROSTOS).map(([h, s]) => `<g class="gece-rosto gece-r-${h}">${s}</g>`).join('')
 
     const svgCabeca = svg(base)
@@ -159,7 +169,7 @@ const GECE = (() => {
 // Dentro do chat ele não reage a clique: a cara de cada resposta vem do que ela trouxe (humorDaRespostaGece).
 const proximoCochiloGece = () => Date.now() + (10 + Math.random() * 15) * 60e3   // a cada 10 a 25 minutos
 const vidaGece = { reacao: null, ate: 0, ultimo: Date.now(), cliques: [], quadro: 0, perto: false, novidade: false,
-    cochiloAte: 0, proximoCochilo: proximoCochiloGece() }
+    cochiloAte: 0, proximoCochilo: proximoCochiloGece(), apertado: false }
 
 function dormeEmGece() {
     const hora = new Date().getHours()
@@ -241,6 +251,30 @@ document.addEventListener('pointermove', e => {
         }
     })
 }, { passive: true })
+
+// Rolou a página: põe o binóculo e olha para o canto de baixo enquanto rola. Só rolagem da pessoa (roda do mouse, dedo ou
+// barra arrastada), não a que o sistema faz; e não passa por cima de outra reação, da resposta chegando ou do aviso.
+function binoculoGece(e) {
+    const balao = document.getElementById('botaoChatGCS')
+    if (!balao || e.ctrlKey) return
+    if (e.type === 'scroll' && !vidaGece.apertado) return
+    atividadeGece()
+    const agora = Date.now(), outra = vidaGece.reacao && vidaGece.reacao !== 'binoculo' && agora < vidaGece.ate
+    if (outra || ['pensando', 'surpreso'].includes(humorDeFundoGece())) return
+    const comecando = vidaGece.reacao !== 'binoculo' || agora >= vidaGece.ate
+    Object.assign(vidaGece, { reacao: 'binoculo', ate: agora + 1300, cochiloAte: 0 })
+    if (!comecando) return
+    const r = balao.getBoundingClientRect(), lado = r.left + r.width / 2 < innerWidth / 2 ? 'direita' : 'esquerda'
+    for (const svg of document.querySelectorAll('#botaoChatGCS .gece, #painelChatGCS header .gece')) svg.dataset.lado = lado
+    aplicarGece()
+    const guardar = () => vidaGece.reacao === 'binoculo' && Date.now() < vidaGece.ate ? setTimeout(guardar, vidaGece.ate - Date.now() + 20) : aplicarGece()
+    setTimeout(guardar, 1320)
+}
+document.addEventListener('wheel', binoculoGece, { capture: true, passive: true })
+document.addEventListener('touchmove', binoculoGece, { capture: true, passive: true })
+document.addEventListener('scroll', binoculoGece, { capture: true, passive: true })
+document.addEventListener('pointerdown', () => { vidaGece.apertado = true }, true)
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { vidaGece.apertado = false }, true)
 
 // Mouse numa pendência da tela inicial (os cartões .pendencia-card, central_chamados.js): fica bravo.
 document.addEventListener('pointerover', e => {
