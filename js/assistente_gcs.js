@@ -308,7 +308,6 @@ async function alternarChatGCS() {
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
             </form>
-            <small class="chatgcs-dica">Enter envia · Shift + Enter quebra a linha</small>
         </aside>`)
     aplicarGece()
     await atualizarSituacaoChatGCS()

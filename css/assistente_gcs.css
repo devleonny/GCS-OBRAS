@@ -118,7 +118,7 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 .chatgcs-acoes button { padding: 8px 12px; border: 1px solid #cfd8d2; border-radius: 8px; background: #fff; color: #222; cursor: pointer; }
 .chatgcs-acoes .sim { border-color: #2f7d4f; background: #2f7d4f; color: #fff; }
 /* Campo de envio: uma caixa arredondada com o texto e o botão redondo dentro; verde ao focar, cresce com o texto. */
-.chatgcs form { display: flex; align-items: center; gap: 8px; margin: 12px 14px 6px; padding: 5px 5px 5px 16px;
+.chatgcs form { display: flex; align-items: center; gap: 8px; margin: 12px 14px; padding: 5px 5px 5px 16px;
     border: 1.5px solid #cfd8d2; border-radius: 22px; background: #f5f8f6; transition: border-color .15s, box-shadow .15s, background .15s; }
 .chatgcs form:focus-within { border-color: #2f7d4f; background: #fff; box-shadow: 0 0 0 3px #2f7d4f1f; }
 .chatgcs form textarea { flex: 1; min-width: 0; max-height: 140px; margin: 0; padding: 8px 0; border: 0; outline: 0; box-shadow: none;
@@ -130,8 +130,6 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 .chatgcs form button:hover:not(:disabled) { background: #2f7d4f; }
 .chatgcs form button:active:not(:disabled) { transform: scale(.9); }
 .chatgcs form button:disabled { background: #dfe5e1; color: #fff; cursor: default; }
-.chatgcs-dica { padding: 0 14px 10px; color: #9aa59f; font-size: 11px; text-align: center; }
-@media (hover: none) { .chatgcs-dica { display: none; } }
 .chatgcs-config { display: flex; flex-direction: column; gap: 8px; width: min(420px, 85vw); padding: 12px; text-align: left; }
 .chatgcs-config p { margin: 0; }
 .chatgcs-campo { display: flex; flex-direction: column; gap: 3px; }
