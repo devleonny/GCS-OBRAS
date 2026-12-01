@@ -479,15 +479,25 @@ async function abrirAtalhos(id) {
         } else {
 
             const slaves = pesqMaster.resultados
-                .map(res => `<span class="tag-vinculado slave">${res.slave}</span>`)
+                .map(res => `
+                    <span class="aviso-master-filho">
+                        <img src="imagens/link2.png">
+                        <span>${res.slave}</span>
+                    </span>`)
                 .join('')
 
+            const qtd = pesqMaster.resultados.length
+
             avisoMaster = `
-            <hr>
-            <div style="display: flex; flex-direction: column; gap: 2px;">
-                <span style="text-align: left; width: 400px;">Este orçamento é <b>master</b>, ele não pode ser vinculado a ninguém. 
-                <br>A não ser que estes filhos sejam desvinculados...</span>
-                ${slaves}
+            <div class="aviso-master">
+                <div class="aviso-master-topo">
+                    <img src="imagens/chave.png">
+                    <div class="aviso-master-textos">
+                        <b>Orçamento master</b>
+                        <span>Não pode ser vinculado a outro orçamento enquanto ${qtd == 1 ? 'este filho estiver vinculado' : `estes ${qtd} filhos estiverem vinculados`}.</span>
+                    </div>
+                </div>
+                <div class="aviso-master-filhos">${slaves}</div>
             </div>
             `
         }

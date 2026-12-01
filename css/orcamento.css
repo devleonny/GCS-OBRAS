@@ -613,6 +613,71 @@
     border-radius: 20px;
 }
 
+/* Aviso de orçamento master nas Opções do Orçamento */
+.aviso-master {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #f0c75e;
+    border-left: 4px solid #e0a800;
+    border-radius: 8px;
+    background-color: #fff8e1;
+}
+
+.aviso-master-topo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.aviso-master-topo > img {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.aviso-master-textos {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    font-size: 0.85rem;
+    color: #5c4a12;
+}
+
+.aviso-master-textos b {
+    font-size: 0.95rem;
+    color: #3d3000;
+}
+
+.aviso-master-filhos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.aviso-master-filho {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid #9ccdf7;
+    border-radius: 6px;
+    background-color: #fff;
+    color: #1d5a8f;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.aviso-master-filho img {
+    width: 14px;
+    height: 14px;
+}
+
 .balao-status {
     cursor: pointer;
     position: relative;
