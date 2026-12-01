@@ -1347,8 +1347,8 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                                 </div>
                                 <label class="fin-campo"><span>Vencimento *</span>
                                     <input class="fis-input" type="date" name="vencimento" value="${escFin(vencimento)}" ${travaVencimento ? 'readonly' : ''} oninput="sincronizarTopoFin()"></label>
-                                ${rec ? '' : `<label class="fin-campo" title="O vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil"><span>Previsão de ${termoFin('pagamento', tipo)}</span>
-                                    <input class="fis-input" type="date" data-previsao-fin value="${escFin(previsaoFin(vencimento))}" readonly tabindex="-1"></label>`}
+                                ${rec ? '' : `<label class="fin-campo" title="${t?.previsao && dia(t.previsao) !== previsaoFin(vencimento) ? 'Previsão própria desta fatura; mudar o vencimento volta para o próximo dia útil' : 'O vencimento ou, se cair em sábado, domingo ou feriado, o próximo dia útil'}"><span>Previsão de ${termoFin('pagamento', tipo)}</span>
+                                    <input class="fis-input" type="date" data-previsao-fin data-venc-gravado="${escFin(t ? vencimento : '')}" data-gravada="${escFin(dia(t?.previsao))}" value="${escFin(dia(t?.previsao) || previsaoFin(vencimento))}" readonly tabindex="-1"></label>`}
                                 <label class="fin-campo"><span>Valor *${t ? ` <small class="fin-parcela">${escFin(t.parcela_texto)}</small>` : ''}</span>
                                     <input class="fis-input fis-num" type="number" step="0.01" min="0.01" name="valor" value="${valor}" ${livre ? '' : 'readonly'} oninput="sincronizarTopoFin()"></label>
                                 <label class="fin-campo"><span>Empresa</span>
@@ -1357,7 +1357,7 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
                                         ${opcoesEmpresasFin(op.empresas, app)}
                                     </select></label>
                                 ${rec ? '' : `<label class="fin-campo" title="${baixaRecente ? `Data do último ${termoFin('pagamento', tipo)} registrado` : `Ainda sem ${termoFin('pagamento', tipo)}: acompanha a previsão`}"><span>Data ${pagar ? 'de pagamento' : 'de recebimento'}</span>
-                                    <input class="fis-input" type="date" data-data-pagamento-fin ${baixaRecente ? `data-fixa="1" value="${escFin(dia(baixaRecente.data))}"` : `value="${escFin(previsaoFin(vencimento))}"`} readonly tabindex="-1"></label>`}
+                                    <input class="fis-input" type="date" data-data-pagamento-fin ${baixaRecente ? `data-fixa="1" value="${escFin(dia(baixaRecente.data))}"` : `value="${escFin(dia(t?.previsao) || previsaoFin(vencimento))}"`} readonly tabindex="-1"></label>`}
                                 <label class="fin-campo"><span>Conta corrente</span>
                                     <select class="fis-input" name="conta_id" data-conta-original="${escFin(base?.conta_id || '')}" ${cancelada ? 'disabled' : ''}>${opcoesContasFin(op.contas, app, base?.conta_id)}</select></label>
                             </div>
@@ -1524,9 +1524,11 @@ function sincronizarTopoFin() {
     const vencimento = form.querySelector('[name="vencimento"]').value
     const valor = form.querySelector('[name="valor"]').value
     const dataPagamento = form.querySelector('[data-data-pagamento-fin]:not([data-fixa])')
-    if (dataPagamento) dataPagamento.value = previsaoFin(vencimento)
     const previsao = form.querySelector('[data-previsao-fin]')
-    if (previsao) previsao.value = previsaoFin(vencimento)
+    // Vencimento sem mudança: vale a previsão gravada (pode ser própria); mudou, volta a regra do dia útil.
+    const prevista = previsao?.dataset.gravada && previsao.dataset.vencGravado === vencimento ? previsao.dataset.gravada : previsaoFin(vencimento)
+    if (dataPagamento) dataPagamento.value = prevista
+    if (previsao) previsao.value = prevista
     const bloco = form.querySelector('[data-bloco-repetir]')
     if (bloco) {
         const primeiro = bloco.querySelector('[name="rep_primeiro"]')
@@ -1596,7 +1598,7 @@ function feriadosFin(ano) {
 }
 
 // Previsão de pagamento/recebimento: o vencimento ou, em fim de semana/feriado (nacional ou bancário), o próximo dia
-// útil. Só prévia do formulário: a que vale é a coluna fin_titulos.previsao (fin_proximo_dia_util, mesma regra).
+// útil. Só prévia do formulário: a que vale é a coluna fin_titulos.previsao (fin_proximo_dia_util ou a previsao_manual).
 function previsaoFin(iso) {
     const ano = Number(String(iso || '').slice(0, 4))
     if (!(ano >= 1900)) return '' // data ainda sendo digitada
