@@ -2298,3 +2298,98 @@
     min-width: 0;
     overflow-wrap: anywhere;
 }
+
+/* Fluxos unidos (js/ocorrencias.js, fim do arquivo): arrastar uma aba sobre outra. */
+.aba-correcao[draggable="true"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.aba-correcao.arrastando {
+    opacity: 0.4;
+}
+
+.aba-correcao.alvo-uniao {
+    opacity: 1;
+    background-color: #fff3e3;
+    border-color: #e47a00;
+    box-shadow: inset 0 0 0 2px #e47a00;
+}
+
+.aba-correcao.unida {
+    border-style: dashed;
+    border-color: #e47a00;
+}
+
+.aba-unida-icone {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    color: #e47a00;
+}
+
+.aba-unida-mais {
+    font-weight: 700;
+    color: #e47a00;
+    font-size: 0.8rem;
+}
+
+.fluxo-unir-menu,
+.fluxo-separar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 1rem;
+    max-width: 520px;
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.fluxo-unir-lista {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.fluxo-unir-lista button {
+    text-align: left;
+    white-space: normal;
+}
+
+.fluxo-unir-lista button.separar {
+    background-color: #b3261e;
+}
+
+.fluxo-separar-bloco {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #d6dadf;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.fluxo-separar-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    align-items: start;
+    padding: 6px;
+    border-radius: 6px;
+    background: #f4f6f8;
+    cursor: pointer;
+}
+
+.fluxo-separar-item em {
+    grid-column: 2;
+    font-size: 0.75rem;
+    color: #e47a00;
+    display: none;
+}
+
+.fluxo-separar-item:has(input:checked) em {
+    display: block;
+}
