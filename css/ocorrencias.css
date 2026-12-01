@@ -1998,6 +1998,55 @@
     display: flex;
     flex-direction: column;
     margin-left: 22px;
+    /* Escondidos até clicar no principal: descem com a altura. O recuo de 14px em cima guarda a ponta da
+       linha que sobe até o principal (a caixa corta o que passa dela). */
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    padding-top: 14px;
+    margin-top: -14px;
+    pointer-events: none;
+    transition: max-height 0.3s ease, opacity 0.2s ease;
+}
+
+.arvore-orcamentos.aberta .arvore-filhos {
+    max-height: calc(var(--qtd-filhos, 1) * 120px + 14px);
+    opacity: 1;
+}
+
+.arvore-orcamentos.aberta .arvore-ramo {
+    pointer-events: auto;
+}
+
+/* Seta e contagem do principal com vinculados. */
+.arvore-abrir {
+    display: inline-flex;
+    flex: none;
+    color: #6b7b8c;
+    transition: transform 0.25s ease, color 0.15s;
+}
+
+.arvore-abrir svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.arvore-orcamentos.aberta .arvore-abrir {
+    transform: rotate(90deg);
+    color: #e47c0c;
+}
+
+.arvore-contagem {
+    font-size: 0.68rem;
+    color: #5b6b7a;
+    background: #e4e9ef;
+    border-radius: 10px;
+    padding: 1px 7px;
+    white-space: nowrap;
+}
+
+.arvore-orcamentos.aberta .arvore-contagem {
+    display: none;
 }
 
 .arvore-ramo {

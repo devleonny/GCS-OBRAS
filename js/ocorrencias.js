@@ -915,6 +915,23 @@ function exibirAba(idOcorrencia, aba) {
 
 }
 
+// Vinculados escondidos no esquema do chamado: o clique no principal (ou na seta) desce/sobe a hierarquia.
+// Fica aberto enquanto a tela não recarrega (a lista se redesenha a cada atualização).
+const arvoresOrcamentosAbertas = new Set()
+function alternarArvoreOrcamentos(idOcorrencia, no) {
+    const arvore = no.closest('.arvore-orcamentos')
+    if (!arvore) return
+    const abrir = !arvore.classList.contains('aberta')
+    arvore.classList.toggle('aberta', abrir)
+    if (abrir) arvoresOrcamentosAbertas.add(idOcorrencia)
+    else {
+        arvoresOrcamentosAbertas.delete(idOcorrencia)
+        // Fechando com um vinculado filtrado: volta a mostrar todas as abas.
+        const sel = arvore.querySelector('.arvore-filhos .arvore-no.selecionado')
+        if (sel) filtrarAbasOrcamento(idOcorrencia, sel.dataset.contrato, sel)
+    }
+}
+
 // Clique num orçamento do esquema: só as abas dele ficam no trilho (abre a primeira); clicar de novo mostra todas.
 function filtrarAbasOrcamento(idOcorrencia, contrato, no) {
     const arvore = no.closest('.arvore-orcamentos')
@@ -1279,7 +1296,8 @@ function criarLinhaOcorrencia(ocorrencia) {
         .sort((a, b) => (b.contrato === id) - (a.contrato === id) || String(a.contrato).localeCompare(String(b.contrato)))
     const variosOrcs = listaOrcs.length > 1
     const abasSnap = ocorrencia?.snapshots?.abas || {}
-    const noOrcamento = ({ contrato, id_orcamento, cliente_diferente }, principal) => {
+    // qtdFilhos > 0: é a raiz com vinculados; o clique nela (ou na seta) abre/fecha os vinculados (escondidos de início).
+    const noOrcamento = ({ contrato, id_orcamento, cliente_diferente }, principal, qtdFilhos = 0) => {
         const btns = apenasAutorizados && id_orcamento
             ? `
                 <span class="arvore-icone" title="Atalhos do orçamento" onclick="event.stopPropagation(); abrirAtalhos('${id_orcamento}')">
@@ -1298,9 +1316,13 @@ function criarLinhaOcorrencia(ocorrencia) {
             : ''
         return `
             <div class="arvore-no${principal ? ' principal' : ''}" data-contrato="${contrato}"
-                ${variosOrcs ? `onclick="filtrarAbasOrcamento('${id}', '${contrato}', this)" title="Mostrar só as abas de ${contrato}"` : ''}>
+                ${qtdFilhos
+                    ? `onclick="alternarArvoreOrcamentos('${id}', this)" title="Mostrar ou esconder os orçamentos vinculados"`
+                    : variosOrcs ? `onclick="filtrarAbasOrcamento('${id}', '${contrato}', this)" title="Mostrar só as abas de ${contrato}"` : ''}>
+                ${qtdFilhos ? `<span class="arvore-abrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>` : ''}
                 ${rotuloOrcamentoAba(contrato, principal && variosOrcs)}
                 ${principal && variosOrcs ? '<span class="arvore-tag">principal</span>' : ''}
+                ${qtdFilhos ? `<span class="arvore-contagem">${qtdFilhos} vinculado${qtdFilhos > 1 ? 's' : ''}</span>` : ''}
                 ${cliente_diferente?.nome && acesso?.permissao !== 'cliente' ? `<span class="aba-cliente-diferente" title="Cliente diferente do principal: ${textoClienteDiferente(cliente_diferente)}">${textoClienteDiferente(cliente_diferente)}</span>` : ''}
                 ${statusHTML}
                 ${btns}
@@ -1309,8 +1331,8 @@ function criarLinhaOcorrencia(ocorrencia) {
     const [raiz, ...filhos] = listaOrcs
     const spanNumOrcs = raiz
         ? `
-            <div class="arvore-orcamentos">
-                ${noOrcamento(raiz, raiz.contrato === id)}
+            <div class="arvore-orcamentos${filhos.length && arvoresOrcamentosAbertas.has(id) ? ' aberta' : ''}" style="--qtd-filhos: ${filhos.length};">
+                ${noOrcamento(raiz, raiz.contrato === id, filhos.length)}
                 ${filhos.length ? `<div class="arvore-filhos">${filhos.map(f => `<div class="arvore-ramo">${noOrcamento(f, false)}</div>`).join('')}</div>` : ''}
             </div>`
         : ''
