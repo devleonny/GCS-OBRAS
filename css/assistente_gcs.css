@@ -92,7 +92,6 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
     .chatgcs { right: 0; bottom: var(--barra-janelas-altura, 0px); width: 100vw; height: calc(100dvh - var(--barra-janelas-altura, 0px)); border: 0; border-radius: 0; }
 }
 .chatgcs header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: #356443; color: #fff; }
-.chatgcs header select { flex: 1; min-width: 0; padding: 5px; border: 0; border-radius: 6px; }
 .chatgcs header button { padding: 5px 8px; border: 0; border-radius: 6px; background: #ffffff24; color: #fff; cursor: pointer; }
 .chatgcs header button[hidden] { display: none; }
 .chatgcs-mensagens { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow-y: auto; }
@@ -136,11 +135,47 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 .chatgcs-campo input, .chatgcs-campo select { padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; }
 
 .chatgcs header .chatgcs-engrenagem:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
-#formConfigChatGCS input[type="search"] { padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; }
 #pessoasGece { max-height: 260px; overflow-y: auto; }
 .chatgcs-pessoa { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #e3e8e4; }
 .chatgcs-pessoa > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .chatgcs-pessoa small { display: block; color: #5b6b61; }
 .chatgcs-pessoa em { font-style: normal; font-weight: 600; }
-.chatgcs-pessoa select { max-width: 150px; padding: 5px; border: 1px solid #cfd8d2; border-radius: 6px; }
-.chatgcs-pessoa.bloqueada b { color: #b12425; text-decoration: line-through; }
+.chatgcs-clipe { flex: none; display: grid; place-items: center; cursor: pointer; }
+.chatgcs-clipe[hidden], .chatgcs-clipe input { display: none; }
+.chatgcs-planilha { display: flex; justify-content: space-between; gap: 8px; margin: 8px 14px 0; padding: 6px 10px; border-radius: 10px; background: #e4f2dc; }
+.chatgcs-planilha[hidden] { display: none; }
+.chatgcs-planilha span { min-width: 0; overflow-wrap: anywhere; }
+.chatgcs-planilha button { border: 0; background: none; cursor: pointer; }
+
+/* Conversas ao lado (como no WhatsApp): lista de balões à esquerda e a conversa à direita. Em tela estreita, uma por vez. */
+.chatgcs { flex-direction: row; width: min(740px, calc(100vw - 36px)); }
+.chatgcs-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.chatgcs-lista { flex: none; width: 280px; display: flex; flex-direction: column; background: #f0f4f1; border-right: 1px solid #dfe5e1; }
+.chatgcs-lista-topo { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 52px; padding: 8px 12px; background: #2c5338; color: #fff; }
+.chatgcs-lista-topo button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: #ffffff24; color: #fff; font-size: 20px; line-height: 1; cursor: pointer; }
+.chatgcs-conversas { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow-y: auto; }
+.chatgcs-conversas > p { margin: auto; color: #66736b; text-align: center; }
+.chatgcs-conversa { position: relative; flex: none; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #0002; }
+.chatgcs-conversa:hover { background: #fafdfb; }
+.chatgcs-conversa.aberta { background: #d9eccf; }
+.chatgcs-conversa > button:first-child { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; padding: 8px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.chatgcs-conversa-texto { flex: 1; min-width: 0; }
+.chatgcs-conversa-texto > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chatgcs-conversa-texto b { font-weight: 600; }
+.chatgcs-conversa small { color: #66736b; }
+.chatgcs-conversa time { align-self: flex-start; color: #7a877f; font-size: 11px; }
+.chatgcs-conversa-x { position: absolute; right: 6px; bottom: 6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: #e4e9e6; color: #444; font-size: 11px; line-height: 1; cursor: pointer; opacity: 0; }
+.chatgcs-conversa:hover .chatgcs-conversa-x, .chatgcs-conversa-x:focus-visible { opacity: 1; }
+.chatgcs-titulo { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dcebe1; }
+.chatgcs header .chatgcs-voltar { display: none; font-size: 18px; line-height: 1; }
+@media (hover: none) { .chatgcs-conversa-x { opacity: 1; } }
+@media (max-width: 760px) {
+    .chatgcs { width: min(440px, calc(100vw - 36px)); }
+    .chatgcs-lista { display: none; width: 100%; border: 0; }
+    .chatgcs.na-lista .chatgcs-lista { display: flex; }
+    .chatgcs.na-lista .chatgcs-corpo { display: none; }
+    .chatgcs header .chatgcs-voltar { display: block; }
+}
+@media (max-width: 600px) { .chatgcs { width: 100vw; } }
+.chatgcs-balao { touch-action: none; user-select: none; }
+.chatgcs-balao.arrastando { cursor: grabbing; }

@@ -271,21 +271,61 @@ async function iniciarBotaoChatGCS() {
     // Outra pessoa entrou nesta página: nada da conversa anterior fica.
     if (chatGCS.usuario !== acesso?.usuario) {
         fecharChatGCS()
-        Object.assign(chatGCS, { usuario: acesso?.usuario, conversa: null, turnos: [], situacao: null })
+        Object.assign(chatGCS, { planilha: null, usuario: acesso?.usuario, conversa: null, turnos: [], situacao: null })
     }
     const usuario = chatGCS.usuario
     const tirar = () => document.getElementById('botaoChatGCS')?.remove()
     // Todos da equipe interna usam o Gecê: com assistente.usar, o modo de dados; sem, só o almanaque (o servidor decide).
     if (!acesso?.usuario || acesso.permissao === 'cliente') return tirar()
     let situacao
-    try { situacao = await apiChatGCS('situacao') } catch (e) { return /bloqueado|equipe interna/.test(e.message) ? tirar() : undefined }
+    try { situacao = await apiChatGCS('situacao') } catch (e) { return /não está liberado/.test(e.message) ? tirar() : undefined }
     if (usuario !== chatGCS.usuario) return
     chatGCS.situacao = situacao
     tirar()
     if (!situacao.pronto && !situacao.adm) return
     document.body.insertAdjacentHTML('beforeend', `<button type="button" id="botaoChatGCS" class="chatgcs-balao" title="Gecê, o assistente do GCS" aria-label="Gecê, o assistente do GCS" onclick="cutucarGece(); alternarChatGCS()">${GECE.icone()}</button>`)
+    posicionarBalaoGece()
     aplicarGece()
 }
+
+// Balão arrastável: a posição (fração da tela) fica neste aparelho e ele nunca sai da janela. Clique curto continua abrindo o chat.
+const CHAVE_BALAO_GECE = 'gece_balao'
+function posicionarBalaoGece(pos) {
+    const balao = document.getElementById('botaoChatGCS')
+    if (!balao) return
+    try { pos ||= JSON.parse(localStorage.getItem(CHAVE_BALAO_GECE)) } catch { }
+    if (!Number.isFinite(pos?.x) || !Number.isFinite(pos?.y)) return
+    const t = balao.offsetWidth || 52, fim = innerHeight - t - 4 - (parseFloat(getComputedStyle(balao).getPropertyValue('--barra-janelas-altura')) || 0)
+    const dentro = (v, max) => Math.max(4, Math.min(v, max))
+    Object.assign(balao.style, { left: `${dentro(pos.x * innerWidth, innerWidth - t - 4)}px`, top: `${dentro(pos.y * innerHeight, fim)}px`, right: 'auto', bottom: 'auto' })
+}
+addEventListener('resize', () => posicionarBalaoGece())
+document.addEventListener('pointerdown', e => {
+    const balao = e.target.closest?.('#botaoChatGCS')
+    if (!balao || e.button) return
+    const r = balao.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top
+    let arrastou = false, pos
+    const mover = m => {
+        if (m.pointerId !== e.pointerId) return
+        if (!arrastou && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return
+        if (!arrastou) { arrastou = true; balao.setPointerCapture?.(e.pointerId); balao.classList.add('arrastando') }
+        pos = { x: (m.clientX - dx) / innerWidth, y: (m.clientY - dy) / innerHeight }
+        posicionarBalaoGece(pos)
+    }
+    const soltar = m => {
+        if (m.pointerId !== e.pointerId) return
+        for (const [n, f] of [['pointermove', mover], ['pointerup', soltar], ['pointercancel', soltar]]) document.removeEventListener(n, f)
+        if (!arrastou) return
+        balao.classList.remove('arrastando')
+        const f = balao.getBoundingClientRect()
+        localStorage.setItem(CHAVE_BALAO_GECE, JSON.stringify({ x: f.left / innerWidth, y: f.top / innerHeight }))
+        // O clique que vem junto do soltar não abre o chat.
+        const engolir = c => { c.stopPropagation(); c.preventDefault() }
+        balao.addEventListener('click', engolir, { capture: true, once: true })
+        setTimeout(() => balao.removeEventListener('click', engolir, true), 50)
+    }
+    for (const [n, f] of [['pointermove', mover], ['pointerup', soltar], ['pointercancel', soltar]]) document.addEventListener(n, f)
+})
 
 async function alternarChatGCS() {
     if (chatGCS.aberto) return fecharChatGCS()
@@ -293,29 +333,66 @@ async function alternarChatGCS() {
     document.getElementById('painelChatGCS')?.remove()
     document.body.insertAdjacentHTML('beforeend', `
         <aside id="painelChatGCS" class="chatgcs" aria-label="Assistente GCS">
+            <nav class="chatgcs-lista" aria-label="Conversas">
+                <div class="chatgcs-lista-topo"><b>Conversas</b><button type="button" title="Nova conversa" aria-label="Nova conversa" onclick="abrirConversaChatGCS(null)">+</button></div>
+                <div id="conversasChatGCS" class="chatgcs-conversas"></div>
+            </nav>
+            <section class="chatgcs-corpo">
             <header>
+                <button type="button" class="chatgcs-voltar" title="Conversas" aria-label="Conversas" onclick="document.getElementById('painelChatGCS').classList.add('na-lista')">‹</button>
                 <span class="chatgcs-avatar">${GECE.icone()}</span><b>Gecê</b>
-                <select id="conversasChatGCS" aria-label="Conversas" onchange="abrirConversaChatGCS(this.value)"></select>
-                <button type="button" id="excluirChatGCS" title="Excluir esta conversa" onclick="excluirConversaChatGCS()">Excluir</button>
+                <span class="chatgcs-titulo" id="tituloChatGCS"></span>
                 <button type="button" id="configChatGCS" class="chatgcs-engrenagem" hidden aria-label="Ajustes" onclick="configurarChatGCS()">
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/><circle cx="12" cy="12" r="7"/></svg><span></span></button>
                 <button type="button" title="Fechar" aria-label="Fechar" onclick="fecharChatGCS()">✕</button>
             </header>
             <div class="chatgcs-mensagens" id="mensagensChatGCS" aria-live="polite"></div>
+            <div id="planilhaGece" class="chatgcs-planilha" hidden></div>
             <form onsubmit="enviarChatGCS(event)">
+                <label class="chatgcs-clipe" title="Enviar planilha (.xlsx ou .csv)" ${chatGCS.situacao?.planilha ? '' : 'hidden'}>
+                    <input type="file" accept=".xlsx,.csv" onchange="escolherPlanilhaGece(this)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#356443" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5 12.5 20a5.5 5.5 0 0 1-7.8-7.8L13.5 3.4a3.7 3.7 0 0 1 5.2 5.2L10 17.3a1.8 1.8 0 0 1-2.6-2.6l8-8"/></svg></label>
                 <textarea id="textoChatGCS" rows="1" maxlength="8000" placeholder="${chatGCS.situacao?.modo === 'almanaque' ? 'Pergunte como fazer algo no GCS...' : 'Pergunte ou peça uma alteração...'}" oninput="ajustarCampoChatGCS()"
                     onkeydown="if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) enviarChatGCS(event)"></textarea>
                 <button type="submit" id="botaoEnviarChatGCS" title="Enviar (Enter)" aria-label="Enviar" disabled>
                     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
             </form>
+            </section>
         </aside>`)
     aplicarGece()
+    if (chatGCS.planilha) mostrarPlanilhaGece(chatGCS.planilha)
     await atualizarSituacaoChatGCS()
     if (chatGCS.conversa) await carregarConversaChatGCS()
     else desenharChatGCS()
     document.getElementById('textoChatGCS')?.focus()
 }
+
+// Planilha que vai junto da próxima mensagem (só sai do computador ao enviar).
+function escolherPlanilhaGece(input) {
+    const arquivo = input.files[0]
+    input.value = ''
+    if (!arquivo) return
+    if (!/\.(xlsx|csv)$/i.test(arquivo.name)) return popup({ mensagem: 'Envie uma planilha .xlsx ou .csv.' })
+    if (arquivo.size > 3 * 1024 * 1024) return popup({ mensagem: 'A planilha pode ter até 3 MB.' })
+    mostrarPlanilhaGece(arquivo)
+}
+function mostrarPlanilhaGece(arquivo) {
+    chatGCS.planilha = arquivo || null
+    const faixa = document.getElementById('planilhaGece')
+    if (faixa) {
+        faixa.hidden = !arquivo
+        faixa.innerHTML = arquivo ? `<span>📎 ${escChatGCS(arquivo.name)}</span><button type="button" title="Tirar" onclick="mostrarPlanilhaGece(null)">✕</button>` : ''
+    }
+    ajustarCampoChatGCS()
+    document.getElementById('textoChatGCS')?.focus()
+}
+const base64Gece = arquivo => new Promise((ok, falha) => {
+    const l = new FileReader()
+    l.onload = () => ok(String(l.result).split(',')[1])
+    l.onerror = () => falha(new Error('Não consegui ler a planilha.'))
+    l.readAsDataURL(arquivo)
+})
 
 // O campo cresce com o texto (até 6 linhas, depois rola) e o botão só acende com algo escrito.
 function ajustarCampoChatGCS() {
@@ -324,7 +401,7 @@ function ajustarCampoChatGCS() {
     campo.style.height = 'auto'
     campo.style.height = Math.min(campo.scrollHeight, 140) + 'px'
     const botao = document.getElementById('botaoEnviarChatGCS')
-    if (botao) botao.disabled = !campo.value.trim()
+    if (botao) botao.disabled = !campo.value.trim() && !chatGCS.planilha
 }
 
 function fecharChatGCS() {
@@ -338,24 +415,51 @@ function fecharChatGCS() {
 async function atualizarSituacaoChatGCS() {
     try { chatGCS.situacao = await apiChatGCS('situacao') } catch (e) { return popup({ titulo: 'Assistente GCS', mensagem: escChatGCS(e.message) }) }
     const s = chatGCS.situacao
-    const seletor = document.getElementById('conversasChatGCS')
-    if (!seletor) return
-    seletor.innerHTML = `<option value="">Nova conversa</option>${s.conversas.map(c =>
-        `<option value="${escChatGCS(c.id)}" ${c.id === chatGCS.conversa ? 'selected' : ''}>${escChatGCS(c.titulo)}</option>`).join('')}`
+    if (!document.getElementById('conversasChatGCS')) return
+    desenharConversasChatGCS()
+    document.querySelector('.chatgcs-clipe').hidden = !s.planilha
     const ajustes = document.getElementById('configChatGCS')
     ajustes.hidden = !s.adm
     if (s.adm) {
-        ajustes.querySelector('span').textContent = pctCreditoGece(s.credito)
-        ajustes.title = `Ajustes · crédito restante (estimado): ${pctCreditoGece(s.credito) || 'informe o crédito'}`
+        ajustes.querySelector('span').textContent = pctGece(s)
+        ajustes.title = s.semCredito ? 'A API está sem crédito: recarregue no console' : `Resta ${pctGece(s)} do limite do mês`
     }
-    document.getElementById('excluirChatGCS').hidden = !chatGCS.conversa
+}
+
+// Hora de hoje, "Ontem" ou a data, como no WhatsApp.
+function quandoChatGCS(iso) {
+    const d = new Date(iso), hoje = new Date(), dia = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const n = Math.round((dia(hoje) - dia(d)) / 864e5)
+    return n <= 0 ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : n === 1 ? 'Ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', ...(d.getFullYear() === hoje.getFullYear() ? {} : { year: '2-digit' }) })
+}
+
+// Lista ao lado: um balão por conversa (título, última mensagem e quando). Mantém a rolagem ao redesenhar.
+function desenharConversasChatGCS() {
+    const lista = document.getElementById('conversasChatGCS'), conversas = chatGCS.situacao?.conversas
+    if (!lista || !conversas) return
+    const rolagem = lista.scrollTop
+    lista.innerHTML = conversas.map(c => {
+        const humor = c.situacao === 'PENSANDO' ? 'pensando' : c.situacao === 'ERRO' ? 'triste' : 'neutro'
+        const ultima = c.situacao === 'PENSANDO' ? 'Pensando...' : String(c.ultima || '').replace(/[*`#|]/g, '')
+        return `<div class="chatgcs-conversa ${c.id === chatGCS.conversa ? 'aberta' : ''}">
+            <button type="button" onclick="abrirConversaChatGCS('${escChatGCS(c.id)}')">
+                <span class="chatgcs-avatar">${GECE.icone(humor)}</span>
+                <span class="chatgcs-conversa-texto"><b>${escChatGCS(c.titulo)}</b><small>${escChatGCS(ultima)}</small></span>
+                <time>${quandoChatGCS(c.atualizado_em)}</time>
+            </button>
+            <button type="button" class="chatgcs-conversa-x" title="Excluir da lista" aria-label="Excluir da lista" onclick="excluirConversaChatGCS('${escChatGCS(c.id)}')">✕</button>
+        </div>`
+    }).join('') || '<p>Suas conversas aparecem aqui.</p>'
+    lista.scrollTop = rolagem
+    document.getElementById('tituloChatGCS').textContent = conversas.find(c => c.id === chatGCS.conversa)?.titulo || ''
 }
 
 async function abrirConversaChatGCS(id) {
     chatGCS.conversa = id || null
     chatGCS.turnos = []
     clearTimeout(chatGCS.timer)
-    document.getElementById('excluirChatGCS').hidden = !id
+    document.getElementById('painelChatGCS')?.classList.remove('na-lista')
+    desenharConversasChatGCS()
     if (id) await carregarConversaChatGCS()
     else desenharChatGCS()
 }
@@ -373,6 +477,8 @@ async function carregarConversaChatGCS() {
         const gravando = new Set(chatGCS.turnos.flatMap(t => t.acoes || []).filter(a => a.situacao === 'EXECUTANDO').map(a => a.id))
         chatGCS.turnos = turnos
         if (JSON.stringify(turnos) !== antes) desenharChatGCS()
+        // Terminou de responder: a lista ao lado mostra a última mensagem.
+        if (chatGCS.aberto && turnos.some(t => pensando.has(t.id) && t.situacao !== 'PENSANDO')) atualizarSituacaoChatGCS()
         // O Gecê reage ao que terminou: resposta (surpreso no balão se o chat está fechado), erro, gravação.
         for (const t of turnos) {
             if (pensando.has(t.id) && t.situacao !== 'PENSANDO') {
@@ -445,23 +551,25 @@ function desenharChatGCS() {
 async function enviarChatGCS(evento) {
     evento?.preventDefault()
     const campo = document.getElementById('textoChatGCS')
-    const pergunta = campo?.value.trim()
+    const planilha = chatGCS.planilha
+    const pergunta = campo?.value.trim() || (planilha ? 'O que dá para fazer com esta planilha?' : '')
     if (!pergunta || chatGCS.enviando || chatGCS.turnos.some(t => t.situacao === 'PENSANDO')) return
     chatGCS.enviando = true
     const turno = crypto.randomUUID()
     campo.value = ''
-    ajustarCampoChatGCS()
+    mostrarPlanilhaGece(null)
     const daConversa = chatGCS.conversa
     chatGCS.turnos = [...chatGCS.turnos, { id: turno, pergunta, situacao: 'PENSANDO', acoes: [], relatorios: [] }]
     desenharChatGCS()
     if (ELOGIO_GECE.test(pergunta)) reagirGece('apaixonado', 3500)
     else aplicarGece()
     try {
-        const { conversa } = await apiChatGCS('enviar', { turno, conversa: daConversa, pergunta })
+        const arquivo = planilha ? { nome: planilha.name, base64: await base64Gece(planilha) } : undefined
+        const { conversa } = await apiChatGCS('enviar', { turno, conversa: daConversa, pergunta, arquivo })
         // A pessoa pode ter trocado de conversa enquanto o envio ia.
         if (chatGCS.conversa === daConversa) {
             chatGCS.conversa = conversa
-            if (!daConversa) atualizarSituacaoChatGCS()
+            if (chatGCS.aberto) atualizarSituacaoChatGCS()
             carregarConversaChatGCS()
         }
     } catch (e) {
@@ -469,7 +577,7 @@ async function enviarChatGCS(evento) {
         desenharChatGCS()
         const atual = document.getElementById('textoChatGCS')
         if (atual && !atual.value) atual.value = pergunta
-        ajustarCampoChatGCS()
+        mostrarPlanilhaGece(planilha)
         reagirGece('triste', 3000)
         popup({ titulo: 'Assistente GCS', mensagem: escChatGCS(e.message) })
     } finally {
@@ -501,10 +609,10 @@ async function descartarChatGCS(id) {
     carregarConversaChatGCS()
 }
 
-async function excluirConversaChatGCS() {
-    if (!chatGCS.conversa || !await confirmarPopup({ titulo: 'Assistente GCS', mensagem: 'Excluir esta conversa da sua lista?', textoConfirmar: 'Excluir' })) return
-    try { await apiChatGCS('excluir', { id: chatGCS.conversa }) } catch (e) { return popup({ titulo: 'Assistente GCS', mensagem: escChatGCS(e.message) }) }
-    await abrirConversaChatGCS(null)
+async function excluirConversaChatGCS(id) {
+    if (!await confirmarPopup({ titulo: 'Assistente GCS', mensagem: 'Excluir esta conversa da sua lista?', textoConfirmar: 'Excluir' })) return
+    try { await apiChatGCS('excluir', { id }) } catch (e) { return popup({ titulo: 'Assistente GCS', mensagem: escChatGCS(e.message) }) }
+    if (chatGCS.conversa === id) await abrirConversaChatGCS(null)
     atualizarSituacaoChatGCS()
 }
 
@@ -521,39 +629,14 @@ async function baixarChatGCS(turno, indice) {
     }
 }
 
-const pctCreditoGece = c => c?.pct == null ? '' : c.pct > 0 && c.pct < 1 ? '<1%' : `${Math.floor(c.pct)}%`
+const pctGece = s => s.semCredito ? 'sem crédito' : s.pct > 0 && s.pct < 1 ? '<1%' : `${Math.floor(s.pct)}%`
 
-// Painel: quem usou no mês primeiro; a busca acha os demais. Trocar o nível grava na hora.
-function linhasPessoasGece(busca = '') {
-    const s = chatGCS.situacao, uso = new Map(s.porUsuario.map(p => [p.usuario, p])), total = s.porUsuario.reduce((n, p) => n + p.custo, 0)
-    const nomes = { DADOS: 'Completo', ALMANAQUE: 'Almanaque', BLOQUEADO: 'Bloqueado' }
-    const b = busca.trim().toLowerCase()
-    const lista = s.pessoas.filter(p => b ? p.usuario.toLowerCase().includes(b) || p.permissao.includes(b) : uso.has(p.usuario) || p.nivel)
-        .sort((x, y) => (uso.get(y.usuario)?.custo || 0) - (uso.get(x.usuario)?.custo || 0))
-    return lista.map(p => {
-        const u = uso.get(p.usuario), pct = u && total ? 100 * u.custo / total : 0
-        return `<div class="chatgcs-pessoa ${p.nivel === 'BLOQUEADO' ? 'bloqueada' : ''}">
-            <span><b>${escChatGCS(p.usuario)}</b><small>${escChatGCS(p.permissao)} · ${u ? `${u.perguntas} pergunta${u.perguntas > 1 ? 's' : ''} · US$ ${u.custo.toFixed(4)}` : 'sem uso no mês'}</small></span>
-            <em>${u ? (pct > 0 && pct < 1 ? '<1' : Math.round(pct)).toString().replace('<', '&lt;') + '%' : ''}</em>
-            <select data-usuario="${escChatGCS(p.usuario)}" aria-label="Nível" onchange="nivelGece(this)">
-                <option value="" ${p.nivel ? '' : 'selected'}>Padrão (${nomes[p.padrao]})</option>
-                ${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${p.nivel === v ? 'selected' : ''}>${n}</option>`).join('')}
-            </select></div>`
-    }).join('') || '<p>Ninguém encontrado.</p>'
-}
-
-async function nivelGece(select) {
-    const { usuario } = select.dataset, pessoa = chatGCS.situacao.pessoas.find(p => p.usuario === usuario)
-    select.disabled = true
-    try {
-        await apiChatGCS('nivel', { usuario, nivel: select.value })
-        pessoa.nivel = select.value || null
-    } catch (e) {
-        select.value = pessoa.nivel || ''
-        popup({ titulo: 'Gecê', mensagem: escChatGCS(e.message) })
-    }
-    select.disabled = false
-    select.closest('.chatgcs-pessoa').classList.toggle('bloqueada', pessoa.nivel === 'BLOQUEADO')
+// Quem usou no mês e a parte de cada um no gasto. Quem pode o quê é na Central de Acessos (Administração → Gecê).
+function linhasPessoasGece() {
+    const { porUsuario } = chatGCS.situacao, total = porUsuario.reduce((n, p) => n + p.custo, 0)
+    return porUsuario.map(p => `<div class="chatgcs-pessoa"><span><b>${escChatGCS(p.usuario)}</b>
+        <small>${p.perguntas} pergunta${p.perguntas > 1 ? 's' : ''} · US$ ${p.custo.toFixed(4)}</small></span>
+        <em>${total ? Math.round(100 * p.custo / total) : 0}%</em></div>`).join('') || '<p>Ninguém usou neste mês.</p>'
 }
 
 async function configurarChatGCS() {
@@ -569,10 +652,8 @@ async function configurarChatGCS() {
                 ${campo('Modelo', `<select name="modelo">${s.modelos.map(m => `<option ${m === s.config.modelo ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
                 ${campo('Limite do mês (US$, todos)', `<input type="number" min="0" step="0.5" name="teto_mes" value="${Number(s.config.teto_mes)}">`)}
                 ${campo('Limite por dia e pessoa (US$)', `<input type="number" min="0" step="0.5" name="teto_dia_usuario" value="${Number(s.config.teto_dia_usuario)}">`)}
-                ${campo('Crédito disponível (US$): ao recarregar, ponha o saldo do console', `<input type="number" min="0" step="0.01" name="credito" value="" placeholder="${(Math.max(0, s.credito.total - s.credito.usado)).toFixed(2)} (estimado)">`)}
-                <p>Restam <b>${pctCreditoGece(s.credito) || '?'}</b> de ${us(s.credito.total)} · gasto no mês: <b>US$ ${s.gasto.mes.toFixed(4)}</b></p>
-                <b>Pessoas (% do gasto do mês)</b>
-                <input type="search" placeholder="Buscar pessoa ou perfil" oninput="document.getElementById('pessoasGece').innerHTML = linhasPessoasGece(this.value)">
+                <p>${s.semCredito ? '<b>A API está sem crédito: recarregue no console.</b><br>' : ''}Gasto no mês: <b>US$ ${s.gasto.mes.toFixed(4)}</b> · resta <b>${Math.floor(s.pct)}%</b> do limite</p>
+                <b>Quem usou (% do gasto do mês)</b>
                 <div id="pessoasGece">${linhasPessoasGece()}</div>
                 <button type="button" class="chatgcs-excel" onclick="salvarConfigChatGCS(this)">Salvar</button>
             </div>`
@@ -585,7 +666,6 @@ async function salvarConfigChatGCS(botao) {
     botao.disabled = true
     try {
         await apiChatGCS('configurar', { modelo: v('modelo'), teto_mes: Number(v('teto_mes')), teto_dia_usuario: Number(v('teto_dia_usuario')) })
-        if (v('credito') !== '') await apiChatGCS('credito', { valor: Number(v('credito')) })
         await atualizarSituacaoChatGCS()
         desenharChatGCS()
         popup({ mensagem: 'Ajustes do assistente salvos' })
