@@ -1896,6 +1896,7 @@ button.fis-cred-ind:focus-visible { outline: 2px solid var(--cor); outline-offse
 .ficha-item-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; margin-right: 6px; vertical-align: middle; border: 0; border-radius: 50%; background: transparent; color: #3f7a55; cursor: pointer; flex: 0 0 auto; transition: color .15s, transform .15s; }
 .ficha-item-btn:hover { color: #1f5a35; transform: scale(1.12); }
 .ficha-item.popup-consulta { width: min(900px, 94vw); min-height: 380px; }
+.ficha-item { --fin-verde: #356443; --fin-verde-claro: #e4f2dc; --fin-borda: #d6e0da; }
 .ficha-item .fin-abas { margin-bottom: 2px; }
 .ficha-item-aba { display: flex; flex-direction: column; gap: 12px; }
 .ficha-item-aba[hidden] { display: none; }
