@@ -79,6 +79,9 @@ async function telaControleFaturamento() {
                 'Empresa': { chave: 'grupo', tipoPesquisa: 'select' },
                 'Cliente': { chave: 'cliente', principal: true },
                 'Orçamento': { chave: 'orcamento' },
+                // Última correção verde lançada por pessoa no chamado (gcs migrations/controle-faturamento-finalizado.sql).
+                'Finalizado por': { chave: 'finalizado_por' },
+                'Finalizado em': { chave: 'dia_finalizado', tipoPesquisa: 'data' },
                 'Valor': { chave: 'valor', tipoOrdenacao: 'numero' },
                 'Nota': { chave: 'numero' },
                 'Tipo': { chave: 'tipo', tipoPesquisa: 'select', opcoes: ['VENDA', 'SERVIÇO', 'REMESSA', 'DEVOLUÇÃO', 'COMISSÃO VENDA DIRETA'] },
@@ -269,6 +272,8 @@ function criarLinhaControleFat(d) {
             <td class="ctf-corta" title="${escFin(d.grupo || '')}"><span><img class="ctf-empresa-foto" src="${d.grupo_foto ? escFin(urlFotoCliente(d.grupo_foto)) : LOGO_GCS_CTF}" alt="" loading="lazy" onerror="this.onerror = null; this.src = LOGO_GCS_CTF">${escFin(d.grupo || '')}</span></td>
             ${corta(d.cliente, 'ctf-largo')}
             <td class="ctf-corta" title="${escFin(Number(d.orcamentos_extras) ? `${d.orcamento} e mais ${d.orcamentos_extras} orçamento(s) no rateio da nota` : d.orcamento || '')}"><span>${escFin(d.orcamento || '')}${Number(d.orcamentos_extras) ? ` <small class="ctf-modelo">+${d.orcamentos_extras}</small>` : ''}</span></td>
+            ${corta(d.finalizado_por)}
+            <td class="fin-centro">${dataFin(d.dia_finalizado)}</td>
             <td class="fis-num">${dinheiro(d.valor)}</td>
             <td class="fin-centro fin-doc" title="${escFin(d.modelo)}"><span class="ctf-modelo">${escFin(d.modelo)}</span> ${escFin(d.numero || '')}</td>
             ${corta(d.tipo)}
@@ -528,6 +533,8 @@ async function baixarExcelControleFat() {
                 { titulo: 'Empresa', largura: 16, valor: texto('grupo') },
                 { titulo: 'Cliente', largura: 34, quebra: true, valor: texto('cliente') },
                 { titulo: 'Orçamento', largura: 12, valor: texto('orcamento') },
+                { titulo: 'Finalizado por', largura: 16, valor: texto('finalizado_por') },
+                { titulo: 'Finalizado em', largura: 12, tipo: 'data', valor: d => data(d.dia_finalizado) },
                 moeda('Valor', 'valor'),
                 { titulo: 'Nota', largura: 12, centro: true, valor: texto('numero') },
                 { titulo: 'Modelo', largura: 9, centro: true, valor: texto('modelo') },
