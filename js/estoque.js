@@ -2094,7 +2094,7 @@ async function desfazerConferenciaUso(requisicaoId) {
 // Ícone de detalhes na primeira coluna das tabelas de itens (NF-e, requisição, orçamento, saldos, composições):
 // popup com abas Dados | Preços | Estoque | Movimentações (gcs /estoque/item/ficha). Estoque, CMC, custos e
 // movimentos só para quem vê os saldos; notas só para quem vê o Fiscal (o servidor já não manda).
-const ICONE_FICHA_ITEM = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>'
+const ICONE_FICHA_ITEM = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><circle cx="12" cy="6.8" r="1.9" fill="#fff"/><rect x="10.3" y="10" width="3.4" height="8.6" rx="1.4" fill="#fff"/></svg>'
 
 function botaoFichaItem(itemId) {
     if (itemId == null || itemId === '') return ''
