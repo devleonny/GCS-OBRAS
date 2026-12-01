@@ -336,4 +336,14 @@
         max-height: 30vh;
     }
 }
-.ac-limite-padrao input { max-width: 110px; }
+.ac-limite-padrao {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 8px;
+    color: #475569;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.ac-limite-padrao input { width: 76px; }

@@ -111,6 +111,9 @@ function desenharCentralAcessos() {
             <div class="ac-quadro">
                 <div class="ac-abas">
                     ${abas.map(([k, t]) => `<button type="button" class="${estadoAcessos.aba === k ? 'ativo' : ''}" onclick="trocarAbaAcessos('${k}')">${t}</button>`).join('')}
+                    <label class="ac-limite-padrao">Gecê: padrão de todos (US$)
+                        <input class="ac-input" type="number" min="0" step="0.1" value="${escAc(estadoAcessos.limiteGecePadrao)}" title="Vale para quem não tem limite próprio; grava na hora" onchange="salvarLimitePadraoGece(this)">
+                    </label>
                     <small>O perfil dá as marcações de base. No usuário, o que for diferente do perfil fica como ajuste dele:
                         <span class="ac-tag ac-mais">+ a mais</span> <span class="ac-tag ac-menos">− a menos</span>.
                         Mudou o perfil, todos que usam ele mudam junto (os ajustes de cada um ficam).</small>
@@ -285,9 +288,6 @@ function desenharEditorAcessos() {
                 <label class="ac-campo">Gecê: limite por dia (US$)
                     <input class="ac-input" type="number" min="0" step="0.1" value="${escAc(estadoAcessos.limiteGece)}" placeholder="padrão: ${escAc(estadoAcessos.limiteGecePadrao)}"
                         oninput="estadoAcessos.limiteGece = this.value; estadoAcessos.alterado = true">
-                </label>
-                <label class="ac-campo ac-limite-padrao">Padrão de todos (US$)
-                    <input class="ac-input" type="number" min="0" step="0.1" value="${escAc(estadoAcessos.limiteGecePadrao)}" title="Vale para quem não tem limite próprio; grava na hora" onchange="salvarLimitePadraoGece(this)">
                 </label>
             </div>
             <div class="ac-resumo">
