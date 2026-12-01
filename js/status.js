@@ -1307,6 +1307,9 @@ async function carregarSecoesHistorico(painel) {
                         criarLinha: `lin${inicialMaiuscula(chave)}`
                     }
 
+                    // Sem nota cancelada nem venda devolvida por inteiro (gcs migrations/notas-historico-sem-anuladas.sql).
+                    if (chave == 'notas') dados.base = 'vw_notas_historico'
+
                     if (chave == 'levantamentos' || chave == 'finalizado') {
                         dados.base = 'anexos'
                         dados.criarLinha = 'linAnexos'
