@@ -2242,7 +2242,7 @@ async function abrirFichaItem(itemId) {
         </div>${(notas || []).length >= 60 ? '<small>últimas 60 notas</small>' : ''}` : '<div class="fis-vazio">Nenhuma nota do GCS com este item.</div>'}`
     const abaMov = acesso.estoque || acesso.notas ? blocoMovEstoque + blocoNotas : '<div class="fis-vazio">Sem acesso ao estoque e ao Fiscal.</div>'
 
-    const abas = [['dados', 'Dados'], ['precos', `Preços <small>${precos.length}</small>`], ['estoque', 'Estoque'], ['mov', 'Movimentações']]
+    const abas = [['dados', 'Dados'], ['precos', 'Preços'], ['estoque', 'Estoque'], ['mov', 'Movimentações']]
     popup({
         titulo: `${i.codigo || i.id} · ${i.descricao || 'Item'}`,
         elemento: `
