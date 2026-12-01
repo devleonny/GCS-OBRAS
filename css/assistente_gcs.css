@@ -1,11 +1,95 @@
-/* Assistente GCS (js/assistente_gcs.js): painel à direita, abaixo dos popups. */
-.chatgcs-botao { border: 0; background: transparent; }
+/* Assistente GCS (js/assistente_gcs.js): balão embaixo, à direita, e janela de chat no mesmo canto.
+   O balão fica acima da paginação das tabelas e da barra das janelas (--barra-janelas-altura). */
+.chatgcs-balao {
+    position: fixed; right: 18px; bottom: calc(var(--barra-janelas-altura, 0px) + 68px); z-index: 9980;
+    display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0; padding: 0;
+    border: 2px solid #fff; border-radius: 50%; background: #356443; box-shadow: 0 4px 14px #0005; cursor: pointer;
+}
+.chatgcs-balao:hover { background: #2f7d4f; }
+
+/* Gecê (GECE em js/assistente_gcs.js): só a cabeça, em pixel art, animada quadro a quadro. Fundo escuro no balão e
+   nos avatares, transparente no rosto grande da conversa vazia. O atributo data-humor do <svg> escolhe o rosto. */
+.chatgcs-balao { overflow: visible; }
+.chatgcs-balao .gece { width: 100%; height: 100%; }   /* sem recorte: corações, Z, raiva e confete saem da moldura */
+/* Resposta chegou com o chat fechado */
+.chatgcs-balao.novidade::after { content: ''; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #b12425; }
+
+.gece { display: block; shape-rendering: crispEdges; overflow: visible; }
+.chatgcs-avatar { flex: none; display: inline-flex; width: 30px; height: 30px; border: 1.5px solid #fff; border-radius: 50%; background: #356443; overflow: visible; }
+.chatgcs-ele .chatgcs-avatar { border-color: #dfe5e1; }
+.chatgcs-avatar .gece { width: 100%; height: 100%; }
+.chatgcs-gece { width: 112px; margin: 0 auto 10px; }
+/* Cada resposta com o rostinho do Gecê ao lado, na cara que a resposta pede */
+.chatgcs-ele { display: flex; align-items: flex-start; gap: 8px; }
+.chatgcs-texto { flex: 1; min-width: 0; padding-top: 5px; }
+
+.gece-rosto { display: none; }
+.gece[data-humor="neutro"] .gece-r-neutro, .gece[data-humor="feliz"] .gece-r-feliz, .gece[data-humor="apaixonado"] .gece-r-apaixonado,
+.gece[data-humor="sono"] .gece-r-sono, .gece[data-humor="bravo"] .gece-r-bravo, .gece[data-humor="surpreso"] .gece-r-surpreso,
+.gece[data-humor="triste"] .gece-r-triste, .gece[data-humor="pensando"] .gece-r-pensando, .gece[data-humor="comemorando"] .gece-r-comemorando { display: inline; }
+
+/* Rostos */
+.gece-olhar { transition: transform .12s steps(1); }
+.gece-abertos { animation: gece-abertos 4s steps(1) infinite; }
+.gece-fechados { animation: gece-fechados 4s steps(1) infinite; }
+@keyframes gece-abertos { 0% { opacity: 1; } 92% { opacity: 0; } 96% { opacity: 1; } }
+@keyframes gece-fechados { 0% { opacity: 0; } 92% { opacity: 1; } 96% { opacity: 0; } }
+.gece-ponto { animation: gece-ponto 1.2s steps(1) infinite; }
+.gece-ponto:nth-of-type(2) { animation-delay: .4s; }
+.gece-ponto:nth-of-type(3) { animation-delay: .8s; }
+@keyframes gece-ponto { 0% { transform: translateY(-1px); } 33.3% { transform: none; } }
+.gece-batida { animation: gece-batida .7s steps(1) infinite; }
+@keyframes gece-batida { 0% { opacity: 1; } 50% { opacity: .55; } }
+.gece-sobe { animation: gece-sobe 1.6s steps(5) infinite; }
+.gece-atraso { animation-delay: .8s; }
+@keyframes gece-sobe { 0% { transform: translateY(2px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+/* Sono: ao aparecer (display volta), a animação recomeça; os olhos fecham em 2,4 s e ficam fechados (forwards).
+   Depois ronca (boca abre e fecha) e os Z aparecem um de cada vez. */
+.gece-sono-a { animation: gece-sono-a 2.4s steps(1) forwards; }
+.gece-sono-b { opacity: 0; animation: gece-sono-b 2.4s steps(1) forwards; }
+.gece-sono-c { opacity: 0; animation: gece-sono-c 2.4s steps(1) forwards; }
+@keyframes gece-sono-a { 0% { opacity: 1; } 25% { opacity: 0; } 50% { opacity: 1; } 66% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes gece-sono-b { 0% { opacity: 0; } 25% { opacity: 1; } 50% { opacity: 0; } 66% { opacity: 1; } 92% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes gece-sono-c { 0% { opacity: 0; } 92% { opacity: 1; } 100% { opacity: 1; } }
+.gece-boca-a { animation: gece-ronco-a 2.4s steps(1) 2.4s infinite; }
+.gece-boca-b { opacity: 0; animation: gece-ronco-b 2.4s steps(1) 2.4s infinite; }
+@keyframes gece-ronco-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes gece-ronco-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+.gece-z1, .gece-z2 { opacity: 0; animation: gece-z 2.4s steps(1) 2.4s infinite; }
+.gece-z2 { animation-delay: 3.2s; }
+@keyframes gece-z { 0% { opacity: 1; } 70% { opacity: 0; } }
+.gece-pisca { animation: gece-batida .5s steps(1) infinite; }
+.gece-lagrima { animation: gece-lagrima 1.6s steps(4) infinite; }
+@keyframes gece-lagrima { 0% { transform: none; opacity: 1; } 100% { transform: translateY(3px); opacity: 0; } }
+.gece-confete { animation: gece-confete .8s steps(1) infinite; }
+@keyframes gece-confete { 0% { opacity: 1; transform: none; } 50% { opacity: .3; transform: translateY(1px); } }
+
+/* Cabeça toda: bravo treme, comemorando pula sem parar, e o pulinho de quando reage */
+.gece[data-humor="bravo"] .gece-tudo { animation: gece-tremer .24s steps(1) infinite; }
+@keyframes gece-tremer { 0% { transform: translateX(-.6px); } 50% { transform: translateX(.6px); } }
+.gece[data-humor="comemorando"] .gece-tudo { animation: gece-pulo .6s steps(1) infinite; }
+.gece.gece-pulando:not([data-humor="bravo"]):not([data-humor="comemorando"]) .gece-tudo { animation: gece-pulo .5s steps(1) 1; }
+@keyframes gece-pulo { 0% { transform: translateY(-1.5px); } 50% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .gece *, .gece .gece-tudo { animation: none !important; }
+    .gece-fechados { opacity: 0; }
+    .gece-z1, .gece-z2, .gece-sono-c { opacity: 1; }
+    .gece-sono-a, .gece-sono-b, .gece-boca-b { opacity: 0; }
+}
+/* Aberta a janela, o balão sai; na tela de login (cabeçalho escondido) não aparece nenhum dos dois. */
+body:has(#painelChatGCS) .chatgcs-balao,
+body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display: none; }
 
 .chatgcs {
-    position: fixed; top: 0; right: 0; bottom: 0; z-index: 9990;
-    display: flex; flex-direction: column; width: min(460px, 100vw); height: 100dvh; box-sizing: border-box;
-    background: #fff; color: #222; border-left: 1px solid #cfd8d2; box-shadow: -6px 0 24px #0002;
+    position: fixed; right: 18px; bottom: calc(var(--barra-janelas-altura, 0px) + 14px); z-index: 9990;
+    display: flex; flex-direction: column; width: min(440px, calc(100vw - 36px)); box-sizing: border-box; overflow: hidden;
+    height: min(660px, calc(100dvh - var(--barra-janelas-altura, 0px) - 80px));
+    background: #fff; color: #222; border: 1px solid #cfd8d2; border-radius: 14px; box-shadow: 0 10px 36px #0005;
     font-size: 14px; text-align: left;
+}
+@media (max-width: 600px) {
+    .chatgcs { right: 0; bottom: var(--barra-janelas-altura, 0px); width: 100vw; height: calc(100dvh - var(--barra-janelas-altura, 0px)); border: 0; border-radius: 0; }
 }
 .chatgcs header { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: #356443; color: #fff; }
 .chatgcs header select { flex: 1; min-width: 0; padding: 5px; border: 0; border-radius: 6px; }
@@ -33,9 +117,21 @@
 .chatgcs-acoes { display: flex; justify-content: flex-end; gap: 8px; }
 .chatgcs-acoes button { padding: 8px 12px; border: 1px solid #cfd8d2; border-radius: 8px; background: #fff; color: #222; cursor: pointer; }
 .chatgcs-acoes .sim { border-color: #2f7d4f; background: #2f7d4f; color: #fff; }
-.chatgcs form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #dfe5e1; }
-.chatgcs form textarea { flex: 1; min-width: 0; padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; resize: none; font: inherit; font-size: 16px; }
-.chatgcs form button { padding: 0 14px; border: 0; border-radius: 8px; background: #356443; color: #fff; cursor: pointer; }
+/* Campo de envio: uma caixa arredondada com o texto e o botão redondo dentro; verde ao focar, cresce com o texto. */
+.chatgcs form { display: flex; align-items: center; gap: 8px; margin: 12px 14px 6px; padding: 5px 5px 5px 16px;
+    border: 1.5px solid #cfd8d2; border-radius: 22px; background: #f5f8f6; transition: border-color .15s, box-shadow .15s, background .15s; }
+.chatgcs form:focus-within { border-color: #2f7d4f; background: #fff; box-shadow: 0 0 0 3px #2f7d4f1f; }
+.chatgcs form textarea { flex: 1; min-width: 0; max-height: 140px; margin: 0; padding: 8px 0; border: 0; outline: 0; box-shadow: none;
+    background: transparent; resize: none; font: inherit; font-size: 16px; line-height: 20px; color: #1f2a24; }
+.chatgcs form textarea:focus, .chatgcs form textarea:focus-visible { outline: 0; border: 0; box-shadow: none; }
+.chatgcs form textarea::placeholder { color: #8a968f; }
+.chatgcs form button { flex: none; align-self: flex-end; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+    background: #356443; color: #fff; cursor: pointer; transition: background .15s, transform .1s; }
+.chatgcs form button:hover:not(:disabled) { background: #2f7d4f; }
+.chatgcs form button:active:not(:disabled) { transform: scale(.9); }
+.chatgcs form button:disabled { background: #dfe5e1; color: #fff; cursor: default; }
+.chatgcs-dica { padding: 0 14px 10px; color: #9aa59f; font-size: 11px; text-align: center; }
+@media (hover: none) { .chatgcs-dica { display: none; } }
 .chatgcs-config { display: flex; flex-direction: column; gap: 8px; width: min(420px, 85vw); padding: 12px; text-align: left; }
 .chatgcs-config p { margin: 0; }
 .chatgcs-campo { display: flex; flex-direction: column; gap: 3px; }
