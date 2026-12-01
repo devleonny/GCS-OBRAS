@@ -71,6 +71,11 @@ const estadoAcessos = {
 }
 const escAc = v => escaparAtributo(v ?? '')
 
+// Tudo em ordem alfabética: módulos, telas e funções, usuários (desligados no fim) e perfis.
+const ordemNomeAc = (a, b) => String(a.nome || a.usuario || a.perfil || '').trim()
+    .localeCompare(String(b.nome || b.usuario || b.perfil || '').trim(), 'pt-BR', { sensitivity: 'base', numeric: true })
+const ordenarCatalogoAc = nos => nos.map(n => n.filhos ? { ...n, filhos: ordenarCatalogoAc(n.filhos) } : n).sort(ordemNomeAc)
+
 function indexarCatalogoAcessos(nos, pai = null, caminho = []) {
     for (const no of nos) {
         estadoAcessos.itens.set(no.chave, {
@@ -86,11 +91,11 @@ async function telaCentralAcessos() {
     overlayAguarde()
     try {
         const [{ catalogo, perfis }, { usuarios, limite_gece_padrao }] = await Promise.all([apiAcessos('catalogo'), apiAcessos('usuarios')])
-        estadoAcessos.catalogo = catalogo
+        estadoAcessos.catalogo = ordenarCatalogoAc(catalogo)
         estadoAcessos.itens = new Map()
-        indexarCatalogoAcessos(catalogo)
-        estadoAcessos.perfis = perfis
-        estadoAcessos.usuarios = usuarios
+        indexarCatalogoAcessos(estadoAcessos.catalogo)
+        estadoAcessos.perfis = perfis.sort(ordemNomeAc)
+        estadoAcessos.usuarios = usuarios.sort((a, b) => !!a.desligado - !!b.desligado || ordemNomeAc(a, b))
         estadoAcessos.limiteGecePadrao = limite_gece_padrao
         estadoAcessos.selecionado = null
         estadoAcessos.alterado = false
@@ -500,7 +505,7 @@ async function salvarEditorAcessos() {
             const login = estadoAcessos.selecionado
             await apiAcessos('usuario/salvar', { usuario: login, perfil: estadoAcessos.perfilEditor, itens, limite_gece: estadoAcessos.limiteGece })
             const { usuarios } = await apiAcessos('usuarios')
-            estadoAcessos.usuarios = usuarios
+            estadoAcessos.usuarios = usuarios.sort((a, b) => !!a.desligado - !!b.desligado || ordemNomeAc(a, b))
             const u = usuarios.find(x => x.usuario === login)
             estadoAcessos.marcados = efetivoUsuarioAcessos(u.permissao, u.adicionados, u.removidos)
             estadoAcessos.limiteGece = u.limite_gece ?? ''
@@ -515,7 +520,7 @@ async function salvarEditorAcessos() {
                 itens
             })
             const { perfis } = await apiAcessos('catalogo')
-            estadoAcessos.perfis = perfis
+            estadoAcessos.perfis = perfis.sort(ordemNomeAc)
             estadoAcessos.selecionado = String(perfil).trim().toLowerCase()
             estadoAcessos.novoPerfil = false
             estadoAcessos.marcados = itensDoPerfilAcessos(estadoAcessos.selecionado)
@@ -540,7 +545,7 @@ async function excluirPerfilAcessos() {
     try {
         await apiAcessos('perfil/excluir', { perfil: p.perfil })
         const { perfis } = await apiAcessos('catalogo')
-        estadoAcessos.perfis = perfis
+        estadoAcessos.perfis = perfis.sort(ordemNomeAc)
         estadoAcessos.selecionado = null
         estadoAcessos.alterado = false
         removerOverlay()
