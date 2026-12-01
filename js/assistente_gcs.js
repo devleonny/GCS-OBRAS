@@ -278,7 +278,7 @@ async function iniciarBotaoChatGCS() {
     // Todos da equipe interna usam o Gecê: com assistente.usar, o modo de dados; sem, só o almanaque (o servidor decide).
     if (!acesso?.usuario || acesso.permissao === 'cliente') return tirar()
     let situacao
-    try { situacao = await apiChatGCS('situacao') } catch { return }
+    try { situacao = await apiChatGCS('situacao') } catch (e) { return /bloqueado|equipe interna/.test(e.message) ? tirar() : undefined }
     if (usuario !== chatGCS.usuario) return
     chatGCS.situacao = situacao
     tirar()
@@ -297,7 +297,8 @@ async function alternarChatGCS() {
                 <span class="chatgcs-avatar">${GECE.icone()}</span><b>Gecê</b>
                 <select id="conversasChatGCS" aria-label="Conversas" onchange="abrirConversaChatGCS(this.value)"></select>
                 <button type="button" id="excluirChatGCS" title="Excluir esta conversa" onclick="excluirConversaChatGCS()">Excluir</button>
-                <button type="button" id="configChatGCS" hidden onclick="configurarChatGCS()">Ajustes</button>
+                <button type="button" id="configChatGCS" class="chatgcs-engrenagem" hidden aria-label="Ajustes" onclick="configurarChatGCS()">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/><circle cx="12" cy="12" r="7"/></svg><span></span></button>
                 <button type="button" title="Fechar" aria-label="Fechar" onclick="fecharChatGCS()">✕</button>
             </header>
             <div class="chatgcs-mensagens" id="mensagensChatGCS" aria-live="polite"></div>
@@ -341,7 +342,12 @@ async function atualizarSituacaoChatGCS() {
     if (!seletor) return
     seletor.innerHTML = `<option value="">Nova conversa</option>${s.conversas.map(c =>
         `<option value="${escChatGCS(c.id)}" ${c.id === chatGCS.conversa ? 'selected' : ''}>${escChatGCS(c.titulo)}</option>`).join('')}`
-    document.getElementById('configChatGCS').hidden = !s.adm
+    const ajustes = document.getElementById('configChatGCS')
+    ajustes.hidden = !s.adm
+    if (s.adm) {
+        ajustes.querySelector('span').textContent = pctCreditoGece(s.credito)
+        ajustes.title = `Ajustes · crédito restante (estimado): ${pctCreditoGece(s.credito) || 'informe o crédito'}`
+    }
     document.getElementById('excluirChatGCS').hidden = !chatGCS.conversa
 }
 
@@ -515,7 +521,43 @@ async function baixarChatGCS(turno, indice) {
     }
 }
 
-function configurarChatGCS() {
+const pctCreditoGece = c => c?.pct == null ? '' : c.pct > 0 && c.pct < 1 ? '<1%' : `${Math.floor(c.pct)}%`
+
+// Painel: quem usou no mês primeiro; a busca acha os demais. Trocar o nível grava na hora.
+function linhasPessoasGece(busca = '') {
+    const s = chatGCS.situacao, uso = new Map(s.porUsuario.map(p => [p.usuario, p])), total = s.porUsuario.reduce((n, p) => n + p.custo, 0)
+    const nomes = { DADOS: 'Completo', ALMANAQUE: 'Almanaque', BLOQUEADO: 'Bloqueado' }
+    const b = busca.trim().toLowerCase()
+    const lista = s.pessoas.filter(p => b ? p.usuario.toLowerCase().includes(b) || p.permissao.includes(b) : uso.has(p.usuario) || p.nivel)
+        .sort((x, y) => (uso.get(y.usuario)?.custo || 0) - (uso.get(x.usuario)?.custo || 0))
+    return lista.map(p => {
+        const u = uso.get(p.usuario), pct = u && total ? 100 * u.custo / total : 0
+        return `<div class="chatgcs-pessoa ${p.nivel === 'BLOQUEADO' ? 'bloqueada' : ''}">
+            <span><b>${escChatGCS(p.usuario)}</b><small>${escChatGCS(p.permissao)} · ${u ? `${u.perguntas} pergunta${u.perguntas > 1 ? 's' : ''} · US$ ${u.custo.toFixed(4)}` : 'sem uso no mês'}</small></span>
+            <em>${u ? (pct > 0 && pct < 1 ? '<1' : Math.round(pct)).toString().replace('<', '&lt;') + '%' : ''}</em>
+            <select data-usuario="${escChatGCS(p.usuario)}" aria-label="Nível" onchange="nivelGece(this)">
+                <option value="" ${p.nivel ? '' : 'selected'}>Padrão (${nomes[p.padrao]})</option>
+                ${Object.entries(nomes).map(([v, n]) => `<option value="${v}" ${p.nivel === v ? 'selected' : ''}>${n}</option>`).join('')}
+            </select></div>`
+    }).join('') || '<p>Ninguém encontrado.</p>'
+}
+
+async function nivelGece(select) {
+    const { usuario } = select.dataset, pessoa = chatGCS.situacao.pessoas.find(p => p.usuario === usuario)
+    select.disabled = true
+    try {
+        await apiChatGCS('nivel', { usuario, nivel: select.value })
+        pessoa.nivel = select.value || null
+    } catch (e) {
+        select.value = pessoa.nivel || ''
+        popup({ titulo: 'Gecê', mensagem: escChatGCS(e.message) })
+    }
+    select.disabled = false
+    select.closest('.chatgcs-pessoa').classList.toggle('bloqueada', pessoa.nivel === 'BLOQUEADO')
+}
+
+async function configurarChatGCS() {
+    await atualizarSituacaoChatGCS()
     const s = chatGCS.situacao
     if (!s?.adm) return
     const us = v => `US$ ${Number(v || 0).toFixed(2)}`
@@ -527,8 +569,11 @@ function configurarChatGCS() {
                 ${campo('Modelo', `<select name="modelo">${s.modelos.map(m => `<option ${m === s.config.modelo ? 'selected' : ''}>${m}</option>`).join('')}</select>`)}
                 ${campo('Limite do mês (US$, todos)', `<input type="number" min="0" step="0.5" name="teto_mes" value="${Number(s.config.teto_mes)}">`)}
                 ${campo('Limite por dia e pessoa (US$)', `<input type="number" min="0" step="0.5" name="teto_dia_usuario" value="${Number(s.config.teto_dia_usuario)}">`)}
-                <p>Gasto estimado no mês: <b>${us(s.gasto.mes)}</b></p>
-                ${s.porUsuario.map(p => `<p>${escChatGCS(p.usuario)}: ${p.perguntas} pergunta(s), ${us(p.custo)}</p>`).join('')}
+                ${campo('Crédito disponível (US$): ao recarregar, ponha o saldo do console', `<input type="number" min="0" step="0.01" name="credito" value="" placeholder="${(Math.max(0, s.credito.total - s.credito.usado)).toFixed(2)} (estimado)">`)}
+                <p>Restam <b>${pctCreditoGece(s.credito) || '?'}</b> de ${us(s.credito.total)} · gasto no mês: <b>US$ ${s.gasto.mes.toFixed(4)}</b></p>
+                <b>Pessoas (% do gasto do mês)</b>
+                <input type="search" placeholder="Buscar pessoa ou perfil" oninput="document.getElementById('pessoasGece').innerHTML = linhasPessoasGece(this.value)">
+                <div id="pessoasGece">${linhasPessoasGece()}</div>
                 <button type="button" class="chatgcs-excel" onclick="salvarConfigChatGCS(this)">Salvar</button>
             </div>`
     })
@@ -540,6 +585,7 @@ async function salvarConfigChatGCS(botao) {
     botao.disabled = true
     try {
         await apiChatGCS('configurar', { modelo: v('modelo'), teto_mes: Number(v('teto_mes')), teto_dia_usuario: Number(v('teto_dia_usuario')) })
+        if (v('credito') !== '') await apiChatGCS('credito', { valor: Number(v('credito')) })
         await atualizarSituacaoChatGCS()
         desenharChatGCS()
         popup({ mensagem: 'Ajustes do assistente salvos' })

@@ -134,3 +134,13 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 .chatgcs-config p { margin: 0; }
 .chatgcs-campo { display: flex; flex-direction: column; gap: 3px; }
 .chatgcs-campo input, .chatgcs-campo select { padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; }
+
+.chatgcs header .chatgcs-engrenagem:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+#formConfigChatGCS input[type="search"] { padding: 8px; border: 1px solid #cfd8d2; border-radius: 8px; }
+#pessoasGece { max-height: 260px; overflow-y: auto; }
+.chatgcs-pessoa { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid #e3e8e4; }
+.chatgcs-pessoa > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chatgcs-pessoa small { display: block; color: #5b6b61; }
+.chatgcs-pessoa em { font-style: normal; font-weight: 600; }
+.chatgcs-pessoa select { max-width: 150px; padding: 5px; border: 1px solid #cfd8d2; border-radius: 6px; }
+.chatgcs-pessoa.bloqueada b { color: #b12425; text-decoration: line-through; }
