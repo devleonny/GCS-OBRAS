@@ -447,9 +447,19 @@ body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
     gap: 8px;
     padding: 10px 8px 12px;
     border-radius: 8px;
-    background: radial-gradient(ellipse at 50% 30%, #ffffff14, transparent 70%), rgba(255, 255, 255, 0.12);
+    /* Janela de céu à noite: estrelinhas e o chão de neve (a elipse do SVG). */
+    background:
+        radial-gradient(circle at 20% 15%, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle at 75% 10%, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle at 85% 35%, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle at 12% 45%, #fff 0 1px, transparent 1.5px),
+        radial-gradient(circle at 60% 25%, #fff8 0 1px, transparent 1.5px),
+        radial-gradient(circle at 35% 6%, #fffa 0 1px, transparent 1.5px),
+        linear-gradient(#0e1c3a, #1b2f55 65%, #2a4470);
+    box-shadow: inset 0 0 0 1px #ffffff22;
 }
 .arvore-natal-svg { width: 100%; max-width: 280px; height: auto; display: block; overflow: visible; }
+.arvore-natal-svg > ellipse { fill: #eef4ff; opacity: .85; }
 .arvore-estrela { transform-box: fill-box; transform-origin: center; animation: arvore-estrela 2.6s ease-in-out infinite; }
 .arvore-estrela-brilho { animation: arvore-estrela-brilho 2.6s ease-in-out infinite; }
 @keyframes arvore-estrela { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.12) rotate(8deg); } }
