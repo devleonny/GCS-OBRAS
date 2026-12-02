@@ -451,3 +451,19 @@ label.cc-item { cursor: pointer; }
 .fin-comp-ext small { display: block; color: #5f6d65; }
 .fin-comp-ext .fin-comp-extrato { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fin-comp-ext select { max-width: 270px; }
+
+/* Regras automáticas (02/12/2026): "sempre lançar assim" na aba Lançar e o popup das regras. */
+.cc-regra-nova { margin-top: 10px; padding: 8px 10px; border: 1px dashed #c9d6ce; border-radius: 8px; }
+.cc-regra-nova small { color: #5f6d65; }
+.cc-regra-nova .cc-regra-campos { display: none; margin-top: 8px; align-items: end; }
+.cc-regra-nova.ativo { border-style: solid; border-color: #9cc9aa; background: #f3faf5; }
+.cc-regra-nova.ativo .cc-regra-campos { display: grid; }
+.cc-regra-so { white-space: nowrap; padding-bottom: 8px; }
+.cc-regras { width: min(1100px, 92vw); }
+.cc-regras-explica { margin: 8px 2px; font-size: 12.5px; }
+.cc-regras .fin-extrato-barra { gap: 8px; }
+.cc-regra-padrao { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.cc-regra-acoes { white-space: nowrap; text-align: right; }
+.cc-regra-acoes .fis-mini { margin-left: 4px; }
+.cc-regra-inativa td { opacity: .5; }
+.cc-regra-inativa td.cc-regra-acoes { opacity: 1; }

@@ -6,6 +6,7 @@
 // baixas: sozinha (mesmo valor e data, sem outra opção), por sugestão, ou resolvida aqui (dar baixa numa fatura em
 // aberto, lançar tarifa/IOF, transferência entre contas, fora do Financeiro). Fechar até uma data: tudo casado até ali;
 // o saldo do banco vira o saldo conferido (Fluxo de Caixa) e as baixas até a data travam.
+// Regras automáticas (02/12/2026): tarifa, IOF, juros, rendimento... lançados sozinhos pela descrição a cada OFX.
 
 // multi: chaves das linhas juntadas com Ctrl + clique (grupo N × N); com 2 ou mais, o detalhe trabalha com a soma.
 const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
@@ -192,6 +193,7 @@ function desenharContasConc(todas) {
         ${cabecaPainelConc(String(contas.length), `${contas.length} conta${contas.length === 1 ? '' : 's'} do banco`, `<small>${pendentes} pendência${pendentes === 1 ? '' : 's'} no período aberto</small>`)}
         ${acaoPainelConc('baixar', 'Importar OFX', 'importarOfxConc()')}
         ${acaoPainelConc('relogio', todas ? 'Só as últimas importações' : 'Todas as importações', `telaContasConc(${!todas})`)}
+        ${acaoPainelConc('raio', 'Regras automáticas', 'telaRegrasConc()')}
         ${acaoPainelConc('incluir', 'Nova conta do banco', 'formularioContaBancoConc()')}
         ${acaoPainelConc('editar', 'Contas Correntes', 'telaContasFin()')}
         <hr>
@@ -359,7 +361,7 @@ function desenharResultadosConc() {
         return `
             <div class="cc-res ${alerta ? 'cc-res-erro' : 'cc-res-ok'}">
                 <b>${escFin(r.conta)} · ${dataFin(r.de)} a ${dataFin(r.ate)}</b>
-                <small>${r.linhas} linhas: <b>${r.novas} novas</b>, ${r.repetidas} já importadas${r.automaticas ? ` · ${r.automaticas} casada${r.automaticas === 1 ? '' : 's'} sozinha${r.automaticas === 1 ? '' : 's'}` : ''}
+                <small>${r.linhas} linhas: <b>${r.novas} novas</b>, ${r.repetidas} já importadas${r.automaticas ? ` · ${r.automaticas} casada${r.automaticas === 1 ? '' : 's'} sozinha${r.automaticas === 1 ? '' : 's'}` : ''}${r.pelas_regras ? ` · ${r.pelas_regras} lançada${r.pelas_regras === 1 ? '' : 's'} pelas regras` : ''}
                     ${r.saldo != null ? ` · saldo do banco ${dinheiro(r.saldo)} em ${dataFin(r.saldo_data)}${r.saldo_confere === true ? ` (confere com o já importado${r.saldo_diferenca ? `; ${dinheiro(Math.abs(r.saldo_diferenca))} de rendimento ainda não listado pelo banco` : ''})` : r.saldo_confere === false ? ` · <b>não confere com o já importado: diferença de ${dinheiro(r.saldo_diferenca)}. Falta linha?</b>` : ''}` : ''}
                     ${r.falta ? ` · <b>faltam dias</b>: o extrato anterior terminou antes. Baixe de ${dataFin(r.falta.de)} a ${dataFin(r.falta.ate)} também.` : ''}</small>
                 <small class="cc-cinza">${escFin(r.arquivo)}</small>
@@ -500,6 +502,7 @@ function painelConciliarConc() {
         <hr>
         ${acaoPainelConc('check', unicas ? `Confirmar ${unicas} sugestões` : 'Confirmar sugestões', 'confirmarSugestoesConc()', { ativo: unicas > 0, motivo: 'nenhuma sugestão única neste mês' })}
         ${acaoPainelConc('baixar', 'Importar OFX', 'importarOfxConc()')}
+        ${acaoPainelConc('raio', 'Regras automáticas', 'telaRegrasConc()')}
         ${botaoComprovantesFin('conciliacao', 'fin-acao')}
         <hr>
         <div class="cc-fechar" title="Fechado: as baixas até a data travam e a conta entra conferida no Fluxo de Caixa">
@@ -703,7 +706,7 @@ function desenharTabelaConc() {
             <thead><tr><th class="cc-col-data">Dia</th><th>Descrição no banco</th><th class="fis-num cc-col-valor">Valor</th><th class="cc-col-sit" title="Situação"></th></tr></thead>
             <tbody>${linhas.map(l => {
                 const noGcs = l.gcs ? `Baixa sem linha no extrato · ${escFin(l.baixa.conta)}`
-                    : l.sit === 'CASADA' ? '→ ' + (l.grupo_linhas ? `[junto com mais ${l.grupo_linhas.length - 1}] ` : '') + l.casadas.map(b => escFin([b.participante || b.descricao, b.numero && `nº ${b.numero}`].filter(Boolean).join(' · '))).join(' + ') + (l.casadas.some(b => b.automatico) ? ' (sozinha)' : '')
+                    : l.sit === 'CASADA' ? '→ ' + (l.grupo_linhas ? `[junto com mais ${l.grupo_linhas.length - 1}] ` : '') + l.casadas.map(b => escFin([b.participante || b.descricao, b.numero && `nº ${b.numero}`].filter(Boolean).join(' · '))).join(' + ') + (l.casadas.some(b => b.regra) ? ' (regra)' : l.casadas.some(b => b.automatico) ? ' (sozinha)' : '')
                     : l.sit === 'IGNORADA' ? escFin(l.observacao || '')
                     : l.sit === 'SUGESTAO' ? '→ ' + escFin(l.sugestoes[0].itens.length > 1 ? `${l.sugestoes[0].itens.length} baixas somam o valor` : [l.sugestoes[0].itens[0]?.participante_nome, l.sugestoes[0].itens[0]?.descricao].filter(Boolean).join(' · ')) + (l.sugestoes.length > 1 ? ` (+${l.sugestoes.length - 1})` : '')
                     : l.antes_corte ? 'antes do corte' : ''
@@ -998,7 +1001,7 @@ async function escolherLinhaConc(chave, redesenhar = true, silencioso = false) {
             <div class="cc-lista" data-lista-casadas>${l.casadas.map(b => itemConc({
                 nome: b.participante || b.descricao, valor: b.mov, data: b.data,
                 detalhe: escFin([b.tipo === 'RECEBER' ? 'Receber' : 'Pagar', b.descricao, b.numero && `nº ${b.numero}`, b.conta].filter(Boolean).join(' · ')),
-                tags: [b.automatico ? tagConc('casou sozinha', 'ok') : '', b.criou ? tagConc('baixa feita aqui', 'azul') : '', b.data ? tagConc(`baixa em ${dataFin(String(b.data).slice(0, 10))}`) : '', tagConc(escFin(b.app))].join(''),
+                tags: [b.regra ? tagConc('lançada pela regra', 'ok') : b.automatico ? tagConc('casou sozinha', 'ok') : '', b.criou && !b.regra ? tagConc('baixa feita aqui', 'azul') : '', b.data ? tagConc(`baixa em ${dataFin(String(b.data).slice(0, 10))}`) : '', tagConc(escFin(b.app))].join(''),
                 depois: `<button type="button" class="fis-mini" onclick="abrirFaturaFin(${b.titulo_id})">Fatura</button>`
             })).join('')}</div>`}
             <div class="cc-rodape-detalhe">
@@ -1217,6 +1220,15 @@ function desenharDetalheConc() {
                 <div class="fis-grade">
                     <div class="fis-campo cc-favorecido" data-favorecido-conc>${campoFavorecidoConc()}</div>
                     <label class="fis-campo fis-largo"><span>Descrição</span><input class="fis-input" name="descricao" maxlength="300" value="${escFin(l.descricao || '')}"></label>
+                </div>
+                <div class="cc-regra-nova">
+                    <label class="fis-check"><input type="checkbox" name="regra" onchange="this.closest('.cc-regra-nova').classList.toggle('ativo', this.checked)">
+                        <b>Sempre lançar assim</b> <small>as próximas linhas iguais entram sozinhas, a cada extrato importado</small></label>
+                    <div class="fis-grade cc-regra-campos">
+                        <label class="fis-campo fis-largo"><span>Quando a descrição ${l.valor < 0 ? 'da saída' : 'da entrada'} começar com</span>
+                            <input class="fis-input" name="regra_padrao" maxlength="120" value="${escFin(l.padrao_sugerido || '')}"></label>
+                        <label class="fis-check cc-regra-so"><input type="checkbox" name="regra_so_esta"> só em ${escFin(detalheConc.conta.nome)}</label>
+                    </div>
                 </div>
             </div>`
         rodape = `<div class="cc-rodape-detalhe"><button type="button" class="fis-botao" onclick="lancarConc(${l.id})">Lançar ${sinalConc(l.valor)}</button></div>`
@@ -1500,7 +1512,13 @@ function lancarConc(linhaId) {
         if (!sel.id) return popup({ mensagem: 'Escolha o favorecido no cadastro (ou troque pelo botão de pessoa para digitar livre).' })
         corpo.cliente_id = sel.id
     } else corpo.participante_nome = v('participante_nome')
-    return acaoConc('lancar', corpo, () => telaConciliarConc(), 'Lançado e casado')
+    if (f.querySelector('[name="regra"]')?.checked) {
+        if (sel) return popup({ mensagem: 'A regra automática lança o favorecido em texto livre (ex.: "Banco"): troque pelo botão de pessoa.' })
+        corpo.regra = { padrao: v('regra_padrao'), so_esta_conta: f.querySelector('[name="regra_so_esta"]').checked }
+    }
+    return acaoConc('lancar', corpo, () => telaConciliarConc(), r => r.regra_id
+        ? `Lançado e regra criada para "${escFin(r.padrao)}"${r.outras ? `: mais ${r.outras} linha${r.outras === 1 ? '' : 's'} igua${r.outras === 1 ? 'l' : 'is'} lançada${r.outras === 1 ? '' : 's'}` : ''}`
+        : 'Lançado e casado')
 }
 
 function transferirConc(linhaId, destino) {
@@ -1551,4 +1569,151 @@ async function reabrirPeriodoConc() {
     const c = dadosConc.conta
     if (!await confirmarPopup({ titulo: 'Reabrir', mensagem: `Desfazer o fechamento até ${dataFin(c.conferida_ate)}? O saldo conferido volta ao anterior e as baixas destravam.`, textoConfirmar: 'Reabrir' })) return
     return acaoConc('reabrir', { conta_bancaria_id: c.id }, () => telaConciliarConc(), 'Reaberta')
+}
+
+// ------------------------------------------------------------ regras automáticas (02/12/2026)
+// O que só existe no banco entra sozinho: a descrição da linha começa com o padrão (só letras: "TAR/CUSTAS COBRANCA"
+// vira "TAR CUSTAS COBRANCA") e o sentido bate → fatura já paga/recebida na empresa e categoria da regra, casada.
+// Roda em cada importação de OFX e ao salvar uma regra (pendentes do período aberto). Desfazer uma linha lançada
+// pela regra tira a linha da regra. Servidor: gcs migrations/financeiro-conciliacao-regras.sql.
+let regrasConcCache = null
+
+async function telaRegrasConc() {
+    overlayAguarde()
+    try {
+        ;[regrasConcCache] = await Promise.all([apiFin('conciliacao/regras'), carregarOpcoesFin()])
+        removerOverlay()
+    } catch (err) { removerOverlay(); return popup({ mensagem: mensagemErroEst(err) }) }
+    const aberto = document.querySelector('[data-regras-conc]')
+    if (aberto) { aberto.innerHTML = htmlRegrasConc(); return }
+    popup({ titulo: 'Conciliação · regras automáticas', elemento: `<div class="fis-painel popup-consulta cc-regras" data-regras-conc>${htmlRegrasConc()}</div>` })
+}
+
+function htmlRegrasConc() {
+    const { regras } = regrasConcCache
+    const ativas = regras.filter(r => r.ativo)
+    const lancadas = regras.reduce((a, r) => a + Number(r.usos || 0), 0)
+    const ultimo = regras.map(r => r.ultimo_uso).filter(Boolean).sort().pop()
+    const linha = r => `
+        <tr data-tipo="${r.sentido < 0 ? 'S' : 'E'}" data-busca="${escFin([r.padrao, r.categoria, r.app, r.conta, r.participante_nome].join(' ').toLowerCase())}" class="${r.ativo ? '' : 'cc-regra-inativa'}">
+            <td><b class="cc-regra-padrao">${escFin(r.padrao)}</b>…</td>
+            <td>${r.sentido < 0 ? '<span class="cc-debito">Saída</span>' : '<span class="cc-credito">Entrada</span>'}</td>
+            <td>${r.conta ? escFin(r.conta) : '<span class="cc-cinza">todas</span>'}</td>
+            <td>${r.app ? escFin(r.app) : '<span class="cc-cinza" title="A empresa titular de cada conta do banco">titular</span>'}</td>
+            <td>${escFin(r.categoria_codigo)} · ${escFin(r.categoria)}</td>
+            <td>${escFin(r.participante_nome || '—')}</td>
+            <td class="fis-num">${r.valor_max != null ? `até ${dinheiro(r.valor_max)}` : '<span class="cc-cinza">qualquer</span>'}</td>
+            <td class="fis-num" title="${r.ultimo_uso ? `Última em ${new Date(r.ultimo_uso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Ainda não lançou'}">${r.usos}</td>
+            <td class="cc-regra-acoes">
+                <button type="button" class="fis-mini" title="${r.ativo ? 'Pausar: para de lançar sozinha' : 'Ligar de novo (lança as pendentes iguais)'}" onclick="ligarRegraConc(${r.id})">${r.ativo ? 'Pausar' : 'Ligar'}</button>
+                <button type="button" class="fis-mini" title="Editar" onclick="formularioRegraConc(${r.id})">${iconeFin('editar')}</button>
+                <button type="button" class="fis-mini" title="Apagar (o que já foi lançado continua)" onclick="excluirRegraConc(${r.id})">${iconeFin('cancelar')}</button>
+            </td>
+        </tr>`
+    return `
+        ${resumoDocumentoFis({}, [
+            ['Regras ligadas', `${ativas.length}${regras.length > ativas.length ? ` <small>de ${regras.length}</small>` : ''}`],
+            ['Linhas lançadas', lancadas.toLocaleString('pt-BR')],
+            ['Última vez', ultimo ? new Date(ultimo).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—']
+        ])}
+        <p class="cc-explica cc-regras-explica">Para o que só existe no banco (tarifa, IOF, juros, rendimento): a cada extrato importado, a linha cuja descrição começa com o texto da regra
+            vira uma fatura já paga (ou recebida) e fica casada. Fatura que já existe com o mesmo valor e dia casa antes. Desfazer a linha tira ela da regra.</p>
+        <div class="fin-extrato-barra">
+            <input type="search" class="fis-input fin-extrato-busca" placeholder="Buscar texto, categoria, empresa..." oninput="filtrarExtratoFin(this)">
+            <div class="fin-extrato-chips" data-tipo="">
+                <button type="button" class="ativo" data-filtro="" onclick="filtrarExtratoFin(this)">Todas <small>${regras.length}</small></button>
+                <button type="button" data-filtro="S" onclick="filtrarExtratoFin(this)">Saídas <small>${regras.filter(r => r.sentido < 0).length}</small></button>
+                <button type="button" data-filtro="E" onclick="filtrarExtratoFin(this)">Entradas <small>${regras.filter(r => r.sentido > 0).length}</small></button>
+            </div>
+            <button type="button" class="fis-mini" onclick="aplicarRegrasConc()" title="Passa as regras nas linhas pendentes do período aberto de todas as contas">Aplicar agora</button>
+            <button type="button" class="fis-mini fin-extrato-editar" onclick="formularioRegraConc()">Nova regra</button>
+        </div>
+        ${regras.length ? `
+        <div class="fis-tabela-rolagem fin-extrato-rolagem">
+            <table class="fis-tabela fin-extrato">
+                <thead><tr><th>Descrição começa com</th><th>Tipo</th><th>Conta do banco</th><th>Empresa</th><th>Categoria</th><th>Favorecido</th><th class="fis-num">Valor</th><th class="fis-num">Lançadas</th><th></th></tr></thead>
+                <tbody>${regras.map(linha).join('')}</tbody>
+            </table>
+        </div>` : '<div class="fis-vazio">Nenhuma regra ainda. Crie em "Nova regra" ou marque "Sempre lançar assim" ao lançar uma linha.</div>'}`
+}
+
+// Categoria da regra: as do tipo certo; a da regra entra mesmo se estiver excluída e fora da lista do usuário.
+function opcoesCategoriaRegraConc(sentido, atual) {
+    const cats = opcoesFinCache?.categorias || []
+    let html = opcoesCategoriasFin(cats, sentido < 0 ? 'PAGAR' : 'RECEBER', atual)
+    const r = (regrasConcCache?.regras || []).find(x => String(x.categoria_id) === String(atual))
+    if (atual && r && !cats.some(c => String(c.id) === String(atual)))
+        html += `<option value="${escFin(atual)}" selected>${escFin(r.categoria_codigo)} · ${escFin(r.categoria)} (excluída)</option>`
+    return html
+}
+
+function formularioRegraConc(id = null) {
+    const r = id ? regrasConcCache.regras.find(x => String(x.id) === String(id)) : null
+    const v = r || { sentido: -1, participante_nome: 'Banco', ativo: true }
+    const empresas = (opcoesFinCache?.empresas || []).filter(e => e.tipo === 'EMPRESA')
+    popup({
+        titulo: r ? `Regra · ${r.padrao}` : 'Nova regra automática',
+        elemento: `
+            <div class="fis-form cc-form" data-regra-conc="${r ? r.id : ''}">
+                <div class="fis-grade">
+                    <label class="fis-campo fis-largo"><span>Quando a descrição no extrato começar com</span>
+                        <input class="fis-input" name="padrao" maxlength="120" value="${escFin(v.padrao || '')}" placeholder="Ex.: TAR, IOF, RENDIMENTOS REND PAGO APLIC AUT"></label>
+                    <label class="fis-campo"><span>Tipo</span>
+                        <select class="fis-input" name="sentido" onchange="this.closest('[data-regra-conc]').querySelector('[name=categoria_id]').innerHTML = opcoesCategoriaRegraConc(Number(this.value), '')">
+                            <option value="-1" ${v.sentido < 0 ? 'selected' : ''}>Saída</option><option value="1" ${v.sentido > 0 ? 'selected' : ''}>Entrada</option></select></label>
+                </div>
+                <small>Só letras contam: números, barras e pontos são ignorados ("TAR/CUSTAS COBRANCA" = "TAR CUSTAS COBRANCA"). "TAR" pega toda descrição que começa com a palavra TAR.</small>
+                <div class="fis-grade">
+                    <label class="fis-campo"><span>Conta do banco</span>
+                        <select class="fis-input" name="conta_bancaria_id"><option value="">Todas</option>${regrasConcCache.contas.map(c => `<option value="${c.id}" ${String(c.id) === String(v.conta_bancaria_id) ? 'selected' : ''}>${escFin(c.nome)}</option>`).join('')}</select></label>
+                    <label class="fis-campo"><span>Empresa</span>
+                        <select class="fis-input" name="app"><option value="">Titular da conta</option>${empresas.map(e => `<option ${e.app === v.app ? 'selected' : ''}>${escFin(e.app)}</option>`).join('')}</select></label>
+                    <label class="fis-campo fis-largo"><span>Categoria</span><select class="fis-input" name="categoria_id">${opcoesCategoriaRegraConc(v.sentido, v.categoria_id || '')}</select></label>
+                </div>
+                <div class="fis-grade">
+                    <label class="fis-campo fis-largo"><span>Favorecido / pagador</span><input class="fis-input" name="participante_nome" maxlength="150" value="${escFin(v.participante_nome || '')}"></label>
+                    <label class="fis-campo"><span>Só até o valor (opcional)</span><input class="fis-input" name="valor_max" type="number" min="0.01" step="0.01" value="${v.valor_max ?? ''}" placeholder="qualquer"></label>
+                </div>
+                <label class="fis-check"><input type="checkbox" name="ativo" ${v.ativo ? 'checked' : ''}> Ligada (ao salvar, já lança as pendentes iguais do período aberto)</label>
+            </div>`,
+        botoes: [{ texto: 'Salvar', img: 'concluido', funcao: 'salvarRegraConc(this)' }]
+    })
+}
+
+const resultadoRegraConc = r => `Regra salva${r.lancadas ? `: ${r.lancadas} linha${r.lancadas === 1 ? '' : 's'} lançada${r.lancadas === 1 ? '' : 's'}` : ''}`
+
+async function salvarRegraConc(botao) {
+    const f = document.querySelector('[data-regra-conc]')
+    const v = n => f.querySelector(`[name="${n}"]`)?.value ?? ''
+    const r = await acaoConc('salvarRegra', {
+        id: f.dataset.regraConc || null, padrao: v('padrao'), sentido: Number(v('sentido')), conta_bancaria_id: v('conta_bancaria_id') || null,
+        app: v('app') || null, categoria_id: v('categoria_id'), participante_nome: v('participante_nome'), valor_max: v('valor_max') || null,
+        ativo: f.querySelector('[name="ativo"]').checked
+    }, null, resultadoRegraConc)
+    if (!r) return
+    removerPopup(botao?.closest('.popup')?.id)
+    await telaRegrasConc()
+    if (r.lancadas) atualizarTelaPorTrasConc()
+}
+
+async function ligarRegraConc(id) {
+    const r = regrasConcCache.regras.find(x => String(x.id) === String(id))
+    if (!r) return
+    const res = await acaoConc('salvarRegra', { ...r, ativo: !r.ativo }, null, r.ativo ? 'Regra pausada' : resultadoRegraConc)
+    if (!res) return
+    await telaRegrasConc()
+    if (res.lancadas) atualizarTelaPorTrasConc()
+}
+
+async function excluirRegraConc(id) {
+    const r = regrasConcCache.regras.find(x => String(x.id) === String(id))
+    if (!r || !await confirmarPopup({ titulo: 'Apagar regra', mensagem: `Apagar a regra "${escFin(r.padrao)}"? As ${r.usos} linhas que ela já lançou continuam lançadas (para voltar uma, use Desfazer na linha).`, textoConfirmar: 'Apagar' })) return
+    if (await acaoConc('excluirRegra', { id })) telaRegrasConc()
+}
+
+async function aplicarRegrasConc() {
+    const r = await acaoConc('aplicarRegras', {}, null, x => x.lancadas ? `${x.lancadas} linha${x.lancadas === 1 ? '' : 's'} lançada${x.lancadas === 1 ? '' : 's'} pelas regras` : 'Nenhuma linha pendente cai nas regras')
+    if (!r) return
+    await telaRegrasConc()
+    if (r.lancadas) atualizarTelaPorTrasConc()
 }
