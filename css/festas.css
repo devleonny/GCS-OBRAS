@@ -399,18 +399,7 @@
 
 /* NATAL (js/festas.js: classe natal-gcs no <html> de 01/12 a 06/01) */
 
-/* Pisca-pisca pendurado na borda de baixo da toolbar, de ponta a ponta; não pega clique. */
-.toolbar-top > .pisca-natal { display: none; }
-.natal-gcs .toolbar-top > .pisca-natal {
-    display: block;
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(100% - 2px);
-    height: 34px;
-    pointer-events: none;
-}
-.pisca-natal svg { display: block; overflow: visible; }
+/* Lâmpadas que piscam em três grupos (usadas pela árvore, js/natal_arvore.js). */
 .pisca-lampada { animation: pisca-natal 2.4s steps(1) infinite; }
 .pisca-lampada .pisca-brilho { animation: pisca-brilho 2.4s steps(1) infinite; }
 .pisca-g1, .pisca-g1 .pisca-brilho { animation-delay: -.8s; }
@@ -436,8 +425,7 @@
     pointer-events: none;
 }
 
-/* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. O pisca-pisca da
-   toolbar continua aceso junto com ela. */
+/* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. */
 .planoFundo .arvore-natal-coluna { order: -1; flex-basis: 360px; width: 360px; }
 /* Com a árvore, as colunas começam na esquerda (árvore e depois as pendências). */
 .planoFundo .b-painel:has(.arvore-natal-coluna) { justify-content: flex-start; }

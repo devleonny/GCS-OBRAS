@@ -1,5 +1,5 @@
 // Árvore de Natal da tela inicial (gcs: SCRIPTS/natal.js, tabela natal_presentes). Primeira coluna ao lado das pendências,
-// só na época do Natal (epocaNatalGCS, js/festas.js); o pisca-pisca da toolbar continua aceso junto com ela.
+// só na época do Natal (epocaNatalGCS, js/festas.js).
 // A árvore começa pelada: cada presente que a equipe põe no pé dela (um por pessoa por dia, cor/laço/tamanho sorteados)
 // acende um fio de luz, pendura uma bola ou, perto do fim, a estrela (ORDEM_ENFEITES_NATAL). Passar o mouse mostra de quem é.
 const CORES_PRESENTE_NATAL = {
