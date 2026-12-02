@@ -1719,6 +1719,52 @@ td img[src="imagens/pesquisar.svg"] {
     border-radius: 4px;
 }
 
+/* Com três linhas (livres, férias e ausências) tudo fica ainda mais baixo para caber nos 58px. */
+.tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) {
+    gap: 1px;
+}
+
+.tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) > * {
+    font-size: 0.72rem;
+    line-height: 1.15;
+}
+
+.tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) .tecnicos-livres-data {
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 0.7rem;
+}
+
+.tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) .tecnicos-indisp-motivo {
+    font-size: 0.65rem;
+}
+
+/* Outras ausências (Atestado, Folga, Licença...): mesma linha, em laranja. */
+.tecnicos-ausencias .tecnicos-indisp-data {
+    background: #7c3a0a;
+    border-color: #fb923c;
+}
+
+.tecnicos-ausencias .tecnicos-indisp-data:hover {
+    background: #9a4a0e;
+}
+
+.tecnicos-ausencias .tecnicos-indisp-nome {
+    color: #fdba74;
+}
+
+.tecnicos-ausencias .tecnicos-indisp-motivo {
+    background: #c2410c;
+}
+
+.tecnicos-ausencias .tecnicos-livres-separador.tecnicos-indisp-separador {
+    color: #fb923c;
+}
+
+.tecnicos-ausencias:focus-visible {
+    outline-color: #fb923c;
+}
+
 .tecnicos-livres-separador.tecnicos-indisp-separador {
     color: #f87171;
 }

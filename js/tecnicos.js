@@ -660,12 +660,20 @@ function agendarMeiaNoiteTecnicosLivres() {
 }
 
 // ---------------------------------------------------------------------------
-// Segunda linha do letreiro: técnicos indisponíveis de hoje até 60 dias (Férias, Atestado...),
-// motivo e período numa etiqueta só na frente do nome, em vermelho. Dados: /tecnicos/indisponiveis (uma linha por ausência).
-// Some quando não há ninguém. Clique abre o popup de hoje, com esta lista no topo.
+// Linhas de baixo do letreiro: técnicos indisponíveis de hoje até 60 dias, separados em duas linhas:
+// Férias (vermelho) e outras ausências — Atestado, Folga, Licença... (laranja).
+// Motivo e período numa etiqueta só na frente do nome. Dados: /tecnicos/indisponiveis (uma linha por ausência).
+// Cada linha some quando não há ninguém nela. Clique abre o popup de hoje, com a lista no topo.
 // ---------------------------------------------------------------------------
 
 let geracaoTecnicosIndisponiveis = 0
+
+const LINHAS_INDISPONIVEIS = [
+    { seletor: '.tecnicos-ferias', rotulo: 'Férias', filtro: l => ehFeriasTecnicos(l.motivo) },
+    { seletor: '.tecnicos-ausencias', rotulo: 'Ausências', filtro: l => !ehFeriasTecnicos(l.motivo) }
+]
+
+const ehFeriasTecnicos = motivo => String(motivo || '').trim().localeCompare('ferias', 'pt-BR', { sensitivity: 'base' }) === 0
 
 async function buscarTecnicosIndisponiveis() {
     const { indisponiveis = [], hoje, dias = 60 } = await chamarApiTecnicos('/tecnicos/indisponiveis', {})
@@ -675,11 +683,16 @@ async function buscarTecnicosIndisponiveis() {
 const diaMesTecnicos = iso => iso ? iso.split('-').slice(1).reverse().join('/') : ''
 
 function renderTecnicosIndisponiveis(indisponiveis, dias) {
-    const area = document.querySelector('.tecnicos-indisponiveis')
-    if (!area) return
-    if (!indisponiveis.length) return ocultarTecnicosIndisponiveis()
+    for (const linha of LINHAS_INDISPONIVEIS)
+        renderLinhaIndisponiveis(linha, indisponiveis.filter(linha.filtro), dias)
+}
 
-    const nomes = indisponiveis.map(l => `
+function renderLinhaIndisponiveis({ seletor, rotulo }, lista, dias) {
+    const area = document.querySelector(`.tecnicos-indisponiveis${seletor}`)
+    if (!area) return
+    if (!lista.length) return ocultarLinhaIndisponiveis(area)
+
+    const nomes = lista.map(l => `
         <span class="tecnicos-livres-nome tecnicos-indisp-nome"><b class="tecnicos-indisp-motivo">${escaparAtributo(l.motivo || 'Indisponível')} · ${diaMesTecnicos(l.de)} a ${diaMesTecnicos(l.ate)}</b>
             ${escaparAtributo(l.nome || l.usuario)}</span>`)
     const conteudo = nomes.join('<span class="tecnicos-livres-separador tecnicos-indisp-separador" aria-hidden="true">•</span>')
@@ -687,9 +700,9 @@ function renderTecnicosIndisponiveis(indisponiveis, dias) {
     area.innerHTML = `
         <span class="tecnicos-livres-data tecnicos-indisp-data"><svg class="tecnicos-livres-icone" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>
-            </svg> <span class="tecnicos-livres-texto">Indisponíveis · ${dias} dias</span></span>
-        <div class="tecnicos-livres-janela" aria-label="${indisponiveis.length} indisponibilidades nos próximos ${dias} dias">
-            <div class="tecnicos-livres-faixa" style="--duracao-letreiro: ${Math.max(20, indisponiveis.length * 5)}s">
+            </svg> <span class="tecnicos-livres-texto">${rotulo} · ${dias} dias</span></span>
+        <div class="tecnicos-livres-janela" aria-label="${lista.length} ${rotulo.toLowerCase()} nos próximos ${dias} dias">
+            <div class="tecnicos-livres-faixa" style="--duracao-letreiro: ${Math.max(20, lista.length * 5)}s">
                 <div class="tecnicos-livres-grupo">${conteudo}</div>
                 <div class="tecnicos-livres-grupo" aria-hidden="true">${conteudo}</div>
             </div>
@@ -708,15 +721,17 @@ function renderTecnicosIndisponiveis(indisponiveis, dias) {
     area.hidden = false
 }
 
-function ocultarTecnicosIndisponiveis() {
-    const area = document.querySelector('.tecnicos-indisponiveis')
-    if (!area) return
+function ocultarLinhaIndisponiveis(area) {
     area.hidden = true
     area.innerHTML = ''
     area.onclick = null
     area.onkeydown = null
     area.removeAttribute('role')
     area.removeAttribute('tabindex')
+}
+
+function ocultarTecnicosIndisponiveis() {
+    document.querySelectorAll('.tecnicos-indisponiveis').forEach(ocultarLinhaIndisponiveis)
 }
 
 async function atualizarTecnicosIndisponiveis() {
