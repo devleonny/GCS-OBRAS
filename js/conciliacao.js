@@ -480,14 +480,17 @@ function painelConciliarConc() {
         </div>` : ''
     // Comprovantes do mês, contados por pagamento: a linha casada vale um por pagamento casado (o lote do Sispag, uma linha
     // com 44 transferências, conta 44 e anda a cada comprovante); a linha sem par vale 1. Comprovante na própria linha
-    // cobre todos. Fora do Financeiro não conta.
+    // cobre todos. Fora do Financeiro não conta. Só pagamento de fatura A PAGAR: saída casada com fatura a receber
+    // (estorno/devolução), com transferência ou lançada por regra automática (tarifa, IOF, juros) fica fora.
     const saidas = d.linhas.filter(l => Number(l.valor) < 0 && l.situacao !== 'IGNORADA')
     let comComp = 0, totalComp = 0
     for (const l of saidas) {
         const cs = l.casadas || []
-        const n = Math.max(1, cs.length)
+        const pagar = cs.filter(b => b.tipo === 'PAGAR' && !b.regra)
+        if (cs.length && !pagar.length) continue
+        const n = Math.max(1, pagar.length)
         totalComp += n
-        comComp += l.comprovante ? n : cs.filter(b => b.comprovante).length
+        comComp += l.comprovante ? n : pagar.filter(b => b.comprovante).length
     }
     const painel = `
         ${cabecaPainelConc((c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?', `${c.nome} · ${mesNomeConc(d.mes)}`,
@@ -498,7 +501,7 @@ function painelConciliarConc() {
             </select>
         </label>
         ${progresso}
-        ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos das saídas de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência). Fora do Financeiro não conta.`)}
+        ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos de faturas a pagar de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência; saída ainda pendente conta 1). Recebimentos, transferências, tarifas por regra e fora do Financeiro não contam.`)}
         ${botoesSentidoConc()}
         <hr>
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
@@ -792,7 +795,7 @@ function cabecaConc(l) {
             </div>
             <div class="cc-heroi-sit">${iconeSitConc(l.sit)}${l.documento ? `<small>${escFin(l.documento)}</small>` : ''}</div>
         </div>
-        ${l.id && !l.gcs && l.chave ? comprovanteLinhaConc(l) : ''}`
+        ${l.id && !l.gcs && l.chave && Number(l.valor) < 0 ? comprovanteLinhaConc(l) : ''}`
 }
 
 // ---- comprovante da linha do extrato (02/12/2026): o da própria linha, ou o do pagamento casado com ela.
