@@ -427,11 +427,11 @@
 .natal-gcs .logo-gcs-natal::before {
     content: "";
     position: absolute;
-    left: 5%;
-    top: 13%;
+    left: 6%;
+    top: 8%;
     width: 25%;
     aspect-ratio: 120 / 100;
     background: var(--gorro-natal) center / contain no-repeat;
-    transform: scaleX(-1) rotate(20deg);
+    transform: scaleX(-1) rotate(16deg);
     pointer-events: none;
 }
