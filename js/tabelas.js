@@ -850,11 +850,17 @@ function rotularCelulasCartao(tbody) {
     }))
     const totalColunas = colunas.length
 
-    // Rótulo também nos filtros (painel "Filtrar" do celular).
-    if (linhaPesquisa)
-        [...linhaPesquisa.cells].forEach((th, i) => {
-            if (colunas[i]?.rotulo && th.dataset.rotulo !== colunas[i].rotulo) th.dataset.rotulo = colunas[i].rotulo
+    // Rótulo também nos filtros (painel "Filtrar" do celular). Com o cabeçalho avançado, título e filtro
+    // carregam data-col (índice original) e a linha de filtros pode não estar na ordem dos títulos: casa por ele.
+    if (linhaPesquisa) {
+        const titulos = [...linhaTitulo.cells]
+        ;[...linhaPesquisa.cells].forEach((th, i) => {
+            const pos = th.dataset.col != null ? titulos.findIndex(t => t.dataset.col === th.dataset.col) : i
+            const rotulo = colunas[pos < 0 ? i : pos]?.rotulo || ''
+            if (rotulo) { if (th.dataset.rotulo !== rotulo) th.dataset.rotulo = rotulo }
+            else delete th.dataset.rotulo
         })
+    }
 
     for (const tr of tbody.rows) {
         if (tr.classList.contains('tabela-linha-detalhes')) continue

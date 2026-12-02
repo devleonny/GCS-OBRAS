@@ -623,6 +623,9 @@ function montarFiltrosFunil(pag, { forcar = false } = {}) {
         }
         desenharFiltroCab(pag, c.chave)
     })
+    // Nome da coluna em cada filtro do painel "Filtrar" do celular (os campos acabaram de ser trocados).
+    const tbody = document.getElementById(ctrl.body)
+    if (tbody?.closest('.modtab.cartoes-celular') && typeof rotularCelulasCartao === 'function') rotularCelulasCartao(tbody)
 }
 
 function metaDoFiltroCab(tipo, filtro) {

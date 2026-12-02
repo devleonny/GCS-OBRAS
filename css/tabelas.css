@@ -831,6 +831,8 @@ tr.item-em-exclusao,
 
     /* Coluna sem pesquisa (ícone de alerta) e a de detalhes: fora do painel */
     .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th:has(> img),
+    .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th:not([data-rotulo]),
+    .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th:empty,
     .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th.tabela-coluna-detalhes {
         display: none;
     }
