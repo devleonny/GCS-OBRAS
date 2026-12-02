@@ -627,12 +627,17 @@ async function carregarToolbar() {
 
         const { resultado } = await contagemStatus()
 
-        // Status dos chamados (gcs mw_qtde_status_orcamentos): TODOS e SEM STATUS primeiro, o resto pela quantidade.
+        // Status dos chamados (gcs mw_qtde_status_orcamentos): TODOS e SEM STATUS primeiro; depois a regra do menu
+        // de status dos chamados (gcs mvw_contagem_ultima_correcao): em andamento em ordem alfabética, depois os
+        // encerrados em vermelho (CANCELADO...) e por último os solucionados (listas de js/ocorrencias.js).
         const fixos = ['TODOS', 'SEM STATUS']
+        const grupo = st => fixos.includes(st) ? fixos.indexOf(st) - 10
+            : statusEncerradosVermelhos.includes(st) ? 1
+                : statusSolucionados.includes(st) ? 2
+                    : 0
         const ordenados = [...(resultado || [])]
-            .sort((a, b) => (fixos.includes(b.status) - fixos.includes(a.status))
-                || (fixos.indexOf(a.status) - fixos.indexOf(b.status))
-                || (Number(b.quantidade) - Number(a.quantidade)))
+            .sort((a, b) => (grupo(a.status) - grupo(b.status))
+                || String(a.status).localeCompare(String(b.status), 'pt-BR'))
 
         lista.innerHTML = ordenados
             .map(({ status, quantidade }) => `
