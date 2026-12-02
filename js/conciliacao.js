@@ -453,8 +453,11 @@ const noDiaConc = l => !estadoConc.dias || (l.data >= estadoConc.dias.de && l.da
 const noSentidoConc = l => !estadoConc.sentido || (estadoConc.sentido === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0)
 // Comprovante (02/12/2026): mesma regra da barra de %. null = a linha não conta (entrada, fora do Financeiro, casada só com
 // a receber/transferência/regra, só no GCS); senão { n, feitos } em pagamentos de faturas a pagar.
+// Débitos que o próprio banco lança e não geram comprovante: tarifa, IOF, juros, aplicação/resgate, parcela de
+// renegociação, seguro Itaú, débito automático (DA ...) e bloqueio/transferência judicial.
+const SEM_COMPROVANTE_CONC = /^\s*(\d+-\s*)?(TAR\b|TARIFA|IOF\b|JUROS|APLICACAO|APLIC\b|RESGATE|RENEGOCIA|SEGURO ITAU|ITAU SEG|DA\b|BLOQUEIO JUDICIAL|TRANSF JUDICIAL)/i
 function compLinhaConc(l) {
-    if (l.gcs || Number(l.valor) >= 0 || l.situacao === 'IGNORADA') return null
+    if (l.gcs || Number(l.valor) >= 0 || l.situacao === 'IGNORADA' || SEM_COMPROVANTE_CONC.test(l.descricao || '')) return null
     const cs = l.casadas || []
     const pagar = cs.filter(b => b.tipo === 'PAGAR' && !b.regra)
     if (cs.length && !pagar.length) return null
@@ -514,7 +517,7 @@ function painelConciliarConc() {
             </select>
         </label>
         ${progresso}
-        ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos de faturas a pagar de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência; saída ainda pendente conta 1). Recebimentos, transferências, tarifas por regra e fora do Financeiro não contam.`)}
+        ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos de faturas a pagar de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência; saída ainda pendente conta 1). Recebimentos, transferências, tarifas, IOF, juros, aplicações, renegociação, seguros Itaú, débito automático e fora do Financeiro não contam.`)}
         ${botoesCompConc()}
         ${botoesSentidoConc()}
         <hr>
