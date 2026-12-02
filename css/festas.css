@@ -436,9 +436,8 @@
     pointer-events: none;
 }
 
-/* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. Com ela na tela,
-   o pisca-pisca da toolbar sai (experimento de 02/12). */
-body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
+/* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. O pisca-pisca da
+   toolbar continua aceso junto com ela. */
 .planoFundo .arvore-natal-coluna { order: -1; flex-basis: 360px; width: 360px; }
 /* Com a árvore, as colunas começam na esquerda (árvore e depois as pendências). */
 .planoFundo .b-painel:has(.arvore-natal-coluna) { justify-content: flex-start; }
