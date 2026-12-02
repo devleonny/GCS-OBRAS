@@ -407,18 +407,16 @@
     left: 0;
     right: 0;
     top: calc(100% - 2px);
-    height: 30px;
+    height: 34px;
     pointer-events: none;
-    overflow: hidden;
 }
-.pisca-natal svg { display: block; }
-.pisca-lampada .pisca-brilho { opacity: .45; filter: blur(4px); }
+.pisca-natal svg { display: block; overflow: visible; }
 .pisca-lampada { animation: pisca-natal 2.4s steps(1) infinite; }
 .pisca-lampada .pisca-brilho { animation: pisca-brilho 2.4s steps(1) infinite; }
 .pisca-g1, .pisca-g1 .pisca-brilho { animation-delay: -.8s; }
 .pisca-g2, .pisca-g2 .pisca-brilho { animation-delay: -1.6s; }
 @keyframes pisca-natal { 0% { opacity: 1; } 66.6% { opacity: .38; } }
-@keyframes pisca-brilho { 0% { opacity: .55; } 66.6% { opacity: 0; } }
+@keyframes pisca-brilho { 0% { opacity: 1; } 66.6% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
     .pisca-lampada, .pisca-lampada .pisca-brilho { animation: none; }
 }

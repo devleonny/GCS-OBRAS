@@ -394,13 +394,14 @@ function piscaPiscaNatal() {
             const cor = cores[i % cores.length]
             const giro = (i % 2 ? 1 : -1) * (6 + (i * 7) % 9)
             lampadas += `<g class="pisca-lampada pisca-g${i % 3}" transform="translate(${meio.toFixed(1)} 5) rotate(${giro})">
-                <circle class="pisca-brilho" cx="0" cy="12" r="10" fill="${cor}"/>
+                <circle class="pisca-brilho" cx="0" cy="11" r="14" fill="url(#pisca-luz-${i % cores.length})"/>
                 <rect x="-2.6" y="0" width="5.2" height="4.4" rx="1" fill="#2d3a33"/>
                 <path class="pisca-vidro" d="M0 3.6 C4.6 5 5.6 10.4 4.2 14 C3 17 1.6 18.4 0 18.4 C-1.6 18.4 -3 17 -4.2 14 C-5.6 10.4 -4.6 5 0 3.6 Z" fill="${cor}"/>
                 <path d="M-1.8 7 C-2.6 9 -2.6 11 -2 12.6" stroke="#fff" stroke-width="1.1" stroke-linecap="round" fill="none" opacity=".75"/>
             </g>`
         }
-        fio.innerHTML = `<svg width="${largura}" height="30" viewBox="0 0 ${largura} 30">
+        const luzes = cores.map((c, i) => `<radialGradient id="pisca-luz-${i}"><stop offset="0" stop-color="${c}" stop-opacity=".9"/><stop offset=".45" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')
+        fio.innerHTML = `<svg width="${largura}" height="34" viewBox="0 0 ${largura} 34"><defs>${luzes}</defs>
             <path d="${caminho}" fill="none" stroke="#1f2a24" stroke-width="1.6"/>${lampadas}</svg>`
     }
     montar()
