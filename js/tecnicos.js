@@ -1016,8 +1016,12 @@ async function abrirDiaTecnicos(iso) {
             ${ehAcordoComercial(l.motivo) ? `<small>*${AVISO_ACORDO_COMERCIAL}</small>` : ''}
             ${l.chamados?.length ? `<small class="cal-tec-conflito">Tem correção agendada: ${etiquetasChamadosTecnicos(l.chamados)}</small>` : ''}
         </div>
-        ${podeMarcar ? `<button type="button" class="cal-tec-remover" title="Remover indisponibilidade"
-            onclick="confirmarRemoverIndisponibilidade('${escaparAtributo(l.usuario)}', '${escaparAtributo(l.indisponibilidade_id)}', '${iso}')">✕</button>` : ''}
+        ${podeMarcar ? `<div class="cal-tec-acoes">
+            <button type="button" class="cal-tec-remover cal-tec-editar" title="Editar indisponibilidade"
+                onclick="formularioIndisponibilidade('${escaparAtributo(l.indisponibilidade_id)}')">✎</button>
+            <button type="button" class="cal-tec-remover" title="Remover indisponibilidade"
+                onclick="confirmarRemoverIndisponibilidade('${escaparAtributo(l.usuario)}', '${escaparAtributo(l.indisponibilidade_id)}', '${iso}')">✕</button>
+        </div>` : ''}
     </div>`
 
     const secao = (titulo, classe, lista, extra, cabecalho) => lista.length ? `
@@ -1044,8 +1048,11 @@ async function abrirDiaTecnicos(iso) {
     }
 
     // Lista do formulário: técnicos efetivos + funcionários (só aqui), vinda do servidor.
+    // Ausências do popup (dia + próximos 60 dias) por id, para o ✎ abrir o formulário preenchido.
+    const ausencias = new Map([...grupo('indisponivel'), ...listaProximos]
+        .filter(l => l.indisponibilidade_id).map(l => [l.indisponibilidade_id, l]))
     calendarioTecnicos.formulario = {
-        iso, tipos,
+        iso, tipos, ausencias,
         pessoas: pessoas.map(p => ({ usuario: p.usuario, nome: p.nome || p.usuario, tecnico: !!p.tecnico }))
             .sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'))
     }
@@ -1071,16 +1078,24 @@ async function abrirDiaTecnicos(iso) {
     })
 }
 
-function formularioIndisponibilidade() {
-    const { iso, tipos } = calendarioTecnicos.formulario || {}
+// Sem id: nova ausência. Com id: edita a existente (motivo, período e observação; a pessoa fica).
+function formularioIndisponibilidade(id) {
+    const { iso, tipos, ausencias } = calendarioTecnicos.formulario || {}
     if (!iso) return
+    const atual = id ? ausencias?.get(id) : null
+    if (id && !atual) return popup({ mensagem: 'Indisponibilidade não encontrada: reabra o dia e tente de novo.' })
+    const tiposLista = atual?.motivo && !tipos.includes(atual.motivo) ? [atual.motivo, ...tipos] : tipos
 
     // Campo de busca com lista fechada (.fin-escolha, css/financeiro.css): só vale o que for
     // clicado na lista; texto solto volta para a escolha anterior ao sair do campo.
     popup({
-        titulo: 'Sinalizar indisponível',
+        titulo: atual ? 'Editar indisponibilidade' : 'Sinalizar indisponível',
         linhas: [
-            {
+            atual ? {
+                texto: 'Técnico ou funcionário',
+                elemento: `<div class="ind-pessoa" data-valor="${escaparAtributo(atual.usuario)}" data-id="${escaparAtributo(id)}">
+                    <input type="text" value="${escaparAtributo(atual.nome || atual.usuario)}" disabled></div>`
+            } : {
                 texto: 'Técnico ou funcionário',
                 elemento: `
                     <div class="fin-escolha ind-pessoa" data-valor="">
@@ -1093,15 +1108,15 @@ function formularioIndisponibilidade() {
             {
                 texto: 'Motivo',
                 elemento: `
-                    <select name="indTipo" onchange="avisoAcordoComercial(this)"><option value="" selected disabled>Selecionar</option>${tipos.map(t => `<option>${escaparAtributo(t)}</option>`).join('')}</select>
-                    <div class="tecnicos-livres-aviso ind-aviso-acordo" role="note" hidden>
+                    <select name="indTipo" onchange="avisoAcordoComercial(this)"><option value="" ${atual ? '' : 'selected'} disabled>Selecionar</option>${tiposLista.map(t => `<option ${t === atual?.motivo ? 'selected' : ''}>${escaparAtributo(t)}</option>`).join('')}</select>
+                    <div class="tecnicos-livres-aviso ind-aviso-acordo" role="note" ${ehAcordoComercial(atual?.motivo) ? '' : 'hidden'}>
                         <img src="imagens/alerta.png" alt="">
                         <span>${AVISO_ACORDO_COMERCIAL}</span>
                     </div>`
             },
-            { texto: 'De', elemento: `<input type="date" name="indInicio" value="${iso}">` },
-            { texto: 'Até', elemento: `<input type="date" name="indFim" value="${iso}">` },
-            { texto: 'Observação', elemento: '<textarea name="indObs" maxlength="300" placeholder="Opcional"></textarea>' }
+            { texto: 'De', elemento: `<input type="date" name="indInicio" value="${escaparAtributo(atual?.indisponivel_de || iso)}">` },
+            { texto: 'Até', elemento: `<input type="date" name="indFim" value="${escaparAtributo(atual?.indisponivel_ate || iso)}">` },
+            { texto: 'Observação', elemento: `<textarea name="indObs" maxlength="300" placeholder="Opcional">${escaparAtributo(atual?.observacao || '')}</textarea>` }
         ],
         botoes: [{ texto: 'Salvar', img: 'concluido', funcao: 'salvarIndisponibilidade()' }]
     })
@@ -1182,10 +1197,13 @@ async function reabrirDiaTecnicos(iso) {
 async function salvarIndisponibilidade() {
     const painel = [...document.querySelectorAll('.painel-padrao')].at(-1)
     const valor = nome => painel?.querySelector(`[name="${nome}"]`)?.value?.trim() || ''
-    const usuario = painel?.querySelector('.ind-pessoa')?.dataset.valor || ''
+    const caixaPessoa = painel?.querySelector('.ind-pessoa')
+    const usuario = caixaPessoa?.dataset.valor || ''
+    const id = caixaPessoa?.dataset.id || ''
     const dados = { usuario, tipo: valor('indTipo'), inicio: valor('indInicio'), fim: valor('indFim'), obs: valor('indObs') }
+    if (id) dados.id = id
 
-    if (!pessoaIndisponibilidade(dados.usuario)) return popup({ mensagem: 'Escolha o técnico ou funcionário na lista.' })
+    if (!id && !pessoaIndisponibilidade(dados.usuario)) return popup({ mensagem: 'Escolha o técnico ou funcionário na lista.' })
     if (!dados.tipo) return popup({ mensagem: 'Selecione o motivo (Atestado, Férias...).' })
     if (!dados.inicio || !dados.fim || dados.fim < dados.inicio)
         return popup({ mensagem: 'Informe o período: o fim não pode ser antes do início.' })

@@ -1644,7 +1644,7 @@ td img[src="imagens/pesquisar.svg"] {
     flex: 1 1 0;
     flex-direction: column;
     justify-content: center;
-    gap: 2px;
+    gap: 4px;
     min-width: 0;
     margin: 0 12px;
 }
@@ -1724,7 +1724,7 @@ td img[src="imagens/pesquisar.svg"] {
 
 /* Com três linhas (livres, férias e ausências) tudo fica ainda mais baixo para caber nos 58px. */
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) {
-    gap: 1px;
+    gap: 4px;
 }
 
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) > * {
@@ -1739,6 +1739,7 @@ td img[src="imagens/pesquisar.svg"] {
 }
 
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) .tecnicos-indisp-motivo {
+    padding: 2px 5px 1px;
     font-size: 0.65rem;
 }
 
@@ -2258,6 +2259,17 @@ td img[src="imagens/pesquisar.svg"] {
 
 .cal-tec-conflito {
     color: #92400e;
+}
+
+/* ✎ editar e ✕ remover lado a lado, à direita do motivo. */
+.cal-tec-acoes {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+}
+
+.cal-tec-remover:hover {
+    color: #1f2d25;
 }
 
 .cal-tec-remover {
