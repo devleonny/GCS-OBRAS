@@ -818,6 +818,15 @@ tr.item-em-exclusao,
         text-align: left !important;
     }
 
+    /* Largura de coluna escolhida no computador (inline + .cab-largura-fixa com overflow: hidden):
+       no painel o campo usa a linha toda e o nome em cima não é cortado. */
+    .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        overflow: visible !important;
+    }
+
     .modtab.cartoes-celular.filtros-abertos .tabela > thead > tr:nth-child(2) > th[data-rotulo]::before {
         content: attr(data-rotulo);
         position: absolute;
