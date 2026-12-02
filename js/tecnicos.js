@@ -1013,6 +1013,7 @@ async function abrirDiaTecnicos(iso) {
             <b>${escaparAtributo(l.motivo || 'Indisponível')}</b>
             <span class="cal-tec-periodo">${brDiaTecnicos(l.indisponivel_de)} a ${brDiaTecnicos(l.indisponivel_ate)}</span>
             ${l.observacao ? `<small>${escaparAtributo(l.observacao)}</small>` : ''}
+            ${ehAcordoComercial(l.motivo) ? `<small>*${AVISO_ACORDO_COMERCIAL}</small>` : ''}
             ${l.chamados?.length ? `<small class="cal-tec-conflito">Tem correção agendada: ${etiquetasChamadosTecnicos(l.chamados)}</small>` : ''}
         </div>
         ${podeMarcar ? `<button type="button" class="cal-tec-remover" title="Remover indisponibilidade"
@@ -1089,13 +1090,30 @@ function formularioIndisponibilidade() {
                         <div class="fin-escolha-lista" hidden></div>
                     </div>`
             },
-            { texto: 'Motivo', elemento: `<select name="indTipo"><option value="" selected disabled>Selecionar</option>${tipos.map(t => `<option>${escaparAtributo(t)}</option>`).join('')}</select>` },
+            {
+                texto: 'Motivo',
+                elemento: `
+                    <select name="indTipo" onchange="avisoAcordoComercial(this)"><option value="" selected disabled>Selecionar</option>${tipos.map(t => `<option>${escaparAtributo(t)}</option>`).join('')}</select>
+                    <div class="tecnicos-livres-aviso ind-aviso-acordo" role="note" hidden>
+                        <img src="imagens/alerta.png" alt="">
+                        <span>${AVISO_ACORDO_COMERCIAL}</span>
+                    </div>`
+            },
             { texto: 'De', elemento: `<input type="date" name="indInicio" value="${iso}">` },
             { texto: 'Até', elemento: `<input type="date" name="indFim" value="${iso}">` },
             { texto: 'Observação', elemento: '<textarea name="indObs" maxlength="300" placeholder="Opcional"></textarea>' }
         ],
         botoes: [{ texto: 'Salvar', img: 'concluido', funcao: 'salvarIndisponibilidade()' }]
     })
+}
+
+// Acordo comercial: ausência combinada que não é abonada.
+const AVISO_ACORDO_COMERCIAL = 'Para essas ausências o funcionário precisará compensar as horas ou terá abatimento do salário.'
+const ehAcordoComercial = motivo => String(motivo || '').trim().localeCompare('acordo comercial', 'pt-BR', { sensitivity: 'base' }) === 0
+
+function avisoAcordoComercial(select) {
+    const aviso = select.parentElement?.querySelector('.ind-aviso-acordo')
+    if (aviso) aviso.hidden = !ehAcordoComercial(select.value)
 }
 
 function pessoaIndisponibilidade(usuario) {
