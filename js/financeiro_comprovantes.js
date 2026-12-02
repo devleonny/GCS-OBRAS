@@ -60,10 +60,23 @@ function repetidoComprovanteFin(p) {
     return k && comprovantesFin.paginas.some(o => o !== p && o.marcada && chaveCandidatoFin(o.sel) === k)
 }
 
+// Página sem nada a fazer (02/12/2026): já estava anexada, foi aplicada, ou ligou à linha do extrato já resolvida
+// na conciliação (o comprovante foi junto para o pagamento casado). Vai para a aba "Já resolvidas", só de conferência.
+const resolvidaComprovanteFin = p => Boolean(p.duplicado || p.resultado?.ok || (p.extrato_ok && p.extrato?.situacao !== 'PENDENTE' && !p.sel))
+
+function abaComprovantesFin(aba) {
+    comprovantesFin.aba = aba
+    desenharComprovantesFin()
+}
+
 function desenharComprovantesFin() {
     const c = comprovantesFin
     if (!c) return
     const ps = c.paginas
+    const aba = c.aba || 'pendentes'
+    const resolvidas = ps.filter(resolvidaComprovanteFin).length
+    const pendentes = ps.length - resolvidas
+    const visiveis = ps.map((p, i) => [p, i]).filter(([p]) => resolvidaComprovanteFin(p) === (aba === 'resolvidas'))
     const conta = f => ps.filter(f).length
     const resumo = [
         ['Páginas', ps.length, ''],
@@ -87,15 +100,19 @@ function desenharComprovantesFin() {
                 <div class="fin-comp-corpo">
                     <div class="fin-comp-resumo">${resumo.map(([t, n, cls]) => `<div class="fin-comp-cartao ${cls}"><small>${t}</small><b>${n}</b></div>`).join('')}</div>
                     <small class="fis-dica">Cada página procura primeiro a linha do extrato (mesmo valor, data e conta): a que achou já ficou com o comprovante, e ele vai junto para o pagamento casado com ela (agora ou quando casar na conciliação). Para pagar/anexar na fatura, as claras já vêm marcadas: confira, troque pela lista ou use "Buscar". Transferências em lote (Sispag: uma linha no extrato com o total do dia) acham o pagamento de cada pessoa entre os casados com essa linha. A fatura só é gravada em "Aplicar marcadas".</small>
-                    <div class="fis-tabela-rolagem fin-comp-tabela">
+                    <div class="fin-abas" role="tablist">
+                        <button type="button" role="tab" aria-selected="${aba === 'pendentes'}" onclick="abaComprovantesFin('pendentes')">Pendentes (${pendentes})</button>
+                        <button type="button" role="tab" aria-selected="${aba === 'resolvidas'}" onclick="abaComprovantesFin('resolvidas')" title="Ligadas ao extrato já resolvido na conciliação, aplicadas ou já anexadas antes: só para conferir">Já resolvidas (${resolvidas})</button>
+                    </div>
+                    ${visiveis.length ? `<div class="fis-tabela-rolagem fin-comp-tabela">
                         <table class="fis-tabela">
                             <thead><tr>
-                                <th><input type="checkbox" ${c.aplicado ? 'disabled' : ''} onchange="marcarTodosComprovantesFin(this.checked)" aria-label="Marcar todas"></th>
+                                <th>${aba === 'pendentes' ? `<input type="checkbox" ${c.aplicado ? 'disabled' : ''} onchange="marcarTodosComprovantesFin(this.checked)" aria-label="Marcar todas">` : ''}</th>
                                 <th>Pág.</th><th>Comprovante lido</th><th>Extrato</th><th>Fatura / pagamento</th><th>Pagamento</th><th>Situação</th>
                             </tr></thead>
-                            <tbody>${ps.map((p, i) => linhaComprovanteFin(p, i)).join('')}</tbody>
+                            <tbody>${visiveis.map(([p, i]) => linhaComprovanteFin(p, i)).join('')}</tbody>
                         </table>
-                    </div>
+                    </div>` : `<div class="fin-vazio fin-comp-vazio">${aba === 'pendentes' ? `Nada pendente: as ${ps.length} páginas já estão resolvidas. Confira na aba "Já resolvidas".` : 'Nenhuma página resolvida ainda.'}</div>`}
                 </div>
             </section>
         </div>`

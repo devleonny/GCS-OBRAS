@@ -1370,6 +1370,7 @@
 .fin-comp-arquivo { font-size: 0.6em; font-weight: 400; color: #64748b; margin-left: 8px; }
 .fin-comp-corpo { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; min-height: 0; flex: 1; overflow: hidden; }
 .fin-comp-resumo { display: flex; flex-wrap: wrap; gap: 10px; }
+.fin-comp-vazio { padding: 28px 12px; text-align: center; }
 .fin-comp-cartao { display: flex; flex-direction: column; min-width: 130px; padding: 8px 14px; border: 1px solid var(--fin-borda); border-radius: 8px; background: #fff; }
 .fin-comp-cartao small { color: #64748b; }
 .fin-comp-cartao b { font-size: 1.35em; color: #334155; }
