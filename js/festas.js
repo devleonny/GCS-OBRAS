@@ -420,7 +420,7 @@ function faviconNatal() {
             c.width = c.height = 64
             const ctx = c.getContext('2d')
             ctx.drawImage(s, 12, 14, 46, 51)
-            ctx.save(); ctx.translate(50, 0); ctx.scale(-1, 1); ctx.rotate(0.07); ctx.drawImage(gorro, 2, 6, 46, 38); ctx.restore()
+            ctx.save(); ctx.translate(50, 0); ctx.scale(-1, 1); ctx.rotate(0.3); ctx.drawImage(gorro, 6, -4, 42, 35); ctx.restore()
             document.querySelectorAll('link[rel="icon"]').forEach(l => { l.href = c.toDataURL('image/png') })
         } catch { }
     }
