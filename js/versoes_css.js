@@ -13,7 +13,7 @@ const VERSOES_CSS = {
     "colaboradores": "8e29bed3",
     "composicoes": "fd6d81f2",
     "comunicados": "c9e16f77",
-    "conciliacao": "aa31a705",
+    "conciliacao": "b820dd9b",
     "controle_faturamento": "61291e34",
     "criar_orcamento": "8aa9a4fb",
     "custos": "0fbcf30d",

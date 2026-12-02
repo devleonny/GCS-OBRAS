@@ -2736,7 +2736,7 @@ function filtrarExtratoFin(el) {
     }
     const tipo = chips.dataset.tipo
     const termo = painel.querySelector('.fin-extrato-busca').value.trim().toLowerCase()
-    painel.querySelectorAll('.fin-extrato tbody tr').forEach(tr => {
+    painel.querySelectorAll('.fin-extrato tbody tr[data-busca]').forEach(tr => {
         tr.style.display = (!tipo || tr.dataset.tipo === tipo) && (!termo || tr.dataset.busca.includes(termo)) ? '' : 'none'
     })
 }

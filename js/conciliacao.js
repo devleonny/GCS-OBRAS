@@ -1725,7 +1725,7 @@ let regrasConcCache = null
 async function telaRegrasConc() {
     overlayAguarde()
     try {
-        ;[regrasConcCache] = await Promise.all([apiFin('conciliacao/regras'), carregarOpcoesFin()])
+        ;[regrasConcCache, { nomes: nomesBancoConcCache }] = await Promise.all([apiFin('conciliacao/regras'), apiFin('conciliacao/nomes'), carregarOpcoesFin()])
         removerOverlay()
     } catch (err) { removerOverlay(); return popup({ mensagem: mensagemErroEst(err) }) }
     const aberto = document.querySelector('[data-regras-conc]')
@@ -1778,7 +1778,74 @@ function htmlRegrasConc() {
                 <thead><tr><th>Descrição começa com</th><th>Tipo</th><th>Conta do banco</th><th>Empresa</th><th>Categoria</th><th>Favorecido</th><th class="fis-num">Valor</th><th class="fis-num">Lançadas</th><th></th></tr></thead>
                 <tbody>${regras.map(linha).join('')}</tbody>
             </table>
-        </div>` : '<div class="fis-vazio">Nenhuma regra ainda. Crie em "Nova regra" ou marque "Sempre lançar assim" ao lançar uma linha.</div>'}`
+        </div>` : '<div class="fis-vazio">Nenhuma regra ainda. Crie em "Nova regra" ou marque "Sempre lançar assim" ao lançar uma linha.</div>'}
+        ${htmlNomesBancoConc()}`
+}
+
+// ---- nomes no banco (02/12/2026): grafia que o banco usa → nome do cadastro, para os comprovantes acharem a pessoa.
+let nomesBancoConcCache = []
+
+function htmlNomesBancoConc() {
+    const nomes = nomesBancoConcCache || []
+    return `
+        <h3 class="cc-sub-titulo cc-nomes-titulo">Nomes no banco</h3>
+        <p class="cc-explica cc-regras-explica">O banco grava o nome do favorecido como foi cadastrado na conta de destino, que às vezes vem diferente dos documentos
+            (ex.: <b>WILIAM LEAL</b> no Itaú × <b>WILLIAN LEAL</b> no GCS). Ao ler um comprovante com o nome da esquerda, o GCS procura pelo da direita.</p>
+        <div class="fin-extrato-barra cc-nomes-barra">
+            <span></span>
+            <button type="button" class="fis-mini fin-extrato-editar" onclick="formularioNomeBancoConc()">Novo nome</button>
+        </div>
+        ${nomes.length ? `
+        <div class="fis-tabela-rolagem">
+            <table class="fis-tabela fin-extrato">
+                <thead><tr><th>Como vem no banco</th><th>Nome no cadastro</th><th>Observação</th><th class="fis-num">Usado</th><th></th></tr></thead>
+                <tbody>${nomes.map(n => `
+                    <tr>
+                        <td><b>${escFin(n.nome_banco)}</b></td>
+                        <td>${escFin(n.nome_cadastro)}</td>
+                        <td class="fin-extrato-quem"><small title="${escFin(n.observacao || '')}">${escFin(n.observacao || '')}</small></td>
+                        <td class="fis-num" title="${n.ultimo_uso ? `Última leitura em ${new Date(n.ultimo_uso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Ainda não usado'}">${n.usos}</td>
+                        <td class="cc-regra-acoes">
+                            <button type="button" class="fis-mini" title="Editar" onclick="formularioNomeBancoConc(${n.id})">${iconeFin('editar')}</button>
+                            <button type="button" class="fis-mini" title="Apagar" onclick="excluirNomeBancoConc(${n.id})">${iconeFin('cancelar')}</button>
+                        </td>
+                    </tr>`).join('')}</tbody>
+            </table>
+        </div>` : '<div class="fis-vazio">Nenhum nome ainda.</div>'}`
+}
+
+function formularioNomeBancoConc(id = null) {
+    const n = id ? nomesBancoConcCache.find(x => String(x.id) === String(id)) : null
+    popup({
+        titulo: n ? `Nome no banco · ${n.nome_banco}` : 'Novo nome no banco',
+        elemento: `
+            <div class="fis-form cc-form" data-nome-banco-conc="${n ? n.id : ''}">
+                <div class="fis-grade">
+                    <label class="fis-campo fis-largo"><span>Como vem no banco (comprovante / extrato)</span>
+                        <input class="fis-input" name="nome_banco" maxlength="150" value="${escFin(n?.nome_banco || '')}" placeholder="Ex.: WILIAM LEAL" style="text-transform: uppercase"></label>
+                    <label class="fis-campo fis-largo"><span>Nome no cadastro do GCS</span>
+                        <input class="fis-input" name="nome_cadastro" maxlength="150" value="${escFin(n?.nome_cadastro || '')}" placeholder="Ex.: WILLIAN LEAL" style="text-transform: uppercase"></label>
+                    <label class="fis-campo fis-largo"><span>Observação (opcional)</span>
+                        <input class="fis-input" name="observacao" maxlength="300" value="${escFin(n?.observacao || '')}"></label>
+                </div>
+            </div>`,
+        botoes: [{ texto: 'Salvar', img: 'concluido', funcao: 'salvarNomeBancoConc(this)' }]
+    })
+}
+
+async function salvarNomeBancoConc(botao) {
+    const f = document.querySelector('[data-nome-banco-conc]')
+    const v = k => f.querySelector(`[name="${k}"]`)?.value ?? ''
+    const r = await acaoConc('salvarNome', { id: f.dataset.nomeBancoConc || null, nome_banco: v('nome_banco'), nome_cadastro: v('nome_cadastro'), observacao: v('observacao') }, null, 'Nome salvo')
+    if (!r) return
+    removerPopup(botao?.closest('.popup')?.id)
+    await telaRegrasConc()
+}
+
+async function excluirNomeBancoConc(id) {
+    const n = nomesBancoConcCache.find(x => String(x.id) === String(id))
+    if (!n || !await confirmarPopup({ titulo: 'Apagar nome', mensagem: `Apagar "${escFin(n.nome_banco)}" → "${escFin(n.nome_cadastro)}"? Os comprovantes já anexados continuam onde estão.`, textoConfirmar: 'Apagar' })) return
+    if (await acaoConc('excluirNome', { id })) telaRegrasConc()
 }
 
 // Categoria da regra: as do tipo certo; a da regra entra mesmo se estiver excluída e fora da lista do usuário.

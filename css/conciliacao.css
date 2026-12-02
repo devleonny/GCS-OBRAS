@@ -481,3 +481,7 @@ label.cc-item { cursor: pointer; }
 .cc-regra-acoes .fis-mini { margin-left: 4px; }
 .cc-regra-inativa td { opacity: .5; }
 .cc-regra-inativa td.cc-regra-acoes { opacity: 1; }
+
+/* Nomes no banco (popup de regras) */
+.cc-nomes-titulo { display: block; margin: 18px 0 2px; }
+.cc-nomes-barra { justify-content: space-between; }
