@@ -376,6 +376,22 @@ label.cc-item { cursor: pointer; }
     .cc-tela-conciliar .cc-aba { flex: 0 0 auto; min-width: 0; padding: 6px 12px; }
     .cc-tela-conciliar .cc-rodape-detalhe { padding-right: 30px; }
 
+    /* Margem lateral para as setas das bordas não ficarem por cima do conteúdo. */
+    .cc-tela-conciliar .cc-coluna-lista { padding: 0 26px; }
+    .cc-tela-conciliar .cc-detalhe > .cc-lista,
+    .cc-tela-conciliar .cc-detalhe > .cc-sub-titulo,
+    .cc-tela-conciliar .cc-detalhe > .cc-alerta-gcs { margin-left: 26px; margin-right: 26px; }
+    .cc-tela-conciliar .cc-aba-corpo { padding-left: 26px; padding-right: 26px; }
+    .cc-tela-conciliar .fin-corpo > .fin-lateral > .fin-painel { padding-left: 30px; }
+
+    /* Cartão de fatura/baixa em duas linhas: nome, detalhe e etiquetas em cima (largura toda);
+       valor e botões embaixo, à direita. */
+    .cc-tela-conciliar .cc-item { flex-wrap: wrap; row-gap: 6px; gap: 6px 10px; padding: 10px; }
+    .cc-tela-conciliar .cc-item-texto { flex: 1 1 calc(100% - 90px); }
+    .cc-tela-conciliar .cc-item-valor { margin-left: auto; }
+    .cc-tela-conciliar .cc-tags { flex-wrap: wrap; }
+    .cc-tela-conciliar .cc-tag { white-space: nowrap; overflow-wrap: normal; }
+
     /* Setas das bordas */
     .cc-pag {
         position: absolute;
