@@ -50,9 +50,17 @@ function desenharArvoreNatal(novo = false) {
     caixa.innerHTML = svgArvoreNatal(presentes, novo ? presentes.length : 0) + `
         <div class="arvore-natal-rodape">
             <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}</span>
+            <small>${textoProximoEnfeiteNatal(presentes.length)}</small>
             ${aberto ? `<button type="button" onclick="abrirPresenteNatal()">${meuHoje ? 'Trocar meu presente de hoje' : 'Colocar meu presente'}</button>` : ''}
         </div>`
     ajustarAlturaArvoreNatal()
+}
+
+function textoProximoEnfeiteNatal(qtd) {
+    const proximo = PRESENTES_ENFEITES_NATAL.find(p => p > qtd)
+    if (!proximo) return 'Árvore completa! 🎄'
+    const falta = proximo - qtd
+    return `${falta === 1 ? 'Falta 1 presente' : `Faltam ${falta} presentes`} para o próximo enfeite`
 }
 
 // A árvore cabe na tela (sem rolagem): o desenho encolhe até o espaço que sobra abaixo do topo dela.
@@ -83,7 +91,7 @@ function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = 
 // Lugares no pé da árvore: fileiras de trás para a frente, cada uma do meio para as pontas.
 function lugaresPresentesNatal(n) {
     const lugares = []
-    for (let fila = 0; lugares.length < n && fila < 5; fila++) {
+    for (let fila = 0; lugares.length < n && fila < 4; fila++) {
         const qtd = 5 + fila, y = 292 + fila * 17, largura = 150 + fila * 22
         const fila_ = Array.from({ length: qtd }, (_, i) => ({ x: 130 - largura / 2 + (largura / (qtd - 1)) * i + (fila % 2 ? 6 : -6), y }))
             .sort((a, b) => Math.abs(a.x - 130) - Math.abs(b.x - 130))
@@ -92,14 +100,20 @@ function lugaresPresentesNatal(n) {
     return lugares.slice(0, n)
 }
 
-// Ordem em que os enfeites aparecem, um por presente: fio de luz de cada camada (de baixo para cima), bolas entre
-// eles e a estrela quase no fim. 15 presentes deixam a árvore completa.
-const ORDEM_ENFEITES_NATAL = ['fio0', 'bola0', 'bola1', 'fio1', 'bola2', 'bola3', 'fio2', 'bola4', 'bola5', 'fio3', 'bola6', 'estrela', 'bola7', 'bola8', 'bola9']
+// Ordem dos enfeites: fios de luz, bolas, festões dourados, neve nos galhos e a estrela por último.
+const ORDEM_ENFEITES_NATAL = ['fio0', 'bola0', 'fio1', 'bola1', 'bola2', 'festao0', 'fio2', 'bola3', 'bola4', 'festao1',
+    'fio3', 'bola5', 'festao2', 'bola6', 'bola7', 'neve', 'festao3', 'bola8', 'bola9', 'estrela']
+// Dificuldade (02/12/2026): uns 15 usuários internos por dia útil e 17 dias úteis até a véspera; com metade pondo
+// presente (~6 por dia), a árvore completa perto de 20/12. Total de 80 presentes, os primeiros enfeites saem logo
+// (1, 2, 3, 5, 8...) e os últimos custam mais: PRESENTES_ENFEITES_NATAL[i] = presentes para ligar o enfeite i.
+const PRESENTES_ENFEITES_NATAL = ORDEM_ENFEITES_NATAL.map((_, i, l) => Math.round(1 + 79 * (i / (l.length - 1)) ** 1.6))
+const enfeitesLigadosNatal = qtd => PRESENTES_ENFEITES_NATAL.filter(p => p <= qtd).length
 
 // presentes: os da equipe; novo: número do presente que acabou de entrar (o enfeite dele aparece com animação).
 function svgArvoreNatal(presentes, novo = 0) {
-    const ligados = new Set(ORDEM_ENFEITES_NATAL.slice(0, presentes.length))
-    const classeNovo = nome => ORDEM_ENFEITES_NATAL[novo - 1] === nome ? ' enfeite-novo' : ''
+    const ligados = new Set(ORDEM_ENFEITES_NATAL.slice(0, enfeitesLigadosNatal(presentes.length)))
+    const iNovo = PRESENTES_ENFEITES_NATAL.indexOf(novo)
+    const classeNovo = nome => iNovo >= 0 && ORDEM_ENFEITES_NATAL[iNovo] === nome ? ' enfeite-novo' : ''
     const camadas = [[118, 266, 106], [84, 206, 84], [50, 148, 60], [20, 92, 38]]   // [topo, base, meia largura]
     const verde = camadas.map(([t, b, w]) => `
         <path d="M130 ${t} L${130 + w} ${b} Q130 ${b + 16} ${130 - w} ${b} Z" fill="#17603a"/>
@@ -123,6 +137,16 @@ function svgArvoreNatal(presentes, novo = 0) {
         }
         luzes += '</g>'
     })
+    // Festão dourado: faixa ondulada no terço de cima de cada camada, com brilhinhos.
+    const festoes = camadas.map(([t, b, w], k) => {
+        if (!ligados.has('festao' + k)) return ''
+        const f = .34, y = t + (b - t) * f, meia = w * f
+        const a = [130 - meia + 2, y + 4], c = [130 + meia - 2, y - 3], m = [130, y + 14]
+        return `<g class="enfeite-natal${classeNovo('festao' + k)}"><path d="M${a} Q${m} ${c}" fill="none" stroke="#e9c46a" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1.2 2.4"/>
+            <path d="M${a} Q${m} ${c}" fill="none" stroke="#fff3c4" stroke-width="1" stroke-linecap="round" opacity=".7"/></g>`
+    }).join('')
+    const neve = ligados.has('neve') ? `<g class="enfeite-natal${classeNovo('neve')}">${camadas.map(([, b, w]) =>
+        `<path d="M${130 - w + 4} ${b - 1} Q130 ${b + 14} ${130 + w - 4} ${b - 1}" fill="none" stroke="#f4f8ff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>`).join('')}</g>` : ''
     // Bolas penduradas perto da beirada de baixo de cada camada (curva Q da camada), com ganchinho dourado.
     const beirada = ([, b, w], t) => [130 + w * .92 - 2 * w * .92 * t, b + 2 * t * (1 - t) * 16 - 14]
     const pontos = camadas.flatMap((c, k) => [[.12, .38, .62, .88], [.15, .5, .85], [.22, .78], [.5]][k].map(t => beirada(c, t)))
@@ -161,7 +185,7 @@ function svgArvoreNatal(presentes, novo = 0) {
             <radialGradient id="arvore-estrela-brilho"><stop offset="0" stop-color="#ffe680" stop-opacity=".8"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient></defs>
         <ellipse cx="130" cy="${fundo - 14}" rx="125" ry="20" fill="#fff" opacity=".07"/>
         <rect x="120" y="262" width="20" height="26" rx="2" fill="#6b4226"/>
-        ${verde}${luzes}${bolas}${estrela}
+        ${verde}${neve}${festoes}${luzes}${bolas}${estrela}
         ${pilha}
         ${sobra > 0 ? `<text x="256" y="${fundo - 2}" text-anchor="end" fill="#fff" font-size="11" opacity=".8">+${sobra}</text>` : ''}
     </svg>`
@@ -211,3 +235,13 @@ async function salvarPresenteNatal() {
         popup({ mensagem: e.message || 'Não foi possível colocar o presente.' })
     }
 }
+
+// Mouse na árvore: o Gecê solta o especial de Natal (hoHoHoGece, js/assistente_gcs.js), no máximo a cada 20 s.
+let ultimoHoHoArvoreNatal = 0
+document.addEventListener('pointerover', e => {
+    const arvore = e.target.closest?.('.arvore-natal-svg')
+    if (!arvore || arvore.contains(e.relatedTarget) || e.pointerType === 'touch') return
+    if (Date.now() - ultimoHoHoArvoreNatal < 20e3 || typeof hoHoHoGece !== 'function') return
+    ultimoHoHoArvoreNatal = Date.now()
+    hoHoHoGece()
+}, { passive: true })
