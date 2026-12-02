@@ -199,7 +199,7 @@ function celulaExtratoComprovanteFin(p, i) {
     if (!ls.length) return '<small class="fin-vazio">Nenhuma linha do extrato com esse valor (importe o OFX na Conciliação)</small>'
     return `<select class="fis-input" onchange="ligarExtratoComprovanteFin(${i}, this.value)">
             <option value="">${ls.length} linhas possíveis: escolha</option>
-            ${ls.map(x => `<option value="${x.id}">${escFin(`${dataFin(x.data)} · ${x.banco} · ${x.descricao || ''}${x.situacao === 'CASADA' ? ' · casada' : ''}`)}</option>`).join('')}
+            ${ls.map(x => `<option value="${x.id}">${escFin(`${dataFin(x.data)} · ${x.banco} · ${x.descricao || ''}${x.situacao === 'CASADA' ? ' · casada' : ''}${x.doc_diferente ? ' · CPF/CNPJ DIFERENTE' : ''}`)}</option>`).join('')}
         </select>`
 }
 
