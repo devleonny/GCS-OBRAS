@@ -8,7 +8,7 @@
 // o saldo do banco vira o saldo conferido (Fluxo de Caixa) e as baixas até a data travam.
 
 // multi: chaves das linhas juntadas com Ctrl + clique (grupo N × N); com 2 ou mais, o detalhe trabalha com a soma.
-const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', busca: '', dias: null, sel: null, aba: null, multi: [] }
+const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
 let contasConcCache = null
 let dadosConc = null
 let detalheConc = null
@@ -85,6 +85,7 @@ function janelaConc(titulo, principal, painel, classe = '') {
                         <aside class="fin-painel cf-painel">${painel}</aside>
                     </div>
                 </div>
+                ${classe.includes('cc-tela-conciliar') ? navPaginasConc() : ''}
             </section>
         </div>`
 }
@@ -397,6 +398,7 @@ function abrirConciliarConc(id, mes = null) {
     estadoConc.dias = null
     estadoConc.sel = null
     estadoConc.multi = []
+    estadoConc.pagina = 0
     return telaConciliarConc()
 }
 
@@ -474,7 +476,7 @@ function painelConciliarConc() {
         ${cabecaPainelConc((c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?', `${c.nome} · ${mesNomeConc(d.mes)}`,
             `<small>${c.conferida_ate ? `conferida até ${dataFin(c.conferida_ate)}` : `ainda não fechada · corte ${dataFin(c.corte)}`}</small>`)}
         <label class="cc-mes cc-so-aberto">Mês
-            <select class="fis-input" onchange="estadoConc.mes = this.value; estadoConc.dias = null; telaConciliarConc(false)">
+            <select class="fis-input" onchange="estadoConc.mes = this.value; estadoConc.dias = null; estadoConc.pagina = 0; telaConciliarConc(false)">
                 ${meses.map(m => `<option value="${m}" ${m === d.mes ? 'selected' : ''}>${mesNomeConc(m)}</option>`).join('')}
             </select>
         </label>
@@ -482,7 +484,7 @@ function painelConciliarConc() {
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
             ${[['TODAS', 'Todas'], ['SUGESTAO', 'Sugestões'], ['SEM_PAR', 'Sem par'], ['SO_GCS', 'Só no GCS'], ['CASADA', 'Casadas'], ['IGNORADA', 'Fora do Financeiro']]
                 .map(([k, t]) => `<button type="button" class="fin-acao cc-filtro ${estadoConc.filtro === k ? 'ativo' : ''}" aria-pressed="${estadoConc.filtro === k}" title="${t} (${conta(k)})"
-                    onclick="estadoConc.filtro = '${k}'; desenharConciliarConc(); reabrirSelecaoConc()">
+                    onclick="estadoConc.filtro = '${k}'; desenharConciliarConc(); reabrirSelecaoConc(); irPaginaConc(0)">
                     ${k === 'TODAS' ? `<span class="cc-sit cc-sit-todas" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8h10M7 12h10M7 16h10"/></svg></span>` : iconeSitConc(k)}<span>${t}</span><em>${conta(k)}</em></button>`).join('')}
         </div>
         <hr>
@@ -514,10 +516,10 @@ function desenharConciliarConc() {
     const painel = painelConciliarConc()
     tela.innerHTML = janelaConc(`Conciliar · ${escFin(c.nome)}`, `
         <div data-conciliar>
-            ${(d.faltam_dias || []).length ? `<div class="cf-faixa cf-falta">Falta extrato de ${d.faltam_dias.slice(0, 4).map(f => f.de === f.ate ? dataFin(f.de) : `${dataFin(f.de)} a ${dataFin(f.ate)}`).join(', ')}${d.faltam_dias.length > 4 ? '…' : ''}: importe esses dias para poder fechar.</div>` : ''}
-            ${d.linhas.length || d.so_gcs.length ? '' : `<div class="cf-faixa">Nenhuma linha de extrato em ${mesNomeConc(d.mes)}. <span class="fis-link" onclick="importarOfxConc()">Importar OFX</span></div>`}
             <div class="cc-area" data-area-conc>
                 <div class="cc-coluna-lista">
+            ${(d.faltam_dias || []).length ? `<div class="cf-faixa cf-falta">Falta extrato de ${d.faltam_dias.slice(0, 4).map(f => f.de === f.ate ? dataFin(f.de) : `${dataFin(f.de)} a ${dataFin(f.ate)}`).join(', ')}${d.faltam_dias.length > 4 ? '…' : ''}: importe esses dias para poder fechar.</div>` : ''}
+            ${d.linhas.length || d.so_gcs.length ? '' : `<div class="cf-faixa">Nenhuma linha de extrato em ${mesNomeConc(d.mes)}. <span class="fis-link" onclick="importarOfxConc()">Importar OFX</span></div>`}
                     <div class="cc-busca-linha">
                         <input class="fis-input cc-busca" type="search" placeholder="Buscar descrição, CPF/CNPJ ou valor…" value="${escFin(estadoConc.busca)}"
                             oninput="estadoConc.busca = this.value; desenharTabelaConc()">
@@ -530,6 +532,70 @@ function desenharConciliarConc() {
         </div>`, painel, 'cc-tela-conciliar')
     desenharTabelaConc()
     ajustarAlturaConc()
+    prepararPaginasConc()
+}
+
+// ---- celular: lista, detalhe e ferramentas (o painel) em páginas lado a lado (css/conciliacao.css).
+// Passa arrastando o dedo ou pelas setas das bordas; tocar numa linha abre o detalhe.
+const PAGINAS_CONC = ['Lista', 'Detalhe', 'Ferramentas']
+const celularConc = () => matchMedia('(max-width: 800px)').matches
+
+function navPaginasConc() {
+    return `
+        <button type="button" class="cc-pag cc-pag-ant" data-pag-ant-conc onclick="irPaginaConc(estadoConc.pagina - 1)">${iconeFin('seta')}<small></small></button>
+        <button type="button" class="cc-pag cc-pag-prox" data-pag-prox-conc onclick="irPaginaConc(estadoConc.pagina + 1)">${iconeFin('seta')}<small></small></button>`
+}
+
+function prepararPaginasConc() {
+    const corpo = document.querySelector('[data-corpo-conc]')
+    if (!corpo || !celularConc()) return
+    // No celular o painel é uma página sempre aberta (não a gaveta das outras telas).
+    corpo.classList.remove('recolhido')
+    alturaPaginasConc()
+    corpo.scrollLeft = estadoConc.pagina * corpo.clientWidth
+    if (!corpo.dataset.paginas) {
+        corpo.dataset.paginas = 'S'
+        let quadro = null
+        corpo.addEventListener('scroll', () => {
+            if (quadro) return
+            quadro = requestAnimationFrame(() => {
+                quadro = null
+                const n = Math.round(corpo.scrollLeft / Math.max(1, corpo.clientWidth))
+                if (n !== estadoConc.pagina) { estadoConc.pagina = n; navegacaoConc() }
+            })
+        }, { passive: true })
+    }
+    navegacaoConc()
+}
+
+// Páginas na altura que sobra da tela (cada uma rola por dentro).
+function alturaPaginasConc() {
+    const corpo = document.querySelector('[data-corpo-conc]')
+    if (!corpo) return
+    corpo.style.setProperty('--cc-altura-pag', `${Math.max(320, window.innerHeight - corpo.getBoundingClientRect().top - 8)}px`)
+}
+
+window.addEventListener('resize', () => { if (celularConc() && document.querySelector('.cc-tela-conciliar')) prepararPaginasConc() })
+
+function navegacaoConc() {
+    const n = estadoConc.pagina
+    const botao = (sel, alvo) => {
+        const b = document.querySelector(sel)
+        if (!b) return
+        b.hidden = !PAGINAS_CONC[alvo]
+        b.querySelector('small').textContent = PAGINAS_CONC[alvo] || ''
+        b.setAttribute('aria-label', `Ir para ${PAGINAS_CONC[alvo] || ''}`)
+    }
+    botao('[data-pag-ant-conc]', n - 1)
+    botao('[data-pag-prox-conc]', n + 1)
+}
+
+function irPaginaConc(n) {
+    const corpo = document.querySelector('[data-corpo-conc]')
+    if (!corpo || !celularConc()) return
+    estadoConc.pagina = Math.max(0, Math.min(PAGINAS_CONC.length - 1, n))
+    corpo.scrollTo({ left: estadoConc.pagina * corpo.clientWidth, behavior: 'smooth' })
+    navegacaoConc()
 }
 
 // ---- calendário do mês (filtro por dia)
@@ -777,6 +843,7 @@ function reabrirSelecaoConc() {
 function cliqueLinhaConc(ev, chave) {
     if (!(ev.ctrlKey || ev.metaKey)) {
         estadoConc.multi = []
+        irPaginaConc(1)
         return escolherLinhaConc(chave)
     }
     ev.preventDefault()

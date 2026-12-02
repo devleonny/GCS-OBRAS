@@ -573,6 +573,7 @@ document.addEventListener('click', evento => {
     if (!evento.target.closest('.tela')) return
     const lateral = [...document.querySelectorAll('.fin-lateral')].find(l =>
         l.querySelector(':scope > .fin-recolher') &&
+        !l.closest('.cc-tela-conciliar') && // conciliação: o painel é uma página ao lado, não gaveta
         !l.parentElement.classList.contains('recolhido') &&
         !l.parentElement.querySelector('[data-form-fatura]'))
     if (!lateral || lateral.contains(evento.target)) return

@@ -305,3 +305,99 @@ label.cc-item { cursor: pointer; }
 .cc-cal-sel { background: #356443; border-color: #356443; color: #fff; }
 .cc-cal-sel small { color: #e3efe7; }
 .cc-cal-todos { align-self: stretch; }
+
+/* ---- celular: lista, detalhe e ferramentas em páginas lado a lado (js/conciliacao.js → prepararPaginasConc).
+   O .fin-corpo vira um carrossel com encaixe; os embrulhos do meio somem (display: contents) para as três
+   partes serem as páginas. Setas nas bordas, centralizadas na altura, levam à página vizinha. */
+.cc-pag { display: none; }
+@media (max-width: 800px) {
+    .cc-tela-conciliar > .fin-janela { position: relative; }
+    .cc-tela-conciliar .fin-corpo,
+    .cc-tela-conciliar .fin-corpo.recolhido {
+        display: flex;
+        flex-direction: row;
+        gap: 0;
+        height: var(--cc-altura-pag, 75dvh);
+        min-height: 320px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x mandatory;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+    }
+    .cc-tela-conciliar .fin-corpo::-webkit-scrollbar { display: none; }
+    .cc-tela-conciliar .fin-tabela-area,
+    .cc-tela-conciliar [data-conciliar],
+    .cc-tela-conciliar .cc-area { display: contents; }
+
+    .cc-tela-conciliar .cc-coluna-lista,
+    .cc-tela-conciliar .cc-detalhe,
+    .cc-tela-conciliar .fin-corpo > .fin-lateral {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        min-height: 0;
+        box-sizing: border-box;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+    .cc-tela-conciliar .cc-coluna-lista .cc-rolagem { max-height: none; flex: 1 1 auto; }
+    .cc-tela-conciliar .cc-busca { margin-left: 0; }
+    .cc-tela-conciliar .cc-tabela tfoot .cc-cinza { display: none; }
+
+    /* Ferramentas: o painel como página comum (sem a gaveta que sobe de baixo nem a seta redonda). */
+    .cc-tela-conciliar .fin-corpo > .fin-lateral {
+        position: static !important;
+        transform: none !important;
+        box-shadow: none !important;
+        z-index: auto;
+        display: flex;
+    }
+    .cc-tela-conciliar .fin-corpo > .fin-lateral > .fin-recolher { display: none !important; }
+    .cc-tela-conciliar .fin-corpo > .fin-lateral > .fin-painel {
+        visibility: visible !important;
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 14px 12px;
+        border: 1px solid var(--fin-borda, #d6e0da);
+        border-radius: 10px;
+    }
+
+    /* Detalhe mais enxuto: cabeçalho menor e as abas numa fileira só que rola de lado. */
+    .cc-tela-conciliar .cc-heroi { padding: 10px 12px; gap: 10px; }
+    .cc-tela-conciliar .cc-heroi-icone { width: 36px; height: 36px; }
+    .cc-tela-conciliar .cc-heroi-valor { font-size: 20px; }
+    .cc-tela-conciliar .cc-abas { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 8px 10px; }
+    .cc-tela-conciliar .cc-abas::-webkit-scrollbar { display: none; }
+    .cc-tela-conciliar .cc-aba { flex: 0 0 auto; min-width: 0; padding: 6px 12px; }
+    .cc-tela-conciliar .cc-rodape-detalhe { padding-right: 30px; }
+
+    /* Setas das bordas */
+    .cc-pag {
+        position: absolute;
+        top: 50%;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 24px;
+        padding: 10px 0;
+        border: none;
+        background: rgba(53, 100, 67, 0.92);
+        color: #fff;
+        box-shadow: 0 2px 8px rgba(16, 32, 25, 0.3);
+        cursor: pointer;
+        transform: translateY(-50%);
+    }
+    .cc-pag[hidden] { display: none; }
+    .cc-pag-prox { right: 0; border-radius: 10px 0 0 10px; }
+    .cc-pag-ant { left: 0; border-radius: 0 10px 10px 0; }
+    .cc-pag .fin-icone { width: 16px; height: 16px; }
+    .cc-pag-ant .fin-icone { transform: rotate(180deg); }
+    .cc-pag small { writing-mode: vertical-rl; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
+}
