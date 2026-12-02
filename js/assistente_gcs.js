@@ -161,16 +161,14 @@ const GECE = (() => {
         return dentro
     }
     const poligono = (m, p, c) => { for (let y = -12; y <= 6; y++) for (let x = 8; x <= 38; x++) if (dentroPoligono(x + .5, y + .5, p)) pinta(m, x, y, c) }
+    // Gorro inclinado, sentado no lado direito do capacete: faixa branca reta (degraus regulares) e a ponta caindo pela direita.
     const gorro = mapa(m => {
-        poligono(m, [[12, 4], [14, -1], [17, -4.5], [21, -6.5], [26, -6.5], [30, -4.5], [33, -1.5], [35.5, 2.5], [37.2, 7.5], [34.4, 7.5], [32.4, 3.5], [28, 4.8]], 'X')
-        poligono(m, [[25, -6.6], [30, -4.5], [33, -1.5], [35.5, 2.5], [37.2, 7.5], [34.4, 7.5], [32.4, 3.5], [28, 4.8], [25, 4], [25.5, -3]], 'Q')   // sombra do lado
-        for (let x = 11; x <= 28; x++) {
-            const c = 2.6 + ((x - 19.5) / 9) ** 2 * 2
-            ret(m, x, Math.round(c - 1.2), x, Math.round(c + 1.2), 'W')
-        }
-        pts(m, [[12, 6], [16, 5], [21, 5], [25, 5], [14, 2], [23, 2]], 'G')                                  // pelúcia
+        poligono(m, [[10.5, 2.2], [12, -2], [15, -5.5], [20, -7.5], [25, -7], [29.5, -4], [33, 0], [35.5, 4.5], [37, 9.5], [34.5, 9.5], [33, 6], [30.5, 7]], 'X')
+        poligono(m, [[24, -7.2], [29.5, -4], [33, 0], [35.5, 4.5], [37, 9.5], [34.5, 9.5], [33, 6], [30.5, 7], [26, 5.8], [25.5, -2]], 'Q')   // sombra do lado
+        poligono(m, [[9.5, 1.8], [31.5, 7], [31.5, 10.6], [9.5, 5.4]], 'W')                                   // faixa
+        poligono(m, [[9.5, 4.4], [31.5, 9.6], [31.5, 10.6], [9.5, 5.4]], 'G')                                 // sombra da faixa
     })
-    const pompom = mapa(m => { disco(m, 36.2, 9.4, 2.3, 'W'); pts(m, [[37, 10], [37, 11], [36, 11]], 'G') })
+    const pompom = mapa(m => { disco(m, 36, 11.6, 2.4, 'W'); pts(m, [[37, 13], [36, 14], [38, 12]], 'G') })
     const svgGorro = svg(gorro, true, 'gece-gorro') + svg(pompom, true, 'gece-pompom')
     const neve = (x, y) => mapa(m => { pinta(m, x, y, 'W'); pinta(m, x - 1, y, 'Z'); pinta(m, x + 1, y, 'Z'); pinta(m, x, y - 1, 'Z'); pinta(m, x, y + 1, 'Z') })
     ROSTOS.natal = so(mapa(m => pts(m, [[15, 16], [14, 17], [16, 17], [13, 18], [17, 18], [24, 16], [23, 17], [25, 17], [22, 18], [26, 18]], 'E'))) +
