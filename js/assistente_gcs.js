@@ -406,21 +406,44 @@ document.addEventListener('pointerdown', e => {
         if (!arrastou) { arrastou = true; balao.setPointerCapture?.(e.pointerId); balao.classList.add('arrastando') }
         pos = { x: (m.clientX - dx) / innerWidth, y: (m.clientY - dy) / innerHeight }
         posicionarBalaoGece(pos)
+        avisarArrastoGece('movendo', m)
     }
     const soltar = m => {
         if (m.pointerId !== e.pointerId) return
         for (const [n, f] of [['pointermove', mover], ['pointerup', soltar], ['pointercancel', soltar]]) document.removeEventListener(n, f)
         if (!arrastou) return
         balao.classList.remove('arrastando')
+        // Solto em cima de algo que quer o Gecê (a árvore de Natal): quem aceitou cuida dele e a posição salva não muda.
+        if (avisarArrastoGece(m.type === 'pointerup' ? 'soltou' : 'cancelou', m)) return engolirCliqueGece(balao)
         const f = balao.getBoundingClientRect()
         localStorage.setItem(CHAVE_BALAO_GECE, JSON.stringify({ x: f.left / innerWidth, y: f.top / innerHeight }))
-        // O clique que vem junto do soltar não abre o chat.
-        const engolir = c => { c.stopPropagation(); c.preventDefault() }
-        balao.addEventListener('click', engolir, { capture: true, once: true })
-        setTimeout(() => balao.removeEventListener('click', engolir, true), 50)
+        engolirCliqueGece(balao)
     }
     for (const [n, f] of [['pointermove', mover], ['pointerup', soltar], ['pointercancel', soltar]]) document.addEventListener(n, f)
 })
+
+// O clique que vem junto do soltar não abre o chat.
+function engolirCliqueGece(balao) {
+    const engolir = c => { c.stopPropagation(); c.preventDefault() }
+    balao.addEventListener('click', engolir, { capture: true, once: true })
+    setTimeout(() => balao.removeEventListener('click', engolir, true), 50)
+}
+
+// Evento 'gece-arrasto' no document (fase movendo/soltou/cancelou, x, y do ponteiro). Quem quiser o Gecê ao soltar
+// marca detail.aceito = true (js/natal_arvore.js). Devolve se alguém aceitou.
+function avisarArrastoGece(fase, m) {
+    const detail = { fase, x: m.clientX, y: m.clientY, aceito: false }
+    document.dispatchEvent(new CustomEvent('gece-arrasto', { detail }))
+    return detail.aceito
+}
+
+// Devolve o balão ao lugar salvo (ou ao canto padrão, se a pessoa nunca o arrastou).
+function voltarBalaoGece() {
+    const balao = document.getElementById('botaoChatGCS')
+    if (!balao) return
+    for (const k of ['left', 'top', 'right', 'bottom']) balao.style[k] = ''
+    posicionarBalaoGece()
+}
 
 async function alternarChatGCS() {
     if (chatGCS.aberto) return fecharChatGCS()

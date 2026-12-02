@@ -477,3 +477,37 @@
 /* Enfeite que o presente acabou de ligar: entra crescendo e brilhando. */
 .enfeite-novo { transform-box: fill-box; transform-origin: center; animation: enfeite-natal-entra 1s ease-out; }
 @keyframes enfeite-natal-entra { 0% { transform: scale(0); opacity: 0; filter: brightness(2); } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: none; filter: none; } }
+
+/* Gecê arrastado para a árvore (js/natal_arvore.js, festaComGeceNatal): em cima, moldura dourada e luzes rápidas;
+   solto, ele senta no topo e a árvore faz festa por uns 8 s. */
+.arvore-natal { position: relative; transition: box-shadow .2s; }
+.arvore-natal.gece-perto { box-shadow: inset 0 0 0 2px #ffd23f, 0 0 22px #ffd23f99; }
+.arvore-natal:is(.gece-perto, .festa) .pisca-lampada,
+.arvore-natal:is(.gece-perto, .festa) .pisca-lampada .pisca-brilho { animation-duration: .45s; }
+.arvore-natal:is(.gece-perto, .festa) :is(.pisca-g1, .pisca-g1 .pisca-brilho) { animation-delay: -.15s; }
+.arvore-natal:is(.gece-perto, .festa) :is(.pisca-g2, .pisca-g2 .pisca-brilho) { animation-delay: -.3s; }
+.chatgcs-balao.gece-na-arvore { transition: left .5s cubic-bezier(.3, 1.4, .5, 1), top .5s cubic-bezier(.3, 1.4, .5, 1); pointer-events: none; }
+.arvore-natal.festa .arvore-natal-svg { transform-origin: 50% 100%; animation: arvore-balanca 1.4s ease-in-out 5; }
+.arvore-natal.festa .presente-natal { animation: presente-pula .55s ease-in-out var(--atraso, 0s) 6; }
+.arvore-natal.festa .arvore-estrela { animation: arvore-estrela-gira 1.2s ease-in-out 5; }
+@keyframes arvore-balanca { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.8deg); } 75% { transform: rotate(1.8deg); } }
+@keyframes presente-pula { 0%, 100% { transform: none; } 40% { transform: translateY(-7px) scale(1.06, .96); } 60% { transform: translateY(-7px); } }
+@keyframes arvore-estrela-gira { from { transform: rotate(0) scale(1.15); } to { transform: rotate(360deg) scale(1.15); } }
+.arvore-natal-festa { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.arvore-natal-festa > i {
+    position: absolute; top: -8px; left: var(--x); width: var(--s); height: var(--s); border-radius: 50%; background: #fff;
+    opacity: 0; box-shadow: 0 0 4px #fff8; animation: floco-festa var(--t) linear var(--d) 2;
+}
+@keyframes floco-festa { 0% { opacity: 0; transform: translate(0, 0); } 8% { opacity: .95; } 90% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--v), 105cqh); } }
+.arvore-natal-festa { container-type: size; }
+.estrela-cadente {
+    position: absolute; top: 12%; left: 105%; width: 70px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, #fff, #fff0); transform: rotate(-24deg); opacity: 0;
+    animation: estrela-cadente 1.3s ease-in .9s 1, estrela-cadente 1.3s ease-in 5.2s 1;
+}
+.estrela-cadente::before { content: ''; position: absolute; left: -2px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px #fffb; }
+@keyframes estrela-cadente { 0% { opacity: 0; left: 105%; top: 6%; } 10% { opacity: 1; } 100% { opacity: 0; left: -30%; top: 40%; } }
+@media (prefers-reduced-motion: reduce) {
+    .arvore-natal.festa :is(.arvore-natal-svg, .presente-natal, .arvore-estrela) { animation: none; }
+    .chatgcs-balao.gece-na-arvore { transition: none; }
+}

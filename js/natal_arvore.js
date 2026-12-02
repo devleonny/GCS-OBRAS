@@ -221,3 +221,59 @@ document.addEventListener('pointerover', e => {
     ultimoHoHoArvoreNatal = Date.now()
     hoHoHoGece()
 }, { passive: true })
+
+// Gecê arrastado para a árvore: em cima dela a moldura brilha e o pisca-pisca acelera; solto, ele voa para o topo e
+// faz uma festinha de uns 8 s (neve, estrela cadente, árvore balançando, presentes pulando, Ho ho ho). Depois volta
+// para onde estava (a posição salva do balão não muda). Evento 'gece-arrasto' em js/assistente_gcs.js.
+let festaArvoreNatal = null
+const geceSobreArvoreNatal = ({ x, y }) => {
+    const r = document.querySelector('.arvore-natal')?.getBoundingClientRect()
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+}
+document.addEventListener('gece-arrasto', ({ detail }) => {
+    const caixa = document.querySelector('.arvore-natal')
+    if (!caixa || festaArvoreNatal) return
+    const sobre = detail.fase === 'movendo' && geceSobreArvoreNatal(detail)
+    if (sobre && !caixa.classList.contains('gece-perto') && typeof reagirGece === 'function') reagirGece('surpreso', 1200)
+    caixa.classList.toggle('gece-perto', sobre)
+    if (detail.fase !== 'soltou' || !geceSobreArvoreNatal(detail)) return
+    detail.aceito = true
+    festaComGeceNatal(caixa)
+})
+
+function festaComGeceNatal(caixa) {
+    const balao = document.getElementById('botaoChatGCS')
+    const svg = caixa.querySelector('.arvore-natal-svg')
+    if (!balao || !svg) return
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const sorteio = (a, b) => (a + Math.random() * (b - a)).toFixed(2)
+
+    // Gecê sentado no topo da árvore, no lugar da estrela.
+    const r = svg.getBoundingClientRect(), t = balao.offsetWidth || 52
+    balao.classList.add('gece-na-arvore')
+    Object.assign(balao.style, {
+        left: `${Math.max(4, Math.min(r.left + r.width / 2 - t / 2, innerWidth - t - 4))}px`,
+        top: `${Math.max(4, Math.min(r.top - t * .55, innerHeight - t - 4))}px`, right: 'auto', bottom: 'auto'
+    })
+
+    caixa.querySelectorAll('.presente-natal').forEach((g, i) => g.style.setProperty('--atraso', `${(i % 12) * .08}s`))
+    if (!quieto) {
+        const flocos = Array.from({ length: 46 }, () => `<i style="--x:${sorteio(0, 100)}%;--t:${sorteio(2.4, 5)}s;--d:${sorteio(0, 3)}s;--s:${sorteio(2, 5.5)}px;--v:${sorteio(-18, 18)}px"></i>`).join('')
+        caixa.insertAdjacentHTML('beforeend', `<div class="arvore-natal-festa" aria-hidden="true">${flocos}<b class="estrela-cadente"></b></div>`)
+    }
+    caixa.classList.add('festa')
+
+    const passos = [
+        setTimeout(() => typeof hoHoHoGece === 'function' && hoHoHoGece(), 550),
+        setTimeout(() => typeof reagirGece === 'function' && reagirGece('comemorando', 3200), 4800)
+    ]
+    festaArvoreNatal = setTimeout(() => {
+        passos.forEach(clearTimeout)
+        const atual = document.querySelector('.arvore-natal')
+        atual?.classList.remove('festa')
+        atual?.querySelector('.arvore-natal-festa')?.remove()
+        if (typeof voltarBalaoGece === 'function') voltarBalaoGece()
+        setTimeout(() => document.getElementById('botaoChatGCS')?.classList.remove('gece-na-arvore'), 600)
+        festaArvoreNatal = null
+    }, 8500)
+}
