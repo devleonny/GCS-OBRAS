@@ -1807,6 +1807,26 @@ td img[src="imagens/pesquisar.svg"] {
     flex-shrink: 0;
 }
 
+/* Aviso do Acordo comercial no formulário "Sinalizar indisponível": versão compacta. */
+.tecnicos-livres-aviso.ind-aviso-acordo {
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    text-align: left;
+    border-left-width: 3px;
+}
+
+.tecnicos-livres-aviso.ind-aviso-acordo[hidden] {
+    display: none;
+}
+
+.tecnicos-livres-aviso.ind-aviso-acordo img {
+    width: 14px;
+    height: 14px;
+}
+
 .tecnicos-livres-lista > p {
     margin: 0 0 10px;
     color: #324b3c;
