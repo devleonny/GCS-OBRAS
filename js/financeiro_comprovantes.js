@@ -398,10 +398,12 @@ function colunaComprovanteFin(d) {
 // feitos de total → "Comprovantes 12 de 40 · 30%". Mesmo desenho da barra da conciliação (.cc-progresso).
 function barraComprovantesFin(feitos, total, titulo) {
     if (!total) return ''
-    const pct = Math.floor(feitos / total * 100)
+    // Abaixo de 10% mostra uma casa decimal: 58 de 34.580 é 0,1%, não 0%.
+    const bruto = feitos / total * 100
+    const pct = bruto < 10 ? Math.floor(bruto * 10) / 10 : Math.floor(bruto)
     return `
         <div class="cc-progresso cc-progresso-comp ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${escFin(titulo)}">
-            <b>${pct}%</b>
+            <b>${pct.toLocaleString('pt-BR')}%</b>
             <div class="cc-progresso-corpo">
                 <small>${iconeFin('anexo')} Comprovantes · ${feitos.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}</small>
                 <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>

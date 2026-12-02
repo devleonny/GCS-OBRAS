@@ -478,9 +478,17 @@ function painelConciliarConc() {
             <b>${pct}%</b>
             <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>
         </div>` : ''
-    // Comprovantes do mês: saídas do extrato (fora as "fora do Financeiro") com comprovante na linha ou no pagamento casado.
+    // Comprovantes do mês, contados por pagamento: a linha casada vale um por pagamento casado (o lote do Sispag, uma linha
+    // com 44 transferências, conta 44 e anda a cada comprovante); a linha sem par vale 1. Comprovante na própria linha
+    // cobre todos. Fora do Financeiro não conta.
     const saidas = d.linhas.filter(l => Number(l.valor) < 0 && l.situacao !== 'IGNORADA')
-    const comComp = saidas.filter(temComprovanteConc).length
+    let comComp = 0, totalComp = 0
+    for (const l of saidas) {
+        const cs = l.casadas || []
+        const n = Math.max(1, cs.length)
+        totalComp += n
+        comComp += l.comprovante ? n : cs.filter(b => b.comprovante).length
+    }
     const painel = `
         ${cabecaPainelConc((c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?', `${c.nome} · ${mesNomeConc(d.mes)}`,
             `<small>${c.conferida_ate ? `conferida até ${dataFin(c.conferida_ate)}` : `ainda não fechada · corte ${dataFin(c.corte)}`}</small>`)}
@@ -490,7 +498,7 @@ function painelConciliarConc() {
             </select>
         </label>
         ${progresso}
-        ${barraComprovantesFin(comComp, saidas.length, `${comComp} de ${saidas.length} saídas de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado). Fora do Financeiro não conta.`)}
+        ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos das saídas de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência). Fora do Financeiro não conta.`)}
         ${botoesSentidoConc()}
         <hr>
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
