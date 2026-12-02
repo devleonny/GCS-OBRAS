@@ -427,8 +427,8 @@
 .natal-gcs .logo-gcs-natal::before {
     content: "";
     position: absolute;
-    left: 6%;
-    top: 8%;
+    left: 3%;
+    top: 9.5%;
     width: 25%;
     aspect-ratio: 120 / 100;
     background: var(--gorro-natal) center / contain no-repeat;
