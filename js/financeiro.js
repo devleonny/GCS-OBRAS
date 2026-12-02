@@ -387,6 +387,7 @@ const ICONES_FIN = {
     repetir: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
     ver: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    duplicar: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
     baixa: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
     parcial: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
     vencimento: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -849,6 +850,7 @@ function desenharPainelFin() {
             : cabeca('?', 'Nenhuma fatura escolhida', '<small>Clique numa linha para ver as ações; duplo clique abre o formulário. Marque várias pela caixinha para agir em lote.</small>')}
         ${acao('ver', 'Ver fatura', `abrirFaturaFin('${id}')`, { ativo: !!d, motivo: nada })}
         ${acao('editar', 'Editar', `formularioFaturaFin('${tipo}', '${id}')`, { ativo: !!d && !cancelada, motivo: d ? 'Fatura excluída' : nada })}
+        ${acao('duplicar', 'Duplicar', `duplicarFaturaFin('${id}')`, { ativo: !!d, motivo: nada })}
         ${acao('raio', pagar ? 'Pagar agora' : 'Receber agora', `formularioBaixaRapidaFin('${id}')`, { ativo: aberta, motivo: motivoQuitada })}
         ${acao('parcial', `Registrar ${termoFin('pagamento')} (parcial, juros...)`, `formularioFaturaFin('${tipo}', '${id}', null, 'pagamentos')`, { ativo: aberta, motivo: motivoQuitada })}
         ${d ? `<div data-danfe-fin="${id}"></div>` : ''}
@@ -881,6 +883,48 @@ async function mostrarDanfePainelFin(id) {
     alvo.outerHTML = `
         <button type="button" class="fin-acao" title="${escFin(`${texto}${nota.numero ? ` (nota ${nota.numero})` : ''}`)}" onclick="baixarArquivoFiscal('${escFin(id)}', 'pdf', 'fatura/danfe')">
             ${iconeFin('danfe')}<span>${texto}</span></button>`
+}
+
+// Duplicar (02/12/2026, a pedido, como no Omie): pergunta, cria a cópia em aberto e oferece abrir a nova.
+// Parcela de um parcelamento lançado aqui (MANUAL, 2 ou mais parcelas) vira mais uma parcela do grupo
+// (12/12 → 13/13, rota titulo/repetir). Avulsa ou de outra origem (nota, Omie, lote...) vira fatura manual 1/1.
+// Não copia pagamentos, anexos nem boleto/Pix copia e cola (são da fatura original).
+async function duplicarFaturaFin(id) {
+    const ok = await confirmarPopup({ titulo: 'Duplicar', mensagem: 'Deseja duplicar fatura?', textoConfirmar: 'Sim', textoCancelar: 'Não' })
+    if (!ok) return
+    let novoId, tipo
+    try {
+        overlayAguarde()
+        const { titulo: t } = await apiFin('titulo', { id })
+        tipo = t.tipo
+        const dia = String(t.vencimento || '').slice(0, 10)
+        if (t.origem === 'MANUAL' && Number(t.parcelas) > 1) {
+            const r = await apiFin('titulo/repetir', { id: t.id, repeticoes: [{ vencimento: dia, valor: r2Fin(t.valor) }] })
+            novoId = r.ids?.[0]
+        } else {
+            const categorias = Array.isArray(t.categorias) && t.categorias.length ? t.categorias
+                : t.categoria_id ? [{ categoria_id: t.categoria_id, percentual: 100 }] : []
+            const r = await apiFin('titulo/salvar', {
+                tipo: t.tipo, app: t.app, participante_nome: t.participante_nome, participante_documento: t.participante_documento,
+                cliente_id: t.cliente_id || null, numero_documento: t.numero_documento, conta_id: t.conta_id || null,
+                forma_pagamento: t.forma_pagamento, observacao: t.observacao, chave_pix: t.chave_pix,
+                rateio: t.rateio || [], tags: t.tags || [], categorias, categoria_id: t.categoria_id,
+                parcelas: [{ vencimento: dia, valor: r2Fin(t.valor) }]
+            })
+            novoId = r.ids?.[0]
+        }
+        removerOverlay()
+    } catch (err) {
+        removerOverlay()
+        return popup({ mensagem: mensagemErroEst(err) })
+    }
+    if (controles.faturasFin && !document.querySelector('[data-form-fatura]')) paginacao('faturasFin').catch(() => { })
+    const ver = await confirmarPopup({
+        titulo: 'Duplicar',
+        mensagem: `Conta a ${tipo === 'RECEBER' ? 'Receber' : 'Pagar'} duplicada com sucesso.<br><br>Deseja visualizar agora?`,
+        textoConfirmar: 'Sim', textoCancelar: 'Não'
+    })
+    if (ver && novoId) formularioFaturaFin(tipo, String(novoId))
 }
 
 async function excluirFaturaFin(id, doFormulario = false) {
@@ -1478,6 +1522,7 @@ function desenharPainelFormFin(t, rec) {
     painel.innerHTML = `
         ${acao('salvar', 'Salvar', 'salvarFaturaFin()', { ativo: !cancelada, motivo: 'Fatura excluída' })}
         ${acao('incluir', 'Incluir', `formularioFaturaFin('${tipo}')`)}
+        ${t ? acao('duplicar', 'Duplicar', `duplicarFaturaFin('${escFin(t.id)}')`) : ''}
         ${t ? acao('raio', pagar ? 'Pagar agora' : 'Receber agora', `formularioBaixaRapidaFin('${escFin(t.id)}')`, { ativo: aberta, motivo: cancelada ? 'Fatura excluída' : 'Já está quitada' }) : ''}
         ${rec ? acao('encerrar', 'Encerrar repetição', `encerrarRecorrenciaFin('${escFin(rec.id)}')`, { ativo: rec.ativa, motivo: 'Já encerrada' }) : ''}
         <hr>

@@ -32,13 +32,13 @@ function rodapeOrcamento(orc, texto = '') {
         </div>`
 }
 
-function confirmarPopup({ mensagem, titulo = 'Confirmar', textoConfirmar = 'Confirmar' }) {
+function confirmarPopup({ mensagem, titulo = 'Confirmar', textoConfirmar = 'Confirmar', textoCancelar = 'Cancelar' }) {
     return new Promise(resolve => {
         const chave = crypto.randomUUID()
         const id = popup({
             titulo, mensagem,
             botoes: [
-                { id: `cancelar-${chave}`, texto: 'Cancelar', img: 'cancel' },
+                { id: `cancelar-${chave}`, texto: textoCancelar, img: 'cancel' },
                 { id: `confirmar-${chave}`, texto: textoConfirmar }
             ]
         })
