@@ -744,9 +744,12 @@ async function lancarLoteSal() {
         const r = await apiFin('salarios/lancar', { id: e.id })
         removerOverlay()
         await recarregarLoteSal()
+        // Já pagas e diferentes da lista: ficaram como estavam (o resto foi aplicado); fica na tela até fechar.
+        const mantidas = Array.isArray(r.mantidas) ? r.mantidas : []
         popup({
-            imagem: 'imagens/concluido.png', tempo: 5,
+            ...(mantidas.length ? {} : { imagem: 'imagens/concluido.png', tempo: 5 }),
             mensagem: `${r.criadas ? `${r.criadas} fatura(s) criada(s). ` : ''}${r.alteradas ? `${r.alteradas} conferida(s)/atualizada(s). ` : ''}${r.canceladas ? `${r.canceladas} cancelada(s).` : ''}`
+                + (mantidas.length ? `<br><br><b>Não mudaram (já pagas):</b><ul>${mantidas.map(m => `<li>${escFin(m)}</li>`).join('')}</ul>Para mudar, desfaça o pagamento na fatura e aplique de novo.` : '')
         })
     } catch (err) {
         removerOverlay()
