@@ -1722,25 +1722,32 @@ td img[src="imagens/pesquisar.svg"] {
     border-radius: 4px;
 }
 
-/* Com três linhas (livres, férias e ausências) tudo fica ainda mais baixo para caber nos 58px. */
+/* Com três linhas (livres, ausências e férias) a barra do topo cresce para 72px no computador
+   (no celular os letreiros viram ícones e a barra fica como está); letras um pouco menores. */
+@media (min-width: 1025px) and (pointer: fine) {
+    :root:has(.tecnicos-letreiros > .tecnicos-ferias:not([hidden])):has(.tecnicos-letreiros > .tecnicos-ausencias:not([hidden])) {
+        --toolbar-altura: max(6vh, 72px);
+    }
+}
+
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) {
     gap: 4px;
 }
 
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) > * {
-    font-size: 0.72rem;
-    line-height: 1.15;
+    font-size: 0.75rem;
+    line-height: 1.2;
 }
 
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) .tecnicos-livres-data {
-    padding-top: 0;
-    padding-bottom: 0;
-    font-size: 0.7rem;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    font-size: 0.72rem;
 }
 
 .tecnicos-letreiros:has(> .tecnicos-ferias:not([hidden])):has(> .tecnicos-ausencias:not([hidden])) .tecnicos-indisp-motivo {
     padding: 2px 5px 1px;
-    font-size: 0.65rem;
+    font-size: 0.68rem;
 }
 
 /* Outras ausências (Atestado, Folga, Licença...): linha amarela, entre os livres (verde) e as férias (vermelho). */
