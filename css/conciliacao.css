@@ -377,7 +377,21 @@ label.cc-item { cursor: pointer; }
     .cc-tela-conciliar .cc-rodape-detalhe { padding-right: 30px; }
 
     /* Margem lateral para as setas das bordas não ficarem por cima do conteúdo. */
-    .cc-tela-conciliar .cc-coluna-lista { padding: 0 26px; }
+    /* Lista: só a seta da direita, margem só desse lado. */
+    .cc-tela-conciliar .cc-coluna-lista { padding: 0 24px 0 0; }
+
+    /* Tabela do extrato na largura da tela, sem rolagem de lado: colunas fixas e justas, a descrição
+       fica com o resto e corta com "...". */
+    .cc-tela-conciliar .cc-tabela { table-layout: fixed; }
+    .cc-tela-conciliar .cc-tabela th,
+    .cc-tela-conciliar .cc-tabela td { padding-left: 4px; padding-right: 4px; }
+    .cc-tela-conciliar .cc-tabela th { overflow: hidden; text-overflow: ellipsis; }
+    .cc-tela-conciliar .cc-tabela td.cc-desc { max-width: none; width: auto; }
+    .cc-tela-conciliar .cc-col-data { width: 38px; }
+    .cc-tela-conciliar .cc-col-valor { width: 92px; }
+    .cc-tela-conciliar .cc-col-sit { width: 32px; }
+    .cc-tela-conciliar .cc-tabela td.cc-col-valor { font-size: 12px; overflow: hidden; }
+    .cc-tela-conciliar .cc-tabela tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
     .cc-tela-conciliar .cc-detalhe > .cc-lista,
     .cc-tela-conciliar .cc-detalhe > .cc-sub-titulo,
     .cc-tela-conciliar .cc-detalhe > .cc-alerta-gcs { margin-left: 26px; margin-right: 26px; }
