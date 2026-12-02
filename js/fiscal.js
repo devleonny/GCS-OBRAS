@@ -1624,7 +1624,8 @@ function htmlNotaRecebida({ documento: d, itens, movimentos, pagamentos, titulos
     const podeGuardar = !lancada && editavel && !['RESUMO', 'CANCELADA'].includes(d.status)
     const guarda = pendentes && podeGuardar
 
-    const manifestar = ['CIENCIA', 'CONFIRMACAO', 'DESCONHECIMENTO', 'NAO_REALIZADA']
+    // Nota que entrou pelo Omie (carga de 02/12/2026): sem manifestação no GCS.
+    const manifestar = d.origem === 'OMIE' ? '' : ['CIENCIA', 'CONFIRMACAO', 'DESCONHECIMENTO', 'NAO_REALIZADA']
         .filter(t => t !== d.manifestacao)
         .map(t => `<button type="button" class="fis-mini" onclick="manifestarNotaFiscal('${escFis(d.id)}', '${t}')">${MANIFESTACAO_FISCAL[t].texto}</button>`).join('')
 
@@ -1667,7 +1668,7 @@ function htmlNotaRecebida({ documento: d, itens, movimentos, pagamentos, titulos
                 ${d.status === 'COMPLETA' && d.devolucao_tipo !== 'CLIENTE' && !soConsultaFis()
                     ? `<button type="button" class="fis-mini" onclick="abrirDevolucaoFis({ id: '${escFis(d.id)}', lado: 'COMPRA' })" title="Emite a NF-e de devolução com os impostos desta compra">Devolver ao fornecedor</button>` : ''}
                 <span class="fis-separador"></span>
-                <small class="fis-nota-acoes-rotulo">Manifestar</small> ${manifestar}
+                ${manifestar ? `<small class="fis-nota-acoes-rotulo">Manifestar</small> ${manifestar}` : ''}
             </div>
 
             ${guarda ? `
@@ -1719,6 +1720,14 @@ function htmlNotaRecebida({ documento: d, itens, movimentos, pagamentos, titulos
 // e diz qual (desfaz-se o pagamento antes).
 function htmlEntradaNotaFis(d, { itens = [], pendentes, titulos, locais, cobranca, opcoesFin }) {
     if (d.status === 'RESUMO' || d.status === 'CANCELADA') return ''
+    // Lançada no Omie (faturas e estoque ficaram lá): no GCS só consulta e devolução; sem desfazer.
+    if (d.origem === 'OMIE') return `
+        <div class="fis-secao fin-entrada feita">
+            <div class="fis-secao-topo">
+                <b>Entrada da nota</b>
+                <small>feita no Omie: as faturas a pagar e o estoque desta nota ficaram lá</small>
+            </div>
+        </div>`
     const feita = d.entrada_em || d.estoque_status === 'LANCADO'
     const conta = x => itens.filter(i => destinoItemFis(i) === x).length
     if (feita) {

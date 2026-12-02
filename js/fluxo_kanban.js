@@ -259,7 +259,7 @@ async function carregarFluxo() {
     try {
         const novo = QUADROS_FLUXO[quadro].novo
         const base = quadro === 'compras_cte' ? 'vw_fiscal_ctes' : quadro === 'compras' ? 'vw_fiscal_documentos' : novo ? 'vw_fluxo_itens' : 'vw_fluxo_comercial'
-        const filtros = quadro === 'compras_cte' ? {} : quadro === 'compras' ? { direcao: { op: '=', value: 'entrada' } }
+        const filtros = quadro === 'compras_cte' ? {} : quadro === 'compras' ? { direcao: { op: '=', value: 'entrada' }, origem: { op: '!=', value: 'OMIE' } }
             : novo ? { [QUADROS_FLUXO[quadro].servico ? 'quadro_servicos' : 'quadro_vendas']: { op: '=', value: 'S' }, relevante: { op: '=', value: 'S' } }
                 : { quadro: { op: '=', value: quadro } }
         // Página grande: cada página recalcula a view inteira no servidor (COUNT(*) OVER()); com 500 por página

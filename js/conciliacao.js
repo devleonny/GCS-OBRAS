@@ -491,6 +491,8 @@ function painelConciliarConc() {
         </label>
         ${progresso}
         ${barraComprovantesFin(comComp, saidas.length, `${comComp} de ${saidas.length} saídas de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado). Fora do Financeiro não conta.`)}
+        ${botoesSentidoConc()}
+        <hr>
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
             ${[['TODAS', 'Todas'], ['SUGESTAO', 'Sugestões'], ['SEM_PAR', 'Sem par'], ['SO_GCS', 'Só no GCS'], ['CASADA', 'Casadas'], ['IGNORADA', 'Fora do Financeiro']]
                 .map(([k, t]) => `<button type="button" class="fin-acao cc-filtro ${estadoConc.filtro === k ? 'ativo' : ''}" aria-pressed="${estadoConc.filtro === k}" title="${t} (${conta(k)})"
@@ -537,7 +539,6 @@ function desenharConciliarConc() {
                             oninput="estadoConc.busca = this.value; desenharTabelaConc()">
                         <div class="cc-cal" data-cal-conc>${botaoCalConc()}</div>
                     </div>
-                    ${botoesSentidoConc()}
                     <div class="cc-rolagem" data-tabela-conc></div>
                 </div>
                 <section class="cc-detalhe" data-detalhe-conc><p class="cc-explica cc-escolha">Escolha uma linha à esquerda para ver as opções.</p></section>
@@ -613,19 +614,21 @@ function irPaginaConc(n) {
 
 // ---- recebimentos × pagamentos (sinal do valor)
 
+// Na bandeja, acima das situações: clicar no ativo solta (volta a mostrar os dois).
 function botoesSentidoConc() {
     const base = linhasConc().filter(l => noDiaConc(l))
-    const n = s => base.filter(l => !s || (s === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0)).length
+    const n = s => base.filter(l => s === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0).length
+    const seta = s => s === 'E' ? '<path d="M17 7 7 17M7 9v8h8"/>' : '<path d="M7 17 17 7M9 7h8v8"/>'
     return `
-        <div class="cc-sentido" role="group" aria-label="Recebimentos ou pagamentos">
-            ${[[null, 'Todas'], ['E', 'Recebimentos'], ['S', 'Pagamentos']].map(([k, t]) => `
-                <button type="button" class="fis-mini cc-sentido-${k || 'todas'} ${estadoConc.sentido === k ? 'ativo' : ''}" aria-pressed="${estadoConc.sentido === k}"
-                    onclick="escolherSentidoConc(${k ? `'${k}'` : 'null'})">${t} <small>${n(k)}</small></button>`).join('')}
+        <div class="cc-filtros" role="group" aria-label="Recebimentos ou pagamentos">
+            ${[['E', 'Recebimentos'], ['S', 'Pagamentos']].map(([k, t]) => `<button type="button" class="fin-acao cc-filtro ${estadoConc.sentido === k ? 'ativo' : ''}" aria-pressed="${estadoConc.sentido === k}"
+                title="${t} (${n(k)})${estadoConc.sentido === k ? ' · clique de novo para ver todas' : ''}" onclick="escolherSentidoConc('${k}')">
+                <span class="cc-sit cc-sit-${k === 'E' ? 'entrada' : 'saida'}" aria-hidden="true"><svg viewBox="0 0 24 24">${seta(k)}</svg></span><span>${t}</span><em>${n(k)}</em></button>`).join('')}
         </div>`
 }
 
 function escolherSentidoConc(s) {
-    estadoConc.sentido = s
+    estadoConc.sentido = estadoConc.sentido === s ? null : s
     desenharConciliarConc()
     reabrirSelecaoConc()
     irPaginaConc(0)

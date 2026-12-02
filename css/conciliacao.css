@@ -77,6 +77,8 @@
 .cc-sit-sugestao svg { fill: currentColor; stroke-width: 1.2; }
 .cc-sit-ignorada { background: #9aa8a0; }
 .cc-sit-so_gcs { background: #1d4f7c; }
+.cc-sit-entrada { background: #2f7d47; }
+.cc-sit-saida { background: #b3412f; }
 .cc-cadeado { margin-left: 2px; font-size: 11px; }
 .cc-heroi-sit .cc-sit { width: 30px; height: 30px; }
 .cc-heroi-sit .cc-sit svg { width: 20px; height: 20px; }
@@ -289,13 +291,6 @@ label.cc-item { cursor: pointer; }
 .cc-cal-botao svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .cc-cal-botao.ativo { background: #356443; border-color: #356443; color: #fff; }
 .cc-cal-limpar { padding-left: 8px; padding-right: 8px; }
-/* recebimentos × pagamentos, abaixo da busca */
-.cc-sentido { display: flex; gap: 4px; margin-top: 6px; }
-.cc-sentido button { flex: 1; white-space: nowrap; }
-.cc-sentido small { opacity: .75; margin-left: 2px; }
-.cc-sentido .ativo { background: #356443; border-color: #356443; color: #fff; }
-.cc-sentido .cc-sentido-E.ativo { background: #2f7d47; border-color: #2f7d47; }
-.cc-sentido .cc-sentido-S.ativo { background: #b3412f; border-color: #b3412f; }
 .cc-cal-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; width: 290px; padding: 10px; background: #fff; border: 1px solid var(--fin-borda, #d6e0da); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); display: flex; flex-direction: column; gap: 6px; }
 .cc-cal-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cc-cal-topo b { text-transform: capitalize; font-size: 14px; }
