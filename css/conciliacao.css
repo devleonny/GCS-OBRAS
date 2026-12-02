@@ -458,6 +458,8 @@ label.cc-item { cursor: pointer; }
 .cc-comp-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 2px 2px; }
 .cc-comp-linha .fis-mini { display: inline-flex; align-items: center; gap: 4px; }
 .cc-comp-linha svg { width: 14px; height: 14px; }
+.cc-comp-ver { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cc-comp-ver svg { width: 14px; height: 14px; flex: none; }
 .cc-comp-anexar { cursor: pointer; }
 .fin-comp-ext { min-width: 190px; max-width: 280px; }
 .fin-comp-ext small { display: block; color: #5f6d65; }

@@ -897,7 +897,7 @@ function comprovantesLinhaConc(linhaId) {
                     ? `<span title="${escFin(c.nome || '')}">${escFin(quem || c.nome || 'Comprovante')}</span>
                        <small>${[c.data && dataFin(String(c.data).slice(0, 10)), c.valor && dinheiro(c.valor)].filter(Boolean).join(' · ')}${outro ? ' · <b class="fis-negativo">nome diferente</b>' : ''}</small>`
                     : `<small class="${conta(b) ? 'fis-negativo' : 'cc-cinza'}">${conta(b) ? 'sem comprovante' : 'não precisa'}</small>`}</td>
-                <td>${c ? `<button type="button" class="fis-mini" onclick="abrirArquivo('${escFin(c.link)}', '${escFin(c.nome || '')}')">${iconeFin('anexo')} Ver</button>` : ''}</td>
+                <td>${c ? `<button type="button" class="fis-mini cc-comp-ver" onclick="abrirArquivo('${escFin(c.link)}', '${escFin(c.nome || '')}')">${iconeFin('anexo')} Ver</button>` : ''}</td>
             </tr>`
     }
     popup({
