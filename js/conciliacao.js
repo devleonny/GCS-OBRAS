@@ -9,7 +9,7 @@
 // Regras automáticas (02/12/2026): tarifa, IOF, juros, rendimento... lançados sozinhos pela descrição a cada OFX.
 
 // multi: chaves das linhas juntadas com Ctrl + clique (grupo N × N); com 2 ou mais, o detalhe trabalha com a soma.
-const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', sentido: null, busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
+const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', sentido: null, comp: null, busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
 let contasConcCache = null
 let dadosConc = null
 let detalheConc = null
@@ -397,6 +397,7 @@ function abrirConciliarConc(id, mes = null) {
     estadoConc.mes = mes
     estadoConc.filtro = 'TODAS'
     estadoConc.sentido = null
+    estadoConc.comp = null
     estadoConc.busca = ''
     estadoConc.dias = null
     estadoConc.sel = null
@@ -450,7 +451,22 @@ function linhasConc() {
 const noDiaConc = l => !estadoConc.dias || (l.data >= estadoConc.dias.de && l.data <= estadoConc.dias.ate)
 // Recebimentos (entrada no banco) ou pagamentos (saída); null = os dois.
 const noSentidoConc = l => !estadoConc.sentido || (estadoConc.sentido === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0)
-const noRecorteConc = l => noDiaConc(l) && noSentidoConc(l)
+// Comprovante (02/12/2026): mesma regra da barra de %. null = a linha não conta (entrada, fora do Financeiro, casada só com
+// a receber/transferência/regra, só no GCS); senão { n, feitos } em pagamentos de faturas a pagar.
+function compLinhaConc(l) {
+    if (l.gcs || Number(l.valor) >= 0 || l.situacao === 'IGNORADA') return null
+    const cs = l.casadas || []
+    const pagar = cs.filter(b => b.tipo === 'PAGAR' && !b.regra)
+    if (cs.length && !pagar.length) return null
+    const n = Math.max(1, pagar.length)
+    return { n, feitos: l.comprovante ? n : pagar.filter(b => b.comprovante).length }
+}
+const noCompConc = l => {
+    if (!estadoConc.comp) return true
+    const c = compLinhaConc(l)
+    return Boolean(c) && (estadoConc.comp === 'COM' ? c.feitos >= c.n : c.feitos < c.n)
+}
+const noRecorteConc = l => noDiaConc(l) && noSentidoConc(l) && noCompConc(l)
 
 function filtrarLinhasConc(linhas) {
     const f = estadoConc.filtro
@@ -482,15 +498,12 @@ function painelConciliarConc() {
     // com 44 transferências, conta 44 e anda a cada comprovante); a linha sem par vale 1. Comprovante na própria linha
     // cobre todos. Fora do Financeiro não conta. Só pagamento de fatura A PAGAR: saída casada com fatura a receber
     // (estorno/devolução), com transferência ou lançada por regra automática (tarifa, IOF, juros) fica fora.
-    const saidas = d.linhas.filter(l => Number(l.valor) < 0 && l.situacao !== 'IGNORADA')
     let comComp = 0, totalComp = 0
-    for (const l of saidas) {
-        const cs = l.casadas || []
-        const pagar = cs.filter(b => b.tipo === 'PAGAR' && !b.regra)
-        if (cs.length && !pagar.length) continue
-        const n = Math.max(1, pagar.length)
-        totalComp += n
-        comComp += l.comprovante ? n : pagar.filter(b => b.comprovante).length
+    for (const l of d.linhas) {
+        const c = compLinhaConc(l)
+        if (!c) continue
+        totalComp += c.n
+        comComp += c.feitos
     }
     const painel = `
         ${cabecaPainelConc((c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?', `${c.nome} · ${mesNomeConc(d.mes)}`,
@@ -502,6 +515,7 @@ function painelConciliarConc() {
         </label>
         ${progresso}
         ${barraComprovantesFin(comComp, totalComp, `${comComp} de ${totalComp} pagamentos de faturas a pagar de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado; lote do Sispag conta cada transferência; saída ainda pendente conta 1). Recebimentos, transferências, tarifas por regra e fora do Financeiro não contam.`)}
+        ${botoesCompConc()}
         ${botoesSentidoConc()}
         <hr>
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
@@ -636,6 +650,26 @@ function botoesSentidoConc() {
                 title="${t} (${n(k)})${estadoConc.sentido === k ? ' · clique de novo para ver todas' : ''}" onclick="escolherSentidoConc('${k}')">
                 <span class="cc-sit cc-sit-${k === 'E' ? 'entrada' : 'saida'}" aria-hidden="true"><svg viewBox="0 0 24 24">${seta(k)}</svg></span><span>${t}</span><em>${n(k)}</em></button>`).join('')}
         </div>`
+}
+
+// Com / sem comprovante, logo abaixo da barra: clicar no ativo solta. Conta linhas (o lote incompleto entra em "Sem").
+function botoesCompConc() {
+    const base = linhasConc().filter(l => noDiaConc(l) && noSentidoConc(l)).map(compLinhaConc).filter(Boolean)
+    if (!base.length) return ''
+    const n = k => base.filter(c => k === 'COM' ? c.feitos >= c.n : c.feitos < c.n).length
+    return `
+        <div class="cc-filtros" role="group" aria-label="Com ou sem comprovante">
+            ${[['SEM', 'Sem comprovante'], ['COM', 'Com comprovante']].map(([k, t]) => `<button type="button" class="fin-acao cc-filtro ${estadoConc.comp === k ? 'ativo' : ''}" aria-pressed="${estadoConc.comp === k}"
+                title="${t}: saídas de faturas a pagar (${n(k)})${k === 'SEM' ? '; lote com algum pagamento sem comprovante entra aqui' : ''}${estadoConc.comp === k ? ' · clique de novo para ver todas' : ''}" onclick="escolherCompConc('${k}')">
+                <span class="cc-sit cc-sit-comp-${k.toLowerCase()}" aria-hidden="true">${iconeFin('anexo')}</span><span>${t}</span><em>${n(k)}</em></button>`).join('')}
+        </div>`
+}
+
+function escolherCompConc(k) {
+    estadoConc.comp = estadoConc.comp === k ? null : k
+    desenharConciliarConc()
+    reabrirSelecaoConc()
+    irPaginaConc(0)
 }
 
 function escolherSentidoConc(s) {

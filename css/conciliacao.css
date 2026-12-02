@@ -79,6 +79,8 @@
 .cc-sit-so_gcs { background: #1d4f7c; }
 .cc-sit-entrada { background: #2f7d47; }
 .cc-sit-saida { background: #b3412f; }
+.cc-sit-comp-com { background: #356443; }
+.cc-sit-comp-sem { background: #a07a1c; }
 .cc-cadeado { margin-left: 2px; font-size: 11px; }
 .cc-heroi-sit .cc-sit { width: 30px; height: 30px; }
 .cc-heroi-sit .cc-sit svg { width: 20px; height: 20px; }
