@@ -484,3 +484,7 @@ body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
 @media (max-width: 520px) {
     .presente-natal-escolha { flex-direction: column; }
 }
+
+/* Enfeite que o presente acabou de ligar: entra crescendo e brilhando. */
+.enfeite-novo { transform-box: fill-box; transform-origin: center; animation: enfeite-natal-entra 1s ease-out; }
+@keyframes enfeite-natal-entra { 0% { transform: scale(0); opacity: 0; filter: brightness(2); } 60% { transform: scale(1.25); opacity: 1; } 100% { transform: none; filter: none; } }

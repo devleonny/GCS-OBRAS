@@ -1,7 +1,7 @@
 // Árvore de Natal da tela inicial (gcs: SCRIPTS/natal.js, tabela natal_presentes). Primeira coluna ao lado das pendências,
 // só na época do Natal (epocaNatalGCS, js/festas.js); com ela na tela, o pisca-pisca da toolbar some (css/festas.css).
-// No pé da árvore: um presente do Gecê por dia até o dia 25 e os presentes da equipe (cada pessoa põe um por dia,
-// escolhendo cor, laço e tamanho). Passar o mouse mostra de quem é.
+// A árvore começa pelada: cada presente que a equipe põe no pé dela (um por pessoa por dia, com cor, laço e tamanho)
+// acende um fio de luz, pendura uma bola ou, perto do fim, a estrela (ORDEM_ENFEITES_NATAL). Passar o mouse mostra de quem é.
 const CORES_PRESENTE_NATAL = {
     vermelho: '#e63946', verde: '#2a9d55', azul: '#3a7bd5', dourado: '#e9b949',
     roxo: '#8e5bd9', rosa: '#ff6fa8', branco: '#f4f4f4', laranja: '#f3842b'
@@ -28,70 +28,42 @@ async function rotaArvoreNatal(caminho, corpo = {}) {
 // Coluna vazia na hora de montar a tela inicial; os presentes chegam depois (carregarArvoreNatal).
 function colunaArvoreNatal() {
     if (!mostrarArvoreNatal()) return ''
-    return `
-        <div class="b-atalhos arvore-natal-coluna">
-            <div class="cabecalho-pendencias">
-                <div class="cabecalho-pendencias-linha">
-                    <b class="cabecalho-pendencias-num" data-arvore-total>🎄</b>
-                    <span class="cabecalho-pendencias-titulo">Árvore do GCS</span>
-                </div>
-                <span class="tag-pendencias" data-arvore-faltam>${textoFaltamNatal(new Date())}</span>
-            </div>
-            <div class="contorno-pendencias">
-                <div class="arvore-natal">${svgArvoreNatal([])}</div>
-            </div>
-        </div>`
-}
-
-function textoFaltamNatal(d) {
-    if (d.getMonth() !== 11) return 'Boas festas!'
-    const falta = 25 - d.getDate()
-    return falta > 1 ? `Faltam ${falta} dias para o Natal` : falta === 1 ? 'O Natal é amanhã!' : falta === 0 ? 'Feliz Natal! 🎄' : 'Boas festas!'
+    return `<div class="b-atalhos arvore-natal-coluna"><div class="arvore-natal">${svgArvoreNatal([])}</div></div>`
 }
 
 async function carregarArvoreNatal() {
-    const caixa = document.querySelector('.arvore-natal')
-    if (!caixa) return
+    if (!document.querySelector('.arvore-natal')) return
     try {
         Object.assign(estadoArvoreNatal, await rotaArvoreNatal('presentes'))
-    } catch {
-        return   // sem servidor, a árvore fica só com os presentes do Gecê
-    } finally {
-        desenharArvoreNatal()
-    }
+    } catch { }
+    desenharArvoreNatal()
 }
 
-// Um presente do Gecê por dia (1 a 25 de dezembro), com cores que não se repetem em sequência.
-function presentesGeceNatal(hoje) {
-    const [ano, mes, dia] = (hoje || '').split('-').map(Number)
-    const d = new Date()
-    const mesAtual = mes || d.getMonth() + 1, diaAtual = dia || d.getDate()
-    const ate = mesAtual === 12 ? Math.min(diaAtual, 25) : mesAtual === 1 ? 25 : 0
-    const nomes = Object.keys(CORES_PRESENTE_NATAL)
-    return Array.from({ length: ate }, (_, i) => ({
-        gece: true, dia: `${mesAtual === 1 ? (ano || d.getFullYear()) - 1 : ano || d.getFullYear()}-12-${String(i + 1).padStart(2, '0')}`,
-        cor: nomes[(i * 3) % nomes.length], laco: nomes[(i * 5 + 3) % nomes.length], tamanho: ['M', 'P', 'G'][i % 3]
-    }))
-}
-
-function desenharArvoreNatal() {
+// novo: o presente acabou de entrar e o enfeite que ele ligou aparece com animação.
+function desenharArvoreNatal(novo = false) {
     const caixa = document.querySelector('.arvore-natal')
     if (!caixa) return
     const { hoje, presentes } = estadoArvoreNatal
-    const todos = [...presentesGeceNatal(hoje), ...presentes].sort((a, b) => a.dia.localeCompare(b.dia) || (b.gece ? 1 : 0) - (a.gece ? 1 : 0))
     const meuHoje = presentes.some(p => p.meu && p.dia === hoje)
     const d = hoje ? new Date(hoje + 'T12:00') : new Date()
     const aberto = d.getMonth() === 11 && d.getDate() <= 25
-    caixa.innerHTML = svgArvoreNatal(todos) + `
+    caixa.innerHTML = svgArvoreNatal(presentes, novo ? presentes.length : 0) + `
         <div class="arvore-natal-rodape">
-            <span>🎁 ${todos.length} ${todos.length === 1 ? 'presente' : 'presentes'} no pé da árvore</span>
+            <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}</span>
             ${aberto ? `<button type="button" onclick="abrirPresenteNatal()">${meuHoje ? 'Trocar meu presente de hoje' : 'Colocar meu presente'}</button>` : ''}
         </div>`
-    const total = document.querySelector('[data-arvore-total]')
-    if (total) total.textContent = todos.length
-    const faltam = document.querySelector('[data-arvore-faltam]')
-    if (faltam) faltam.textContent = textoFaltamNatal(d)
+    ajustarAlturaArvoreNatal()
 }
+
+// A árvore cabe na tela (sem rolagem): o desenho encolhe até o espaço que sobra abaixo do topo dela.
+function ajustarAlturaArvoreNatal() {
+    const svg = document.querySelector('.arvore-natal-svg')
+    if (!svg) return
+    const rodape = document.querySelector('.arvore-natal-rodape')?.offsetHeight || 0
+    const sobra = window.innerHeight - svg.getBoundingClientRect().top - rodape - 64
+    svg.style.maxHeight = `${Math.max(220, sobra)}px`
+}
+window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
 
 // Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y).
 function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '' } = {}) {
@@ -120,7 +92,14 @@ function lugaresPresentesNatal(n) {
     return lugares.slice(0, n)
 }
 
-function svgArvoreNatal(presentes) {
+// Ordem em que os enfeites aparecem, um por presente: fio de luz de cada camada (de baixo para cima), bolas entre
+// eles e a estrela quase no fim. 15 presentes deixam a árvore completa.
+const ORDEM_ENFEITES_NATAL = ['fio0', 'bola0', 'bola1', 'fio1', 'bola2', 'bola3', 'fio2', 'bola4', 'bola5', 'fio3', 'bola6', 'estrela', 'bola7', 'bola8', 'bola9']
+
+// presentes: os da equipe; novo: número do presente que acabou de entrar (o enfeite dele aparece com animação).
+function svgArvoreNatal(presentes, novo = 0) {
+    const ligados = new Set(ORDEM_ENFEITES_NATAL.slice(0, presentes.length))
+    const classeNovo = nome => ORDEM_ENFEITES_NATAL[novo - 1] === nome ? ' enfeite-novo' : ''
     const camadas = [[118, 266, 106], [84, 206, 84], [50, 148, 60], [20, 92, 38]]   // [topo, base, meia largura]
     const verde = camadas.map(([t, b, w]) => `
         <path d="M130 ${t} L${130 + w} ${b} Q130 ${b + 16} ${130 - w} ${b} Z" fill="#17603a"/>
@@ -131,48 +110,60 @@ function svgArvoreNatal(presentes) {
     camadas.forEach(([t, b, w], k) => {
         const f = .66, y = t + (b - t) * f, meia = w * f
         const a = [130 - meia + 3, y - 5], c = [130 + meia - 3, y + 7], m = [130, y + 18]
-        luzes += `<path d="M${a} Q${m} ${c}" fill="none" stroke="#f5d76e" stroke-opacity=".55" stroke-width="1.4"/>`
         const qtd = [8, 7, 5, 3][k]
+        if (!ligados.has('fio' + k)) { n += qtd; return }
+        luzes += `<g class="enfeite-natal${classeNovo('fio' + k)}"><path d="M${a} Q${m} ${c}" fill="none" stroke="#f5d76e" stroke-opacity=".55" stroke-width="1.4"/>`
         for (let i = 0; i < qtd; i++) {
             const s = (i + .5) / qtd, u = 1 - s
-            const x = u * u * a[0] + 2 * u * s * m[0] + s * s * c[0], yy = u * u * a[1] + 2 * u * s * m[1] + s * s * c[1]
+            const x = (u * u * a[0] + 2 * u * s * m[0] + s * s * c[0]).toFixed(1), yy = (u * u * a[1] + 2 * u * s * m[1] + s * s * c[1] + 3).toFixed(1)
             const ci = n % LUZES_ARVORE_NATAL.length
-            luzes += `<g class="pisca-lampada pisca-g${n % 3}"><circle class="pisca-brilho" cx="${x.toFixed(1)}" cy="${(yy + 3).toFixed(1)}" r="9" fill="url(#arvore-luz-${ci})"/>
-                <circle cx="${x.toFixed(1)}" cy="${(yy + 3).toFixed(1)}" r="3.4" fill="${LUZES_ARVORE_NATAL[ci]}"/></g>`
+            luzes += `<g class="pisca-lampada pisca-g${n % 3}"><circle class="pisca-brilho" cx="${x}" cy="${yy}" r="9" fill="url(#arvore-luz-${ci})"/>
+                <circle cx="${x}" cy="${yy}" r="3.4" fill="${LUZES_ARVORE_NATAL[ci]}"/></g>`
             n++
         }
+        luzes += '</g>'
     })
-    const bolas = [[110, 72, '#e63946'], [148, 116, '#e9b949'], [100, 128, '#3a7bd5'], [160, 176, '#e63946'], [96, 180, '#8e5bd9'],
-        [128, 160, '#ff6fa8'], [84, 244, '#e9b949'], [138, 230, '#3a7bd5'], [184, 246, '#8e5bd9'], [112, 252, '#e63946']]
-        .map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#0003"/><circle cx="${x - 2}" cy="${y - 2}" r="1.8" fill="#fff" opacity=".7"/>`).join('')
-    const estrela = Array.from({ length: 10 }, (_, i) => {
+    // Bolas penduradas perto da beirada de baixo de cada camada (curva Q da camada), com ganchinho dourado.
+    const beirada = ([, b, w], t) => [130 + w * .92 - 2 * w * .92 * t, b + 2 * t * (1 - t) * 16 - 14]
+    const pontos = camadas.flatMap((c, k) => [[.12, .38, .62, .88], [.15, .5, .85], [.22, .78], [.5]][k].map(t => beirada(c, t)))
+    const ordemBolas = [0, 3, 5, 6, 1, 7, 8, 9, 2, 4]   // espalhadas pela árvore desde as primeiras
+    const CORES_BOLA = ['#e63946', '#e9b949', '#3a7bd5', '#8e5bd9', '#2a9d55']
+    const bolas = ordemBolas.map((p, i) => {
+        if (!ligados.has('bola' + i)) return ''
+        const [x, y] = pontos[p], c = CORES_BOLA[i % CORES_BOLA.length]
+        return `<g class="enfeite-natal${classeNovo('bola' + i)}"><line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 3}" stroke="#d8c27a" stroke-width="1"/>
+            <rect x="${x - 2}" y="${y + 2}" width="4" height="3" rx=".8" fill="#d4af37"/>
+            <circle cx="${x}" cy="${y + 10}" r="6.5" fill="${c}"/><circle cx="${x}" cy="${y + 10}" r="6.5" fill="url(#bola-luz)"/></g>`
+    }).join('')
+    const pontas = Array.from({ length: 10 }, (_, i) => {
         const r = i % 2 ? 6 : 14, ang = -Math.PI / 2 + i * Math.PI / 5
         return `${(130 + r * Math.cos(ang)).toFixed(1)},${(18 + r * Math.sin(ang)).toFixed(1)}`
     }).join(' ')
+    const estrela = ligados.has('estrela') ? `<g class="enfeite-natal${classeNovo('estrela')}">
+        <circle class="arvore-estrela-brilho" cx="130" cy="18" r="24" fill="url(#arvore-estrela-brilho)"/>
+        <polygon class="arvore-estrela" points="${pontas}" fill="#ffd23f" stroke="#e0a800" stroke-width="1.2" stroke-linejoin="round"/></g>` : ''
     const gradientes = LUZES_ARVORE_NATAL.map((c, i) => `<radialGradient id="arvore-luz-${i}"><stop offset="0" stop-color="${c}" stop-opacity=".9"/>
         <stop offset=".45" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')
 
     const lugares = lugaresPresentesNatal(presentes.length)
     const pilha = presentes.slice(0, lugares.length).map((p, i) => ({ p, ...lugares[i] }))
         .sort((a, b) => a.y - b.y)   // de trás para a frente
-        .map(({ p, x, y }) => {
-            const dia = p.dia.slice(8, 10) + '/12'
-            const titulo = p.gece ? `Presente do Gecê · dia ${dia}` : `Presente de ${p.usuario} · ${dia}`
-            return svgPresenteNatal(p, x, y, { meu: p.meu, titulo })
-        }).join('')
+        .map(({ p, x, y }) => svgPresenteNatal(p, x, y, { meu: p.meu, titulo: `Presente de ${p.usuario} · ${p.dia.slice(8, 10)}/12` }))
+        .join('')
     const sobra = presentes.length - lugares.length
+    // Altura só até a última fileira de presentes: sem espaço vazio embaixo.
+    const fundo = Math.max(300, ...lugares.map(l => l.y + 6))
 
-    return `<svg class="arvore-natal-svg" viewBox="0 0 260 370" role="img" aria-label="Árvore de Natal com ${presentes.length} presentes">
+    return `<svg class="arvore-natal-svg" viewBox="0 0 260 ${fundo}" role="img" aria-label="Árvore de Natal com ${presentes.length} presentes">
         <defs>${gradientes}<linearGradient id="presente-sombra" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/>
             <stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+            <radialGradient id="bola-luz" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
             <radialGradient id="arvore-estrela-brilho"><stop offset="0" stop-color="#ffe680" stop-opacity=".8"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient></defs>
-        <ellipse cx="130" cy="${300 + Math.min(4, Math.ceil(presentes.length / 6)) * 10}" rx="125" ry="26" fill="#fff" opacity=".08"/>
+        <ellipse cx="130" cy="${fundo - 14}" rx="125" ry="20" fill="#fff" opacity=".07"/>
         <rect x="120" y="262" width="20" height="26" rx="2" fill="#6b4226"/>
-        ${verde}${luzes}${bolas}
-        <circle class="arvore-estrela-brilho" cx="130" cy="18" r="24" fill="url(#arvore-estrela-brilho)"/>
-        <polygon class="arvore-estrela" points="${estrela}" fill="#ffd23f" stroke="#e0a800" stroke-width="1.2" stroke-linejoin="round"/>
+        ${verde}${luzes}${bolas}${estrela}
         ${pilha}
-        ${sobra > 0 ? `<text x="250" y="366" text-anchor="end" fill="#fff" font-size="11" opacity=".8">+${sobra}</text>` : ''}
+        ${sobra > 0 ? `<text x="256" y="${fundo - 2}" text-anchor="end" fill="#fff" font-size="11" opacity=".8">+${sobra}</text>` : ''}
     </svg>`
 }
 
@@ -213,7 +204,8 @@ async function salvarPresenteNatal() {
     try {
         await rotaArvoreNatal('presente', estadoArvoreNatal.escolha)
         removerPopup()
-        await carregarArvoreNatal()
+        Object.assign(estadoArvoreNatal, await rotaArvoreNatal('presentes'))
+        desenharArvoreNatal(true)
         if (typeof reagirGece === 'function' && document.getElementById('botaoChatGCS')) reagirGece('apaixonado', 2500)
     } catch (e) {
         popup({ mensagem: e.message || 'Não foi possível colocar o presente.' })
