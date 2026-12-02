@@ -58,13 +58,14 @@
 .gece-z1, .gece-z2 { opacity: 0; animation: gece-z 2.4s steps(1) 2.4s infinite; }
 .gece-z2 { animation-delay: 3.2s; }
 @keyframes gece-z { 0% { opacity: 1; } 70% { opacity: 0; } }
-/* Binóculo: sobe até os olhos, depois varre de um lado para o outro com um brilho na lente */
+/* Binóculo: sobe até os olhos, inclina para o canto de baixo e varre devagar; o reflexo corre nas lentes */
 .gece[data-lado="direita"] .gece-lado { transform: translateX(39px) scaleX(-1); }
-.gece-bino { animation: gece-bino-sobe .3s steps(3) 1, gece-bino-varre 1s steps(1) .3s infinite; }
-.gece-brilho { animation: gece-batida .5s steps(1) infinite; }
-.gece[data-humor="binoculo"] .gece-tudo { transform: translateY(.8px); }
-@keyframes gece-bino-sobe { 0% { transform: translate(-3px, 9px); } 100% { transform: none; } }
-@keyframes gece-bino-varre { 0% { transform: none; } 25% { transform: translate(-1px, 1px); } 50% { transform: none; } 75% { transform: translate(1px, 0); } }
+.gece-bino { transform-box: view-box; transform-origin: 19.5px 19px;
+    animation: gece-bino-sobe .3s steps(3) 1 forwards, gece-bino-varre 1.6s steps(1) .3s infinite; }
+.gece-brilho { animation: gece-reflexo 1.6s steps(1) .3s infinite; }
+@keyframes gece-bino-sobe { 0% { transform: translate(0, 8px); } 100% { transform: translate(-1px, 1px) rotate(-8deg); } }
+@keyframes gece-bino-varre { 0% { transform: translate(-1px, 1px) rotate(-8deg); } 50% { transform: translate(-2px, 2px) rotate(-12deg); } }
+@keyframes gece-reflexo { 0% { transform: none; } 50% { transform: translate(1px, 1px); } }
 .gece-pisca { animation: gece-batida .5s steps(1) infinite; }
 .gece-lagrima { animation: gece-lagrima 1.6s steps(4) infinite; }
 @keyframes gece-lagrima { 0% { transform: none; opacity: 1; } 100% { transform: translateY(3px); opacity: 0; } }
@@ -183,7 +184,11 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
     .chatgcs.na-lista .chatgcs-corpo { display: none; }
     .chatgcs header .chatgcs-voltar { display: block; }
 }
-@media (max-width: 600px) { .chatgcs { width: 100vw; } }
+/* Celular: tela inteira, mas abaixo da barra do topo do GCS (--gece-topo, medida ao abrir), e o campo longe da borda de baixo. */
+@media (max-width: 600px) {
+    .chatgcs { top: var(--gece-topo, 0px); bottom: var(--barra-janelas-altura, 0px); width: 100vw; height: auto; }
+    .chatgcs form { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
 .chatgcs-balao { touch-action: none; user-select: none; }
 .chatgcs-balao.arrastando { cursor: grabbing; }
 .chatgcs.soltando::after { content: 'Solte a planilha aqui (.xlsx ou .csv)'; position: absolute; inset: 8px; z-index: 5; display: grid; place-items: center; border: 2px dashed #356443; border-radius: 10px; background: #f3faf0; color: #2c5338; font-size: 16px; font-weight: 600; pointer-events: none; }

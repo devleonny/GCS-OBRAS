@@ -3,7 +3,7 @@
 const VERSOES_CSS = {
     "acessos": "ad322902",
     "agenda": "f5a251d9",
-    "assistente_gcs": "0e933f9a",
+    "assistente_gcs": "9884a2ef",
     "cadastro_publico": "a4259015",
     "cadastros": "0762b591",
     "campos_gcs": "e3949c97",

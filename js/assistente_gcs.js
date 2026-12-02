@@ -140,16 +140,16 @@ const GECE = (() => {
         })) + so(mapa(m => { pinta(m, 1, -2, 'P'); pinta(m, 36, -4, 'L'); pinta(m, 41, 7, 'Y'); pinta(m, -2, 9, 'A'); pinta(m, 20, -6, 'P') }), 'gece-confete') +
             so(mapa(m => { pinta(m, 8, -5, 'Y'); pinta(m, 31, -3, 'P'); pinta(m, -1, 2, 'L'); pinta(m, 41, 0, 'A'); pinta(m, 27, -7, 'Y') }), 'gece-confete gece-atraso')
     }
-    // Binóculo na diagonal, apontado para o canto de baixo (do lado de dentro da tela: data-lado). Sai da moldura.
-    const tubo = (m, x0, y0, x1, y1) => { linha(m, x0, y0, x1, y1, 5, 'V'); linha(m, x0 - 1, y0 - 1, x1 - 1, y1 - 1, 1, 'H') }
-    const lente = (m, x, y) => { disco(m, x, y, 4, 'D'); disco(m, x, y, 2.6, 'A'); pts(m, [[x - 1, y - 1], [x, y - 1], [x - 1, y]], 'W') }
-    ROSTOS.binoculo = '<g class="gece-lado">' + so(mapa(m => ret(m, 24, 21, 25, 22, 'E'))) +
-        '<g class="gece-bino">' + svg(mapa(m => {
-        tubo(m, 24, 17, 17, 24); tubo(m, 15, 16, 8, 23)
-        linha(m, 13, 20, 19, 21, 3, 'O')                         // ponte entre os tubos
-        ret(m, 13, 14, 17, 17, 'O'); ret(m, 22, 15, 26, 18, 'O')   // oculares
-        lente(m, 16, 26); lente(m, 6, 24)
-    })) + so(mapa(m => pts(m, [[7, 25], [6, 26], [17, 27], [16, 28]], 'W')), 'gece-brilho') + '</g></g>'
+    // Binóculo de frente, segurado com as duas mãos sobre os olhos. Ele inclina o binóculo para o canto de baixo (do lado de
+    // dentro da tela: data-lado), e o reflexo corre nas lentes enquanto procura.
+    ROSTOS.binoculo = '<g class="gece-lado"><g class="gece-bino">' + svg(mapa(m => {
+        retR(m, 9, 13, 30, 24, 3, 'V')                                  // corpo
+        ret(m, 18, 15, 21, 21, 'D')                                     // ponte
+        for (const cx of [14, 25]) { disco(m, cx, 18.5, 4.6, 'D'); disco(m, cx, 18.5, 3.4, 'A'); disco(m, cx + .6, 19.2, 1.6, 'B') }
+        ret(m, 10, 13, 29, 13, 'H')                                     // brilho em cima do corpo
+        ret(m, 5, 20, 8, 25, 'Y'); ret(m, 31, 20, 34, 25, 'Y')          // mãos (luvas)
+    })) + so(mapa(m => { pts(m, [[12, 16], [13, 16], [12, 17]], 'W'); pts(m, [[23, 16], [24, 16], [23, 17]], 'W') }), 'gece-brilho') + '</g>' +
+        so(mapa(m => ret(m, 18, 25, 21, 25, 'E')), 'gece-boca-bino') + '</g>'
     const rostos = Object.entries(ROSTOS).map(([h, s]) => `<g class="gece-rosto gece-r-${h}">${s}</g>`).join('')
 
     const svgCabeca = svg(base)
@@ -395,6 +395,7 @@ async function alternarChatGCS() {
             </section>
         </aside>`)
     arrastarPlanilhaGece(document.getElementById('painelChatGCS'))
+    medirTopoGece()
     aplicarGece()
     if (chatGCS.planilha) mostrarPlanilhaGece(chatGCS.planilha)
     await atualizarSituacaoChatGCS()
@@ -466,6 +467,14 @@ function ajustarCampoChatGCS() {
     const botao = document.getElementById('botaoEnviarChatGCS')
     if (botao) botao.disabled = !campo.value.trim() && !chatGCS.planilha
 }
+
+// No celular a barra do topo fica por cima: o chat começa logo abaixo dela.
+function medirTopoGece() {
+    const barra = document.querySelector('.toolbar-top')
+    const fim = barra && getComputedStyle(barra).display !== 'none' ? Math.max(0, barra.getBoundingClientRect().bottom) : 0
+    document.getElementById('painelChatGCS')?.style.setProperty('--gece-topo', fim + 'px')
+}
+addEventListener('resize', () => { if (chatGCS.aberto) medirTopoGece() })
 
 function fecharChatGCS() {
     chatGCS.aberto = false
