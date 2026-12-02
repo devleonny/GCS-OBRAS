@@ -251,7 +251,7 @@ async function criarElementosIniciais() {
 
     pFundo.innerHTML = `
         <div class="inicio-saudacao" style="${horizontal}; gap: 1rem;">
-            <img src="imagens/BG.png" style="width: 10rem;">
+            <span class="logo-gcs-natal"><img src="imagens/BG.png" style="width: 10rem;"></span>
             <span style="padding: 1rem; font-size: 1rem; color: white;">
                 <b>${saudacao}</b>,<br> ${mensagem}
             </span>

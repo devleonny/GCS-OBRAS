@@ -55,7 +55,7 @@ function markdownChatGCS(textoBruto) {
 // A animação é quadro a quadro, nas classes gece-* de css/assistente_gcs.css.
 const GECE = (() => {
     const COR = { K: '#14201a', W: '#f7f9f8', G: '#cfd8d2', Y: '#f2c230', O: '#d99a0e', S: '#0d1d16', E: '#7de3a0', D: '#2b3631',
-        T: '#e4f2dc', C: '#c5dccb', N: '#356443', B: '#1a4dff', L: '#4fd67a', M: '#b12425', P: '#ff6b9a', R: '#ff5a4f', A: '#6ec1ff', Z: '#dfe7e2', V: '#5f7168', H: '#94a69c' }
+        T: '#e4f2dc', C: '#c5dccb', N: '#356443', B: '#1a4dff', L: '#4fd67a', M: '#b12425', P: '#ff6b9a', R: '#ff5a4f', A: '#6ec1ff', Z: '#dfe7e2', V: '#5f7168', H: '#94a69c', X: '#d63a3a', Q: '#9e1f22' }
     const nova = () => new Map()
     const pinta = (m, x, y, c) => m.set(x + ',' + y, c)
     const ret = (m, x0, y0, x1, y1, c) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) pinta(m, x, y, c) }
@@ -150,6 +150,34 @@ const GECE = (() => {
         ret(m, 5, 20, 8, 25, 'Y'); ret(m, 31, 20, 34, 25, 'Y')          // mãos (luvas)
     })) + so(mapa(m => { pts(m, [[12, 16], [13, 16], [12, 17]], 'W'); pts(m, [[23, 16], [24, 16], [23, 17]], 'W') }), 'gece-brilho') + '</g>' +
         so(mapa(m => ret(m, 18, 25, 21, 25, 'E')), 'gece-boca-bino') + '</g>'
+    // Natal (epocaNatalGCS, js/festas.js): gorro vermelho por cima do capacete, caído para a direita, e o rosto "natal" do
+    // Ho ho ho: olhos ^^ rindo, bochechas, boca abrindo três vezes e neve caindo em volta.
+    const dentroPoligono = (x, y, p) => {
+        let dentro = false
+        for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+            const [xi, yi] = p[i], [xj, yj] = p[j]
+            if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) dentro = !dentro
+        }
+        return dentro
+    }
+    const poligono = (m, p, c) => { for (let y = -12; y <= 6; y++) for (let x = 8; x <= 38; x++) if (dentroPoligono(x + .5, y + .5, p)) pinta(m, x, y, c) }
+    const gorro = mapa(m => {
+        poligono(m, [[12, 4], [14, -1], [17, -5], [21, -7.5], [26, -8], [30, -6], [33, -2.5], [34, 1], [31.5, 1], [30, -2], [27.5, -3], [28, 4]], 'X')
+        poligono(m, [[26, -8], [30, -6], [33, -2.5], [34, 1], [31.5, 1], [30, -2], [27.5, -3], [28, 4], [25, 4], [25.5, -4]], 'Q')   // sombra do lado
+        for (let x = 11; x <= 28; x++) {
+            const c = 2.6 + ((x - 19.5) / 9) ** 2 * 2
+            ret(m, x, Math.round(c - 1.2), x, Math.round(c + 1.2), 'W')
+        }
+        pts(m, [[12, 6], [16, 5], [21, 5], [25, 5], [14, 2], [23, 2]], 'G')                                  // pelúcia
+    })
+    const pompom = mapa(m => { disco(m, 33.5, 2, 2.3, 'W'); pts(m, [[34, 3], [35, 2], [33, 4]], 'G') })
+    const svgGorro = svg(gorro, true, 'gece-gorro') + svg(pompom, true, 'gece-pompom')
+    const neve = (x, y) => mapa(m => { pinta(m, x, y, 'W'); pinta(m, x - 1, y, 'Z'); pinta(m, x + 1, y, 'Z'); pinta(m, x, y - 1, 'Z'); pinta(m, x, y + 1, 'Z') })
+    ROSTOS.natal = so(mapa(m => pts(m, [[15, 16], [14, 17], [16, 17], [13, 18], [17, 18], [24, 16], [23, 17], [25, 17], [22, 18], [26, 18]], 'E'))) +
+        so(mapa(m => { ret(m, 12, 20, 13, 20, 'P'); ret(m, 26, 20, 27, 20, 'P') })) +
+        so(mapa(m => { ret(m, 17, 19, 22, 22, 'E'); ret(m, 18, 20, 21, 21, 'S') }), 'gece-ho-a') +
+        so(mapa(sorriso), 'gece-ho-b') +
+        [[1, -6], [39, -8], [-1, 8], [41, 10], [8, -10], [36, 18], [22, -12], [-2, 22]].map(([x, y], i) => so(neve(x, y), `gece-neve gece-neve-${i % 4}`)).join('')
     const rostos = Object.entries(ROSTOS).map(([h, s]) => `<g class="gece-rosto gece-r-${h}">${s}</g>`).join('')
 
     const svgCabeca = svg(base)
@@ -158,7 +186,7 @@ const GECE = (() => {
     return {
         HUMORES: Object.keys(ROSTOS),
         // A cabeça do Gecê, no balão, nos avatares e grande na conversa vazia. Os olhos seguem o mouse (data-olha).
-        icone: (humor = 'neutro') => `<svg class="gece" data-humor="${humorValido(humor)}" data-olha viewBox="3 -2 34 34" aria-hidden="true"><g class="gece-tudo">${svgCabeca}${rostos}</g></svg>`
+        icone: (humor = 'neutro') => `<svg class="gece" data-humor="${humorValido(humor)}" data-olha viewBox="3 -2 34 34" aria-hidden="true"><g class="gece-tudo">${svgCabeca}${typeof epocaNatalGCS === 'function' && epocaNatalGCS() ? svgGorro : ''}${rostos}</g></svg>`
     }
 })()
 
@@ -282,6 +310,42 @@ document.addEventListener('pointerover', e => {
     if (!cartao || cartao.contains(e.relatedTarget) || !document.getElementById('botaoChatGCS')) return
     reagirGece('bravo', 1800)
 }, { passive: true })
+
+// Natal: de vez em quando (a cada 8 a 20 min) o Gecê solta um "Ho ho ho!" com o especial de Natal (rosto "natal": ri,
+// a neve cai e o pompom pula). Na primeira vez do dia, logo depois de entrar; em 24 e 25/12 a fala é "Feliz Natal!".
+// Não interrompe outra reação, a resposta chegando, o cochilo nem o chat aberto; clicar no balão de fala some com ele.
+const natalGece = { proximo: Date.now() + (8 + Math.random() * 12) * 60e3, primeiro: 0 }
+function hoHoHoGece() {
+    const balao = document.getElementById('botaoChatGCS')
+    if (!balao || typeof epocaNatalGCS !== 'function' || !epocaNatalGCS()) return
+    document.querySelector('.gece-fala')?.remove()
+    reagirGece('natal', 4200)
+    const hoje = new Date()
+    const natal = hoje.getMonth() === 11 && [24, 25].includes(hoje.getDate())
+    const fala = natal ? '<span>Feliz</span> <span>Natal!</span> <span>🎄</span>' : '<span>Ho</span> <span>ho</span> <span>ho!</span> <span>🎅</span>'
+    document.body.insertAdjacentHTML('beforeend', `<div class="gece-fala" role="status" onclick="this.remove()">${fala}</div>`)
+    const el = document.querySelector('.gece-fala'), r = balao.getBoundingClientRect(), f = el.getBoundingClientRect()
+    const esquerda = Math.min(Math.max(8, r.left + r.width / 2 - f.width / 2), innerWidth - f.width - 8)
+    const acima = r.top - f.height - 30 > 8
+    el.classList.toggle('embaixo', !acima)
+    Object.assign(el.style, { left: esquerda + 'px', top: (acima ? r.top - f.height - 30 : r.bottom + 14) + 'px' })
+    el.style.setProperty('--seta', (r.left + r.width / 2 - esquerda) + 'px')
+    setTimeout(() => el.remove(), 4400)
+}
+setInterval(() => {
+    if (typeof epocaNatalGCS !== 'function' || !epocaNatalGCS() || !document.getElementById('botaoChatGCS') || document.hidden) return
+    const agora = Date.now(), dia = new Date().toLocaleDateString('sv')
+    let jaHoje = false
+    try { jaHoje = localStorage.getItem('gece_hohoho') === dia } catch { }
+    if (!jaHoje && !natalGece.primeiro) natalGece.primeiro = agora + 6e3
+    const vez = (!jaHoje && natalGece.primeiro && agora >= natalGece.primeiro) || agora >= natalGece.proximo
+    if (!vez) return
+    const ocupado = chatGCS.aberto || (vidaGece.reacao && agora < vidaGece.ate) || ['pensando', 'surpreso', 'sono'].includes(humorDeFundoGece())
+    if (ocupado) { natalGece.proximo = Math.max(natalGece.proximo, agora + 60e3); return }
+    natalGece.proximo = agora + (8 + Math.random() * 12) * 60e3
+    try { localStorage.setItem('gece_hohoho', dia) } catch { }
+    hoHoHoGece()
+}, 2000)
 
 const ELOGIO_GECE = /obrigad|valeu|vlw|amei|adorei|perfeit|[oó]tim[oa]|excelente|parab[eé]ns|muito bom|show|top|incr[ií]vel|maravilh|❤|😍|🥰/i
 const SEM_RESPOSTA_GECE = /n[aã]o (encontrei|achei|consegui|sei|tenho|posso|h[aá])|infelizmente|desculp|sugest[aã]o de melhoria/i

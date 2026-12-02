@@ -26,7 +26,7 @@
 .gece-rosto { display: none; }
 .gece[data-humor="neutro"] .gece-r-neutro, .gece[data-humor="feliz"] .gece-r-feliz, .gece[data-humor="apaixonado"] .gece-r-apaixonado,
 .gece[data-humor="sono"] .gece-r-sono, .gece[data-humor="bravo"] .gece-r-bravo, .gece[data-humor="surpreso"] .gece-r-surpreso,
-.gece[data-humor="triste"] .gece-r-triste, .gece[data-humor="pensando"] .gece-r-pensando, .gece[data-humor="comemorando"] .gece-r-comemorando, .gece[data-humor="binoculo"] .gece-r-binoculo { display: inline; }
+.gece[data-humor="triste"] .gece-r-triste, .gece[data-humor="pensando"] .gece-r-pensando, .gece[data-humor="comemorando"] .gece-r-comemorando, .gece[data-humor="binoculo"] .gece-r-binoculo, .gece[data-humor="natal"] .gece-r-natal { display: inline; }
 
 /* Rostos */
 .gece-olhar { transition: transform .12s steps(1); }
@@ -76,8 +76,48 @@
 .gece[data-humor="bravo"] .gece-tudo { animation: gece-tremer .24s steps(1) infinite; }
 @keyframes gece-tremer { 0% { transform: translateX(-.6px); } 50% { transform: translateX(.6px); } }
 .gece[data-humor="comemorando"] .gece-tudo { animation: gece-pulo .6s steps(1) infinite; }
-.gece.gece-pulando:not([data-humor="bravo"]):not([data-humor="comemorando"]) .gece-tudo { animation: gece-pulo .5s steps(1) 1; }
+.gece.gece-pulando:not([data-humor="bravo"]):not([data-humor="comemorando"]):not([data-humor="natal"]) .gece-tudo { animation: gece-pulo .5s steps(1) 1; }
 @keyframes gece-pulo { 0% { transform: translateY(-1.5px); } 50% { transform: none; } }
+
+/* Natal (js/assistente_gcs.js, hoHoHoGece): gorro com pompom e o especial "Ho ho ho" (4,2 s): ri três vezes pulando,
+   a boca abre a cada "ho", o pompom quica e a neve cai em volta. */
+.gece[data-humor="natal"] .gece-tudo { animation: gece-riso 4.2s steps(1) 1 forwards; }
+@keyframes gece-riso { 0% { transform: translateY(-1.5px); } 5% { transform: none; } 16.6% { transform: translateY(-1.5px); } 21.6% { transform: none; }
+    33.3% { transform: translateY(-2px); } 40% { transform: none; } 70% { transform: translateY(-1px); } 75% { transform: none; } }
+.gece-ho-a { animation: gece-ho-a 4.2s steps(1) 1 forwards; }
+.gece-ho-b { opacity: 0; animation: gece-ho-b 4.2s steps(1) 1 forwards; }
+@keyframes gece-ho-a { 0% { opacity: 1; } 8.3% { opacity: 0; } 16.6% { opacity: 1; } 25% { opacity: 0; } 33.3% { opacity: 1; } 45% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes gece-ho-b { 0% { opacity: 0; } 8.3% { opacity: 1; } 16.6% { opacity: 0; } 25% { opacity: 1; } 33.3% { opacity: 0; } 45% { opacity: 1; } 100% { opacity: 1; } }
+.gece[data-humor="natal"] .gece-pompom { animation: gece-pompom .7s steps(1) 6; }
+@keyframes gece-pompom { 0% { transform: translate(.8px, -1px); } 50% { transform: none; } }
+.gece-neve { animation: gece-neve 1.8s steps(6) infinite; }
+.gece-neve-1 { animation-delay: -.45s; }
+.gece-neve-2 { animation-delay: -.9s; }
+.gece-neve-3 { animation-delay: -1.35s; }
+@keyframes gece-neve { 0% { transform: translate(0, -3px); opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(1px, 6px); opacity: 0; } }
+
+/* Fala do Gecê: as palavras entram uma a uma, no ritmo do riso. */
+.gece-fala {
+    position: fixed; z-index: 9981; padding: 7px 13px; border: 2px solid #d63a3a; border-radius: 14px; background: #fff;
+    color: #b12425; font: 700 15px/1.2 Poppins, sans-serif; white-space: nowrap; box-shadow: 0 4px 14px #0004; cursor: pointer;
+    animation: gece-fala-entra .25s ease-out, gece-fala-sai .3s ease-in 4.1s forwards;
+}
+.gece-fala::after {
+    content: ''; position: absolute; left: calc(var(--seta, 50%) - 7px); top: 100%; border: 7px solid transparent; border-top-color: #d63a3a;
+}
+.gece-fala.embaixo::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #d63a3a; }
+.gece-fala > span { display: inline-block; opacity: 0; animation: gece-fala-palavra .2s ease-out forwards; }
+.gece-fala > span:nth-child(2) { animation-delay: .7s; }
+.gece-fala > span:nth-child(3) { animation-delay: 1.4s; }
+.gece-fala > span:nth-child(4) { animation-delay: 1.9s; }
+@keyframes gece-fala-entra { from { transform: scale(.6); opacity: 0; } }
+@keyframes gece-fala-sai { to { transform: translateY(-6px); opacity: 0; } }
+@keyframes gece-fala-palavra { from { opacity: 0; transform: translateY(4px) scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .gece-fala, .gece-fala > span { animation: none; opacity: 1; }
+    .gece-ho-a, .gece-neve { opacity: 0; }
+    .gece-ho-b { opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
     .gece *, .gece .gece-tudo { animation: none !important; }

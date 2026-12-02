@@ -1230,7 +1230,7 @@ input:focus {
         gap: 0 !important;
     }
 
-    .inicio-saudacao > span {
+    .inicio-saudacao > span:not(.logo-gcs-natal) {
         align-self: stretch;
         padding: 0.5rem 1rem 1rem !important;
         text-align: left;
