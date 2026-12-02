@@ -428,7 +428,7 @@
     content: "";
     position: absolute;
     left: 5%;
-    top: 21%;
+    top: 13%;
     width: 25%;
     aspect-ratio: 120 / 100;
     background: var(--gorro-natal) center / contain no-repeat;
