@@ -456,6 +456,17 @@ const noSentidoConc = l => !estadoConc.sentido || (estadoConc.sentido === 'E' ? 
 // Débitos que o próprio banco lança e não geram comprovante: tarifa, IOF, juros, aplicação/resgate, parcela de
 // renegociação, seguro Itaú, débito automático (DA ...) e bloqueio/transferência judicial.
 const SEM_COMPROVANTE_CONC = /^\s*(\d+-\s*)?(TAR\b|TARIFA|IOF\b|JUROS|APLICACAO|APLIC\b|RESGATE|RENEGOCIA|SEGURO ITAU|ITAU SEG|DA\b|BLOQUEIO JUDICIAL|TRANSF JUDICIAL)/i
+// Na lista de casadas da linha que conta para a barra: cada pagamento a pagar diz se tem comprovante (o da linha cobre
+// todos), e os que faltam vêm primeiro. Buscar "sem comprovante" na lista também filtra.
+const baixaContaCompConc = (l, b) => Boolean(compLinhaConc(l)) && b.tipo === 'PAGAR' && !b.regra
+function tagCompBaixaConc(l, b) {
+    if (!baixaContaCompConc(l, b)) return ''
+    return l.comprovante || b.comprovante ? tagConc('com comprovante', 'ok') : tagConc('sem comprovante', 'alerta')
+}
+function casadasOrdemCompConc(l) {
+    const falta = b => baixaContaCompConc(l, b) && !l.comprovante && !b.comprovante ? 0 : 1
+    return [...l.casadas].sort((a, b) => falta(a) - falta(b))
+}
 function compLinhaConc(l) {
     if (l.gcs || Number(l.valor) >= 0 || l.situacao === 'IGNORADA' || SEM_COMPROVANTE_CONC.test(l.descricao || '')) return null
     const cs = l.casadas || []
@@ -490,7 +501,8 @@ function painelConciliarConc() {
     const sugestaoFechar = d.ultima_linha && d.ultima_linha < hojeFin() ? d.ultima_linha : ontemConc()
     // Quanto do mês já está resolvido: casadas + fora do Financeiro sobre tudo da lista (extrato + só no GCS).
     // Uma baixa "só no GCS" que casa some da lista, então o total encolhe junto e o 100% fecha.
-    const resolvidas = conta('CASADA') + conta('IGNORADA')
+    // Sempre o mês todo: os filtros (dia, sentido, comprovante) não mexem no %.
+    const resolvidas = todas.filter(l => l.sit === 'CASADA' || l.sit === 'IGNORADA').length
     const pct = todas.length ? Math.floor(resolvidas / todas.length * 100) : 0
     const progresso = todas.length ? `
         <div class="cc-progresso ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${resolvidas} de ${todas.length} resolvidas em ${mesNomeConc(d.mes)} (casadas ou fora do Financeiro). O % do cartão da conta é do período aberto todo.">
@@ -926,7 +938,7 @@ function tabParaAteConc(ev, seletor) {
 
 function filtrarListaConc(el, alvo) {
     const caixa = el.closest('.cc-busca-faturas')
-    const termos = normalFin(caixa.querySelector('[data-busca-lista]').value).split(/s+/).filter(Boolean)
+    const termos = normalFin(caixa.querySelector('[data-busca-lista]').value).split(/\s+/).filter(Boolean)
     const de = caixa.querySelector('[data-de-lista]').value, ate = caixa.querySelector('[data-ate-lista]').value
     caixa.querySelector('[data-limpar-lista]').hidden = !(termos.length || de || ate)
     const lista = document.querySelector(alvo)
@@ -1074,10 +1086,10 @@ async function escolherLinhaConc(chave, redesenhar = true, silencioso = false) {
                     (${l.grupo_linhas.map(g => `${dataFin(g.data).slice(0, 5)} ${dinheiro(Math.abs(g.valor))}`).join(' + ')} = <b>${dinheiro(Math.abs(l.grupo_linhas.reduce((a, g) => a + g.valor, 0)))}</b>): as baixas abaixo são do grupo todo. Desfazer desfaz o grupo.</span></div>` : ''}
             <b class="cc-sub-titulo">${iconeFin('check')} Casada com ${l.casadas.length === 1 ? 'esta baixa' : `estas ${l.casadas.length} baixas`}</b>
             ${l.casadas.length > 1 ? buscaListaConc('[data-lista-casadas]') : ''}
-            <div class="cc-lista" data-lista-casadas>${l.casadas.map(b => itemConc({
+            <div class="cc-lista" data-lista-casadas>${casadasOrdemCompConc(l).map(b => itemConc({
                 nome: b.participante || b.descricao, valor: b.mov, data: b.data,
                 detalhe: escFin([b.tipo === 'RECEBER' ? 'Receber' : 'Pagar', b.descricao, b.numero && `nº ${b.numero}`, b.conta].filter(Boolean).join(' · ')),
-                tags: [b.regra ? tagConc('lançada pela regra', 'ok') : b.automatico ? tagConc('casou sozinha', 'ok') : '', b.criou && !b.regra ? tagConc('baixa feita aqui', 'azul') : '', b.data ? tagConc(`baixa em ${dataFin(String(b.data).slice(0, 10))}`) : '', tagConc(escFin(b.app))].join(''),
+                tags: [tagCompBaixaConc(l, b), b.regra ? tagConc('lançada pela regra', 'ok') : b.automatico ? tagConc('casou sozinha', 'ok') : '', b.criou && !b.regra ? tagConc('baixa feita aqui', 'azul') : '', b.data ? tagConc(`baixa em ${dataFin(String(b.data).slice(0, 10))}`) : '', tagConc(escFin(b.app))].join(''),
                 depois: `<button type="button" class="fis-mini" onclick="abrirFaturaFin(${b.titulo_id})">Fatura</button>`
             })).join('')}</div>`}
             <div class="cc-rodape-detalhe">
