@@ -2255,8 +2255,9 @@ async function salvarFaturaFin({ semVoltar = false } = {}) {
         } else {
             const n = r.ids?.length || 1
             const troca = r.empresa_trocada
-            const textoTroca = troca ? ` Empresa: ${escFin(troca.de)} → ${escFin(troca.para)}${troca.pagamentos ? ` (${troca.pagamentos} ${termoFin('pagamento', corpo.tipo)}(s) mudaram de conta)` : ''}.` : ''
-            popup({ mensagem: corpo.id ? `Fatura salva${repetidas ? ` e ${repetidas} repetição(ões) criada(s)` : ''}.${textoTroca}` : `${n > 1 ? `${n} faturas lançadas` : 'Fatura lançada'}.`, imagem: 'imagens/concluido.png', tempo: troca ? 5 : 3 })
+            const textoTroca = troca ? ` Empresa: ${escFin(troca.de)} → ${escFin(troca.para)}${troca.pagamentos ? ` (${troca.pagamentos} ${termoFin('pagamento', corpo.tipo)}(s) mudaram de conta)` : ''}.`
+                : r.pagamentos_movidos ? ` ${r.pagamentos_movidos} ${termoFin('pagamento', corpo.tipo)}(s) foram junto para a conta nova.` : ''
+            popup({ mensagem: corpo.id ? `Fatura salva${repetidas ? ` e ${repetidas} repetição(ões) criada(s)` : ''}.${textoTroca}` : `${n > 1 ? `${n} faturas lançadas` : 'Fatura lançada'}.`, imagem: 'imagens/concluido.png', tempo: textoTroca ? 5 : 3 })
         }
         guardaSaidaTela = null
         if (!semVoltar) voltarFaturasFin()
