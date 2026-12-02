@@ -1739,30 +1739,31 @@ td img[src="imagens/pesquisar.svg"] {
     font-size: 0.65rem;
 }
 
-/* Outras ausências (Atestado, Folga, Licença...): mesma linha, em laranja. */
+/* Outras ausências (Atestado, Folga, Licença...): linha amarela, entre os livres (verde) e as férias (vermelho). */
 .tecnicos-ausencias .tecnicos-indisp-data {
-    background: #7c3a0a;
-    border-color: #fb923c;
+    background: #713f12;
+    border-color: #facc15;
 }
 
 .tecnicos-ausencias .tecnicos-indisp-data:hover {
-    background: #9a4a0e;
+    background: #854d0e;
 }
 
 .tecnicos-ausencias .tecnicos-indisp-nome {
-    color: #fdba74;
+    color: #fde047;
 }
 
 .tecnicos-ausencias .tecnicos-indisp-motivo {
-    background: #c2410c;
+    color: #422006;
+    background: #eab308;
 }
 
 .tecnicos-ausencias .tecnicos-livres-separador.tecnicos-indisp-separador {
-    color: #fb923c;
+    color: #facc15;
 }
 
 .tecnicos-ausencias:focus-visible {
-    outline-color: #fb923c;
+    outline-color: #facc15;
 }
 
 .tecnicos-livres-separador.tecnicos-indisp-separador {

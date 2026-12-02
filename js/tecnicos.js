@@ -661,7 +661,7 @@ function agendarMeiaNoiteTecnicosLivres() {
 
 // ---------------------------------------------------------------------------
 // Linhas de baixo do letreiro: técnicos indisponíveis de hoje até 60 dias, separados em duas linhas:
-// Férias (vermelho) e outras ausências — Atestado, Folga, Licença... (laranja).
+// outras ausências — Atestado, Folga, Licença... (amarelo) e Férias (vermelho). Ordem: livres verde, amarelo, vermelho.
 // Motivo e período numa etiqueta só na frente do nome. Dados: /tecnicos/indisponiveis (uma linha por ausência).
 // Cada linha some quando não há ninguém nela. Clique abre o popup de hoje, com a lista no topo.
 // ---------------------------------------------------------------------------
@@ -669,8 +669,8 @@ function agendarMeiaNoiteTecnicosLivres() {
 let geracaoTecnicosIndisponiveis = 0
 
 const LINHAS_INDISPONIVEIS = [
-    { seletor: '.tecnicos-ferias', rotulo: 'Férias', filtro: l => ehFeriasTecnicos(l.motivo) },
-    { seletor: '.tecnicos-ausencias', rotulo: 'Ausências', filtro: l => !ehFeriasTecnicos(l.motivo) }
+    { seletor: '.tecnicos-ausencias', rotulo: 'Ausências', filtro: l => !ehFeriasTecnicos(l.motivo) },
+    { seletor: '.tecnicos-ferias', rotulo: 'Férias', filtro: l => ehFeriasTecnicos(l.motivo) }
 ]
 
 const ehFeriasTecnicos = motivo => String(motivo || '').trim().localeCompare('ferias', 'pt-BR', { sensitivity: 'base' }) === 0
