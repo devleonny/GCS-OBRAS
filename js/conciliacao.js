@@ -858,6 +858,10 @@ function comprovanteLinhaConc(l) {
         <div class="cc-comp-linha">${ver(c)}
             ${l.fechada ? '' : `<button type="button" class="fis-mini" title="Tirar o comprovante da linha (sai também do pagamento casado, se foi por ela)" onclick="tirarComprovanteLinhaConc(${l.id})">×</button>`}
             <small class="cc-cinza">${l.sit === 'CASADA' ? 'vai junto no pagamento casado' : l.sit === 'IGNORADA' ? '' : 'vai junto para o pagamento quando casar'}</small></div>`
+    const links = new Set((l.casadas || []).filter(b => b.comprovante).map(b => b.comprovante.link))
+    if (links.size > 1) return `<div class="cc-comp-linha">
+        <button type="button" class="fis-mini" onclick="comprovantesLinhaConc(${l.id})">${iconeFin('anexo')} Ver comprovantes (${links.size})</button>
+        <small class="cc-cinza">um em cada pagamento</small></div>`
     if (daBaixa) return `<div class="cc-comp-linha">${ver(daBaixa)}<small class="cc-cinza">anexado no pagamento</small></div>`
     if (Number(l.valor) >= 0) return ''
     return `
@@ -865,6 +869,58 @@ function comprovanteLinhaConc(l) {
             <label class="fis-mini cc-comp-anexar" title="Anexar o comprovante desta saída (vai junto para o pagamento casado)">${iconeFin('anexo')} Anexar comprovante
                 <input type="file" hidden onchange="anexarComprovanteLinhaConc(this, ${l.id})"></label>
             <small class="cc-cinza">sem comprovante</small></div>`
+}
+
+// Linha casada com vários pagamentos, cada um com o seu comprovante (lote do Sispag): popup com todos, dizendo de quem é
+// cada um (favorecido lido no comprovante ao lado do favorecido da fatura). Modelo do extrato da conta.
+function comprovantesLinhaConc(linhaId) {
+    const l = dadosConc?.linhas.find(x => String(x.id) === String(linhaId))
+    if (!l) return
+    const conta = b => baixaContaCompConc(l, b)
+    const itens = casadasOrdemCompConc(l)
+    const com = itens.filter(b => b.comprovante).length
+    const sem = itens.filter(b => !b.comprovante && conta(b)).length
+    const linha = b => {
+        const c = b.comprovante
+        const quem = c?.favorecido || ''
+        const outro = quem && normalFin(quem).split(/\s+/)[0] !== normalFin(b.participante || '').split(/\s+/)[0]
+        const busca = normalFin([b.participante, b.descricao, b.numero, quem, c?.nome].filter(Boolean).join(' '))
+        return `
+            <tr data-tipo="${c ? 'C' : 'S'}" data-busca="${escFin(busca)}">
+                <td class="fin-extrato-quem">
+                    <span class="fis-link" onclick="abrirFaturaFin('${escFin(b.titulo_id)}')" title="${escFin(b.participante || '')}">${escFin(b.participante || b.descricao || '—')}</span>
+                    <small>${escFin([b.descricao, b.numero && `nº ${b.numero}`].filter(Boolean).join(' · '))}</small>
+                </td>
+                <td class="fin-extrato-data">${b.data ? dataFin(String(b.data).slice(0, 10)) : '—'}</td>
+                <td class="fis-num fis-negativo"><b>${dinheiro(b.mov)}</b></td>
+                <td class="fin-extrato-quem">${c
+                    ? `<span title="${escFin(c.nome || '')}">${escFin(quem || c.nome || 'Comprovante')}</span>
+                       <small>${[c.data && dataFin(String(c.data).slice(0, 10)), c.valor && dinheiro(c.valor)].filter(Boolean).join(' · ')}${outro ? ' · <b class="fis-negativo">nome diferente</b>' : ''}</small>`
+                    : `<small class="${conta(b) ? 'fis-negativo' : 'cc-cinza'}">${conta(b) ? 'sem comprovante' : 'não precisa'}</small>`}</td>
+                <td>${c ? `<button type="button" class="fis-mini" onclick="abrirArquivo('${escFin(c.link)}', '${escFin(c.nome || '')}')">${iconeFin('anexo')} Ver</button>` : ''}</td>
+            </tr>`
+    }
+    popup({
+        titulo: `Comprovantes · ${dataFin(l.data)} · ${escFin(l.descricao || '')}`,
+        elemento: `
+            <div class="fis-painel popup-consulta">
+                ${resumoDocumentoFis(l, [['Valor da linha', dinheiro(l.valor)], ['Pagamentos', itens.length], ['Com comprovante', com], ['Sem comprovante', `<span class="${sem ? 'fis-negativo' : ''}">${sem}</span>`]])}
+                <div class="fin-extrato-barra">
+                    <input type="search" class="fis-input fin-extrato-busca" placeholder="Buscar favorecido, nº ou nome no comprovante..." oninput="filtrarExtratoFin(this)">
+                    <div class="fin-extrato-chips" data-tipo="">
+                        <button type="button" class="ativo" data-filtro="" onclick="filtrarExtratoFin(this)">Todos <small>${itens.length}</small></button>
+                        <button type="button" data-filtro="C" onclick="filtrarExtratoFin(this)">Com <small>${com}</small></button>
+                        <button type="button" data-filtro="S" onclick="filtrarExtratoFin(this)">Sem <small>${itens.length - com}</small></button>
+                    </div>
+                </div>
+                <div class="fis-tabela-rolagem fin-extrato-rolagem">
+                    <table class="fis-tabela fin-extrato">
+                        <thead><tr><th>Pagamento (fatura)</th><th>Baixa</th><th class="fis-num">Valor</th><th>De quem é o comprovante</th><th></th></tr></thead>
+                        <tbody>${itens.map(linha).join('')}</tbody>
+                    </table>
+                </div>
+            </div>`
+    })
 }
 
 async function anexarComprovanteLinhaConc(input, linhaId) {
