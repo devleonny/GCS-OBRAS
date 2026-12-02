@@ -56,6 +56,61 @@ function confirmarPopup({ mensagem, titulo = 'Confirmar', textoConfirmar = 'Conf
     })
 }
 
+// ---------------------------------------------------------------- saída com alterações não salvas
+// Tela com edição (ex.: formulário da fatura) registra a guarda: { elemento, sujo(), salvar() }. Quem navega
+// (menu, Voltar, Incluir...) chama podeSairDaTela() antes: sem mudanças segue; com mudanças pergunta
+// Salvar / Descartar / Continuar editando. salvar() resolve true quando gravou (e não deve navegar sozinho).
+let guardaSaidaTela = null
+
+function guardaSaidaAtiva() {
+    const g = guardaSaidaTela
+    if (!g) return null
+    if (!g.elemento?.isConnected) { guardaSaidaTela = null; return null }
+    try { return g.sujo() ? g : null } catch { return null }
+}
+
+function podeSairDaTela() {
+    const g = guardaSaidaAtiva()
+    if (!g) return Promise.resolve(true)
+    return new Promise(resolve => {
+        const chave = crypto.randomUUID()
+        const id = popup({
+            titulo: 'Alterações não salvas', modal: true,
+            mensagem: g.mensagem || 'Antes de sair, confirme o salvamento.<br>Se preferir, descarte o que foi alterado.',
+            botoes: [
+                { id: `ficar-${chave}`, texto: 'Continuar editando', img: 'cancel' },
+                { id: `descartar-${chave}`, texto: 'Descartar', img: 'excluir' },
+                { id: `salvar-${chave}`, texto: 'Salvar' }
+            ]
+        })
+        const observador = new MutationObserver(() => { if (!document.getElementById(id)) finalizar(false) })
+        let feito = false
+        function finalizar(sair) {
+            if (feito) return
+            feito = true
+            observador.disconnect()
+            removerPopup(id)
+            if (sair) guardaSaidaTela = null
+            resolve(sair)
+        }
+        document.getElementById(`ficar-${chave}`).addEventListener('click', () => finalizar(false), { once: true })
+        document.getElementById(`descartar-${chave}`).addEventListener('click', () => finalizar(true), { once: true })
+        document.getElementById(`salvar-${chave}`).addEventListener('click', async () => {
+            observador.disconnect()
+            removerPopup(id)
+            feito = true
+            let ok = false
+            try { ok = (await g.salvar()) === true } catch { ok = false }
+            if (ok) guardaSaidaTela = null
+            resolve(ok)
+        }, { once: true })
+        observador.observe(document.body, { childList: true })
+    })
+}
+
+// Recarregar/fechar a aba com alterações: o navegador pergunta (única saída que não passa pelo podeSairDaTela).
+window.addEventListener('beforeunload', e => { if (guardaSaidaAtiva()) e.preventDefault() })
+
 // Pede um texto (motivo, justificativa...) num popup modal (bloqueia o resto da tela) no lugar do prompt().
 // Resolve com o texto digitado (sem espaços nas pontas) ou null se cancelar/fechar.
 function pedirTextoPopup({ mensagem, titulo = 'Informe', textoConfirmar = 'Confirmar', minimo = 0, maximo = 255, valor = '' }) {

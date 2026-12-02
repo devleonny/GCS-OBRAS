@@ -96,6 +96,9 @@ function criarAtalhoMenu({ nome, img, gif, svg, especial, mais }, nivel) {
 
 async function acaoMenu(id, funcao, temFilhos) {
 
+    // Tela com alterações não salvas (ex.: formulário da fatura): pergunta antes de trocar.
+    if (funcao && typeof podeSairDaTela === 'function' && !(await podeSairDaTela())) return
+
     if (canvasJogo)
         limparJogo()
 

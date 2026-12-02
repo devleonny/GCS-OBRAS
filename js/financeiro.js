@@ -934,7 +934,7 @@ async function excluirFaturaFin(id, doFormulario = false) {
         textoConfirmar: 'Excluir'
     })
     if (!ok) return
-    if (doFormulario) voltarFaturasFin()
+    if (doFormulario) { guardaSaidaTela = null; voltarFaturasFin() }
     executarLoteFin({ acao: 'excluir' }, null, [String(id)])
 }
 
@@ -1318,6 +1318,8 @@ async function abrirFaturaFin(id) {
 let anexosFormFin = []
 
 async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 'detalhes') {
+    // Outra fatura (Incluir, Duplicar, parcela...) com alterações não salvas nesta: pergunta antes.
+    if (!(await podeSairDaTela())) return
     let op, dados = null, rec = null
     try {
         overlayAguarde()
@@ -1505,6 +1507,33 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
     if (bloco) previaRepeticaoFin(bloco)
     // Fatura nova: o cursor já no leitor (o leitor USB "digita" direto nele).
     if (nova) document.querySelector('[data-leitor-entrada]')?.focus()
+    guardarSaidaFormFin()
+}
+
+// Saída com alterações não salvas (02/12/2026, a pedido: uma fatura "lançada" que nunca foi gravada): foto do que
+// seria gravado ao abrir; sair pelo menu, Voltar, Incluir, outra parcela... com algo diferente pergunta antes.
+function estadoFormFin(form) {
+    const ler = fn => { try { return fn() } catch { return null } }
+    const campos = [...form.querySelectorAll('input[name], select[name], textarea[name]')]
+        .filter(c => c.type !== 'file' && c.name !== 'nome_tag_pag')   // nome de tag nova sendo digitada não é da fatura
+        .map(c => [c.name, c.type === 'checkbox' || c.type === 'radio' ? c.checked : c.value])
+    return JSON.stringify({
+        campos, cliente: form.dataset.cliente || '', anexos: anexosFormFin,
+        rateio: ler(() => lerRateioFin(form)), categorias: ler(() => lerCategoriasFin(form)),
+        tags: ler(() => lerTagsPag(form.querySelector('.tags-pag-aba .tags-pag'))), repeticoes: ler(() => lerRepeticoesFin(form))
+    })
+}
+
+function guardarSaidaFormFin() {
+    const form = document.querySelector('[data-form-fatura]')
+    if (!form) return
+    const foto = estadoFormFin(form)
+    guardaSaidaTela = {
+        elemento: form,
+        mensagem: 'Esta fatura tem alterações que ainda não foram salvas.<br>Antes de sair, confirme o salvamento ou descarte o que mudou.',
+        sujo: () => estadoFormFin(form) !== foto,
+        salvar: () => salvarFaturaFin({ semVoltar: true })
+    }
 }
 
 function desenharPainelFormFin(t, rec) {
@@ -1562,7 +1591,8 @@ function mostrarAbaFin(chave) {
     form.querySelectorAll('[data-painel-aba]').forEach(p => { p.hidden = p.dataset.painelAba !== chave })
 }
 
-function voltarFaturasFin() {
+async function voltarFaturasFin() {
+    if (!(await podeSairDaTela())) return
     const tipo = document.querySelector('[data-form-fatura]')?.dataset.tipo || tipoFaturasFin
     return telaFaturasFin(tipo, filtroExtraFin, true)
 }
@@ -2109,7 +2139,10 @@ function abaPagamentosFin(t, baixas, pagar, cancelada) {
 // senão, abre a janela da fatura como antes (se pedido).
 function posAcaoFaturaFin(id, abrir = true) {
     const form = document.querySelector('[data-form-fatura]')
-    if (form && form.dataset.id === String(id)) return formularioFaturaFin(form.dataset.tipo, id, null, form.dataset.abaAtiva)
+    if (form && form.dataset.id === String(id)) {
+        guardaSaidaTela = null   // a ação já gravou; o formulário recarrega com o que está no banco
+        return formularioFaturaFin(form.dataset.tipo, id, null, form.dataset.abaAtiva)
+    }
     if (abrir) abrirFaturaFin(id)
 }
 
@@ -2154,7 +2187,8 @@ function previaRepeticaoFin(el) {
     alvo.textContent = `Vencimentos: ${datas.join(', ')}…${fimTexto}.`
 }
 
-async function salvarFaturaFin() {
+// semVoltar: chamado pela pergunta de saída (quem perguntou é que navega); devolve true quando gravou.
+async function salvarFaturaFin({ semVoltar = false } = {}) {
     const form = document.querySelector('[data-form-fatura]')
     if (!form) return
     const v = n => form.querySelector(`[name="${n}"]`)?.value ?? ''
@@ -2224,7 +2258,9 @@ async function salvarFaturaFin() {
             const textoTroca = troca ? ` Empresa: ${escFin(troca.de)} → ${escFin(troca.para)}${troca.pagamentos ? ` (${troca.pagamentos} ${termoFin('pagamento', corpo.tipo)}(s) mudaram de conta)` : ''}.` : ''
             popup({ mensagem: corpo.id ? `Fatura salva${repetidas ? ` e ${repetidas} repetição(ões) criada(s)` : ''}.${textoTroca}` : `${n > 1 ? `${n} faturas lançadas` : 'Fatura lançada'}.`, imagem: 'imagens/concluido.png', tempo: troca ? 5 : 3 })
         }
-        voltarFaturasFin()
+        guardaSaidaTela = null
+        if (!semVoltar) voltarFaturasFin()
+        return true
     } catch (err) {
         removerOverlay()
         popup({ mensagem: mensagemErroEst(err) })
