@@ -9,7 +9,7 @@
 // Regras automáticas (02/12/2026): tarifa, IOF, juros, rendimento... lançados sozinhos pela descrição a cada OFX.
 
 // multi: chaves das linhas juntadas com Ctrl + clique (grupo N × N); com 2 ou mais, o detalhe trabalha com a soma.
-const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
+const estadoConc = { painel: false, conta: null, mes: null, filtro: 'TODAS', sentido: null, busca: '', dias: null, sel: null, aba: null, multi: [], pagina: 0 }
 let contasConcCache = null
 let dadosConc = null
 let detalheConc = null
@@ -396,6 +396,7 @@ function abrirConciliarConc(id, mes = null) {
     estadoConc.conta = id
     estadoConc.mes = mes
     estadoConc.filtro = 'TODAS'
+    estadoConc.sentido = null
     estadoConc.busca = ''
     estadoConc.dias = null
     estadoConc.sel = null
@@ -447,11 +448,14 @@ function linhasConc() {
 
 // Dia (ou intervalo de dias) escolhido no calendário ao lado da busca.
 const noDiaConc = l => !estadoConc.dias || (l.data >= estadoConc.dias.de && l.data <= estadoConc.dias.ate)
+// Recebimentos (entrada no banco) ou pagamentos (saída); null = os dois.
+const noSentidoConc = l => !estadoConc.sentido || (estadoConc.sentido === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0)
+const noRecorteConc = l => noDiaConc(l) && noSentidoConc(l)
 
 function filtrarLinhasConc(linhas) {
     const f = estadoConc.filtro
     const termo = normalFin(estadoConc.busca)
-    return linhas.filter(l => (f === 'TODAS' || l.sit === f) && noDiaConc(l)
+    return linhas.filter(l => (f === 'TODAS' || l.sit === f) && noRecorteConc(l)
         && (!termo || normalFin(`${l.descricao} ${l.documento || ''} ${Math.abs(l.valor).toFixed(2).replace('.', ',')} ${Math.abs(l.valor).toFixed(2)}`).includes(termo)))
 }
 
@@ -460,7 +464,7 @@ function painelConciliarConc() {
     const d = dadosConc
     const c = d.conta
     const todas = linhasConc()
-    const conta = s => todas.filter(l => (s === 'TODAS' || l.sit === s) && noDiaConc(l)).length
+    const conta = s => todas.filter(l => (s === 'TODAS' || l.sit === s) && noRecorteConc(l)).length
     const unicas = d.linhas.filter(l => l.unica && !l.fechada).length
     const falta = Number(d.falta_explicar || 0)
     const meses = [...new Set([d.mes, ...d.meses, hojeFin().slice(0, 7)])].sort().reverse()
@@ -533,6 +537,7 @@ function desenharConciliarConc() {
                             oninput="estadoConc.busca = this.value; desenharTabelaConc()">
                         <div class="cc-cal" data-cal-conc>${botaoCalConc()}</div>
                     </div>
+                    ${botoesSentidoConc()}
                     <div class="cc-rolagem" data-tabela-conc></div>
                 </div>
                 <section class="cc-detalhe" data-detalhe-conc><p class="cc-explica cc-escolha">Escolha uma linha à esquerda para ver as opções.</p></section>
@@ -604,6 +609,26 @@ function irPaginaConc(n) {
     estadoConc.pagina = Math.max(0, Math.min(PAGINAS_CONC.length - 1, n))
     corpo.scrollTo({ left: estadoConc.pagina * corpo.clientWidth, behavior: 'smooth' })
     navegacaoConc()
+}
+
+// ---- recebimentos × pagamentos (sinal do valor)
+
+function botoesSentidoConc() {
+    const base = linhasConc().filter(l => noDiaConc(l))
+    const n = s => base.filter(l => !s || (s === 'E' ? Number(l.valor) > 0 : Number(l.valor) < 0)).length
+    return `
+        <div class="cc-sentido" role="group" aria-label="Recebimentos ou pagamentos">
+            ${[[null, 'Todas'], ['E', 'Recebimentos'], ['S', 'Pagamentos']].map(([k, t]) => `
+                <button type="button" class="fis-mini cc-sentido-${k || 'todas'} ${estadoConc.sentido === k ? 'ativo' : ''}" aria-pressed="${estadoConc.sentido === k}"
+                    onclick="escolherSentidoConc(${k ? `'${k}'` : 'null'})">${t} <small>${n(k)}</small></button>`).join('')}
+        </div>`
+}
+
+function escolherSentidoConc(s) {
+    estadoConc.sentido = s
+    desenharConciliarConc()
+    reabrirSelecaoConc()
+    irPaginaConc(0)
 }
 
 // ---- calendário do mês (filtro por dia)
