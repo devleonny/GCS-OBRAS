@@ -439,8 +439,12 @@
 /* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. Com ela na tela,
    o pisca-pisca da toolbar sai (experimento de 02/12). */
 body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
-.planoFundo .arvore-natal-coluna { order: -1; }
+.planoFundo .arvore-natal-coluna { order: -1; flex-basis: 360px; width: 360px; }
+/* Com a árvore, as colunas começam na esquerda (árvore e depois as pendências). */
+.planoFundo .b-painel:has(.arvore-natal-coluna) { justify-content: flex-start; }
 .arvore-natal {
+    align-self: stretch;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -458,7 +462,7 @@ body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
         linear-gradient(#0e1c3a, #1b2f55 65%, #2a4470);
     box-shadow: inset 0 0 0 1px #ffffff22;
 }
-.arvore-natal-svg { width: 100%; max-width: 280px; height: auto; display: block; overflow: visible; }
+.arvore-natal-svg { width: 100%; max-width: 340px; height: auto; display: block; overflow: visible; }
 .arvore-natal-svg > ellipse { fill: #eef4ff; opacity: .85; }
 .arvore-estrela { transform-box: fill-box; transform-origin: center; animation: arvore-estrela 2.6s ease-in-out infinite; }
 .arvore-estrela-brilho { animation: arvore-estrela-brilho 2.6s ease-in-out infinite; }
@@ -474,26 +478,13 @@ body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
     font: 600 13px Poppins, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0004;
 }
 .arvore-natal-rodape button:hover { background: #b12425; }
+.arvore-natal-rodape button:disabled { background: #ffffff1f; color: #ffffffcc; box-shadow: none; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
     .arvore-estrela, .arvore-estrela-brilho { animation: none; }
 }
 @media screen and (orientation: portrait) {
-    .planoFundo .arvore-natal-coluna { order: 99; }
-}
-
-/* Popup do presente: prévia grande e as opções ao lado. */
-.presente-natal-escolha { display: flex; align-items: center; gap: 18px; padding: 16px; max-width: 460px; }
-.presente-natal-previa { width: 130px; flex: none; }
-.presente-natal-opcoes { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px; font-size: 13px; color: #333; }
-.presente-natal-opcoes > span { font-weight: 600; }
-.presente-natal-opcoes > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.presente-natal-opcoes > small { grid-column: 1 / -1; color: #666; }
-.presente-natal-cor { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: var(--c); box-shadow: 0 0 0 1px #0003; cursor: pointer; padding: 0; }
-.presente-natal-cor.ativo { box-shadow: 0 0 0 2px #222; }
-.presente-natal-tam { padding: 4px 10px; border: 1px solid #ccc; border-radius: 999px; background: #fff; color: #333; cursor: pointer; font: 600 12px Poppins, sans-serif; }
-.presente-natal-tam.ativo { background: #222; border-color: #222; color: #fff; }
-@media (max-width: 520px) {
-    .presente-natal-escolha { flex-direction: column; }
+    .planoFundo .arvore-natal-coluna { order: 99; flex-basis: auto; width: 100%; }
+    .arvore-natal-svg { max-width: none; }
 }
 
 /* Enfeite que o presente acabou de ligar: entra crescendo e brilhando. */

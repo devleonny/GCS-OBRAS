@@ -1,6 +1,6 @@
 // Árvore de Natal da tela inicial (gcs: SCRIPTS/natal.js, tabela natal_presentes). Primeira coluna ao lado das pendências,
 // só na época do Natal (epocaNatalGCS, js/festas.js); com ela na tela, o pisca-pisca da toolbar some (css/festas.css).
-// A árvore começa pelada: cada presente que a equipe põe no pé dela (um por pessoa por dia, com cor, laço e tamanho)
+// A árvore começa pelada: cada presente que a equipe põe no pé dela (um por pessoa por dia, cor/laço/tamanho sorteados)
 // acende um fio de luz, pendura uma bola ou, perto do fim, a estrela (ORDEM_ENFEITES_NATAL). Passar o mouse mostra de quem é.
 const CORES_PRESENTE_NATAL = {
     vermelho: '#e63946', verde: '#2a9d55', azul: '#3a7bd5', dourado: '#e9b949',
@@ -8,7 +8,7 @@ const CORES_PRESENTE_NATAL = {
 }
 const TAMANHOS_PRESENTE_NATAL = { P: [22, 17], M: [28, 22], G: [34, 27] }
 const LUZES_ARVORE_NATAL = ['#ff3b3b', '#ffd23f', '#3ddc84', '#4da3ff', '#ff7ae0']
-const estadoArvoreNatal = { hoje: null, presentes: [], escolha: { cor: 'vermelho', laco: 'dourado', tamanho: 'M' } }
+const estadoArvoreNatal = { hoje: null, presentes: [], colocando: false }
 
 const mostrarArvoreNatal = () => typeof epocaNatalGCS === 'function' && epocaNatalGCS() &&
     !!acesso?.usuario && acesso.permissao !== 'cliente'
@@ -51,7 +51,7 @@ function desenharArvoreNatal(novo = false) {
         <div class="arvore-natal-rodape">
             <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}</span>
             <small>${textoProximoEnfeiteNatal(presentes.length)}</small>
-            ${aberto ? `<button type="button" onclick="abrirPresenteNatal()">${meuHoje ? 'Trocar meu presente de hoje' : 'Colocar meu presente'}</button>` : ''}
+            ${aberto ? `<button type="button" onclick="colocarPresenteNatal()"${meuHoje ? ' disabled' : ''}>${meuHoje ? 'Seu presente de hoje já está na árvore ✓' : 'Colocar meu presente'}</button>` : ''}
         </div>`
     ajustarAlturaArvoreNatal()
 }
@@ -67,6 +67,8 @@ function textoProximoEnfeiteNatal(qtd) {
 function ajustarAlturaArvoreNatal() {
     const svg = document.querySelector('.arvore-natal-svg')
     if (!svg) return
+    // Tela em pé (celular): a árvore vem depois das pendências, na largura toda, e a página rola normalmente.
+    if (matchMedia('(orientation: portrait)').matches) return void (svg.style.maxHeight = '')
     const rodape = document.querySelector('.arvore-natal-rodape')?.offsetHeight || 0
     const sobra = window.innerHeight - svg.getBoundingClientRect().top - rodape - 64
     svg.style.maxHeight = `${Math.max(220, sobra)}px`
@@ -191,48 +193,22 @@ function svgArvoreNatal(presentes, novo = 0) {
     </svg>`
 }
 
-// Popup para escolher o presente: cor da caixa, cor do laço e tamanho, com a prévia ao lado.
-function abrirPresenteNatal() {
-    const meu = estadoArvoreNatal.presentes.find(p => p.meu && p.dia === estadoArvoreNatal.hoje)
-    if (meu) estadoArvoreNatal.escolha = { cor: meu.cor, laco: meu.laco, tamanho: meu.tamanho }
-    popup({
-        titulo: 'Seu presente no pé da árvore',
-        elemento: `<div class="presente-natal-escolha">${conteudoEscolhaPresenteNatal()}</div>`,
-        botoes: [{ texto: meu ? 'Trocar presente' : 'Colocar presente', img: 'concluido', funcao: 'salvarPresenteNatal()' }]
-    })
-}
-
-function conteudoEscolhaPresenteNatal() {
-    const { cor, laco, tamanho } = estadoArvoreNatal.escolha
-    const amostras = (campo, atual) => Object.entries(CORES_PRESENTE_NATAL).map(([nome, hex]) =>
-        `<button type="button" class="presente-natal-cor${nome === atual ? ' ativo' : ''}" style="--c:${hex}" title="${nome}"
-            onclick="escolherPresenteNatal('${campo}', '${nome}')"></button>`).join('')
-    return `
-        <svg class="presente-natal-previa" viewBox="0 0 70 60">${svgPresenteNatal({ cor, laco, tamanho }, 35, 56)}</svg>
-        <div class="presente-natal-opcoes">
-            <span>Caixa</span><div>${amostras('cor', cor)}</div>
-            <span>Laço</span><div>${amostras('laco', laco)}</div>
-            <span>Tamanho</span><div>${['P', 'M', 'G'].map(t => `<button type="button" class="presente-natal-tam${t === tamanho ? ' ativo' : ''}"
-                onclick="escolherPresenteNatal('tamanho', '${t}')">${{ P: 'Pequeno', M: 'Médio', G: 'Grande' }[t]}</button>`).join('')}</div>
-            <small>Um presente por dia, até o Natal. Todo mundo vê a árvore com o seu nome no presente.</small>
-        </div>`
-}
-
-function escolherPresenteNatal(campo, valor) {
-    estadoArvoreNatal.escolha[campo] = valor
-    const caixa = document.querySelector('.presente-natal-escolha')
-    if (caixa) caixa.innerHTML = conteudoEscolhaPresenteNatal()
-}
-
-async function salvarPresenteNatal() {
+// Um clique e o presente vai para o pé da árvore: cor, laço e tamanho sorteados. Um por pessoa por dia (servidor).
+async function colocarPresenteNatal() {
+    if (estadoArvoreNatal.colocando) return
+    estadoArvoreNatal.colocando = true
+    const sorteia = lista => lista[Math.floor(Math.random() * lista.length)]
+    const cores = Object.keys(CORES_PRESENTE_NATAL)
+    const cor = sorteia(cores)
     try {
-        await rotaArvoreNatal('presente', estadoArvoreNatal.escolha)
-        removerPopup()
+        await rotaArvoreNatal('presente', { cor, laco: sorteia(cores.filter(c => c !== cor)), tamanho: sorteia(['P', 'M', 'G']) })
         Object.assign(estadoArvoreNatal, await rotaArvoreNatal('presentes'))
         desenharArvoreNatal(true)
-        if (typeof reagirGece === 'function' && document.getElementById('botaoChatGCS')) reagirGece('apaixonado', 2500)
+        if (typeof hoHoHoGece === 'function') hoHoHoGece()
     } catch (e) {
         popup({ mensagem: e.message || 'Não foi possível colocar o presente.' })
+    } finally {
+        estadoArvoreNatal.colocando = false
     }
 }
 
