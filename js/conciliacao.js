@@ -750,11 +750,11 @@ function desenharTabelaConc() {
                 <tr class="cc-linha ${linhaAtivaConc(l.chave) ? 'cc-ativa' : ''} ${estadoConc.multi.includes(l.chave) ? 'cc-no-grupo' : ''} ${l.fechada ? 'cc-fechada' : ''}" data-chave="${l.chave}" onmousedown="if (event.ctrlKey || event.metaKey) event.preventDefault()" onclick="cliqueLinhaConc(event, '${l.chave}')">
                     <td class="cc-col-data">${dataFin(l.data).slice(0, 5)}</td>
                     <td class="cc-desc">
-                        <span class="cc-desc-banco" title="${escFin(l.descricao || '')}">${escFin(l.descricao || '—')}</span>
+                        <span class="cc-desc-banco" title="${escFin(l.descricao || '')}">${!l.gcs && temComprovanteConc(l) ? `<span class="cc-clipe" title="Com comprovante">${iconeFin('anexo')}</span>` : ''}${escFin(l.descricao || '—')}</span>
                         ${noGcs ? `<small class="cc-desc-gcs" title="${escFin(texto(noGcs))}">${noGcs}</small>` : ''}
                     </td>
                     <td class="fis-num cc-col-valor"><b>${sinalConc(l.valor)}</b></td>
-                    <td class="cc-col-sit">${iconeSitConc(l.sit)}${!l.gcs && temComprovanteConc(l) ? `<span class="cc-clipe" title="Com comprovante">${iconeFin('anexo')}</span>` : ''}${l.fechada ? '<span class="cc-cadeado" title="Período fechado">🔒</span>' : ''}</td>
+                    <td class="cc-col-sit">${iconeSitConc(l.sit)}${l.fechada ? '<span class="cc-cadeado" title="Período fechado">🔒</span>' : ''}</td>
                 </tr>`
             }).join('') || '<tr><td colspan="4" class="fis-vazio">Nada neste filtro.</td></tr>'}</tbody>
             ${linhas.length ? `<tfoot><tr><td colspan="2">${linhas.length} linha${linhas.length === 1 ? '' : 's'} <small class="cc-cinza" title="Para casar vários PIX/depósitos com várias faturas ou baixas de uma vez">· Ctrl + clique junta linhas</small></td><td class="fis-num"><b>${sinalConc(total)}</b></td><td></td></tr></tfoot>` : ''}

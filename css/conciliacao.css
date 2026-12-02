@@ -443,7 +443,7 @@ label.cc-item { cursor: pointer; }
 .cc-progresso-comp.cc-progresso-ok b { color: #2f7d47; }
 .cc-progresso-comp.cc-progresso-ok .cc-progresso-barra span { background: #2f7d47; }
 .fin-corpo.recolhido [data-comp-fin] { display: none; }
-.cc-clipe { display: inline-flex; margin-left: 2px; color: #2563eb; vertical-align: middle; }
+.cc-clipe { display: inline-flex; margin-right: 4px; color: #2563eb; vertical-align: middle; }
 .cc-clipe svg { width: 13px; height: 13px; }
 .cc-comp-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 2px 2px; }
 .cc-comp-linha .fis-mini { display: inline-flex; align-items: center; gap: 4px; }
