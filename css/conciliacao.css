@@ -271,6 +271,14 @@ label.cc-item { cursor: pointer; }
 .cc-tela-conciliar .cc-coluna-lista, .cc-tela-conciliar .cc-detalhe { min-height: 0; }
 .cc-tela-conciliar .fin-lateral { min-height: 0; }
 .cc-tela-conciliar .fin-painel { height: 100%; overflow-y: auto; }
+/* Rolagem dentro de caixa arredondada: o trilho fica longe dos cantos e sem fundo,
+   senão as pontas quadradas da barra vazam pela borda curva. */
+.cc-rolagem::-webkit-scrollbar-track, .cc-detalhe::-webkit-scrollbar-track,
+.cc-ligadas::-webkit-scrollbar-track, .cc-tela-conciliar .fin-painel::-webkit-scrollbar-track { margin: 10px; background: transparent; }
+.cc-rolagem::-webkit-scrollbar-corner, .cc-detalhe::-webkit-scrollbar-corner,
+.cc-ligadas::-webkit-scrollbar-corner, .cc-tela-conciliar .fin-painel::-webkit-scrollbar-corner { background: transparent; }
+.cc-rolagem::-webkit-scrollbar-thumb, .cc-detalhe::-webkit-scrollbar-thumb,
+.cc-ligadas::-webkit-scrollbar-thumb, .cc-tela-conciliar .fin-painel::-webkit-scrollbar-thumb { border-color: transparent; background-clip: padding-box; }
 @media (max-width: 1100px) {
     .cc-tela-conciliar, .cc-tela-conciliar .fin-painel { height: auto; }
 }
