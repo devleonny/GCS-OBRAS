@@ -19,7 +19,7 @@ const VERSOES_CSS = {
     "custos": "0fbcf30d",
     "dashboard_chamados": "31d6a9a9",
     "enderecos": "1165f40a",
-    "estilo": "4b3a0848",
+    "estilo": "d3dabd48",
     "estoque": "ff848a67",
     "excel_layout": "de02bfa0",
     "festas": "c3c15989",

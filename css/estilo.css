@@ -1709,7 +1709,10 @@ td img[src="imagens/pesquisar.svg"] {
 }
 
 .tecnicos-indisp-motivo {
-    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 6px 2px;
+    line-height: 1;
     font-size: 0.7rem;
     font-weight: 700;
     color: white;
