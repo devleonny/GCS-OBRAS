@@ -512,7 +512,8 @@ async function telaFaturasFin(tipo, filtroExtra = null, manterFiltros = false) {
                 [pagar ? 'Último pagamento' : 'Último recebimento']: { chave: 'dia_pagamento', tipoPesquisa: 'data' },
                 'Inclusão': { chave: 'criado_em', tipoPesquisa: 'data' },
                 'Empresa': { chave: 'app', tipoPesquisa: 'select' },
-                'Nota fiscal': { chave: 'nota_fiscal' },
+                // Ordena pelo número (9 antes de 10), não pelo texto; o filtro continua por texto.
+                'Nota fiscal': { chave: 'nota_fiscal', tipoOrdenacao: 'numero' },
                 'Parcela': { chave: 'parcela_texto' },
                 [pagar ? 'Fornecedor' : 'Cliente']: { chave: 'participante_nome' },
                 'Tags': { chave: 'tags_texto' },
