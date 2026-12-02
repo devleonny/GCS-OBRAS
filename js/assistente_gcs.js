@@ -309,8 +309,8 @@ async function iniciarBotaoChatGCS() {
     }
     const usuario = chatGCS.usuario
     const tirar = () => document.getElementById('botaoChatGCS')?.remove()
-    // Quem usa e até onde vai é o servidor que decide (Central de Acessos: básico, intermediário, total). Cliente nunca usa.
-    if (!acesso?.usuario || acesso.permissao === 'cliente') return tirar()
+    // Quem usa e até onde vai é o servidor que decide (Central de Acessos: básico, intermediário, total). Cliente e técnico nunca usam.
+    if (!acesso?.usuario || ['cliente', 'técnico'].includes(acesso.permissao)) return tirar()
     let situacao
     try { situacao = await apiChatGCS('situacao') } catch (e) { return /não está liberado/.test(e.message) ? tirar() : undefined }
     if (usuario !== chatGCS.usuario) return
