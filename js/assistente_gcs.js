@@ -161,27 +161,13 @@ const GECE = (() => {
         return dentro
     }
     const poligono = (m, p, c) => { for (let y = -12; y <= 6; y++) for (let x = 8; x <= 38; x++) if (dentroPoligono(x + .5, y + .5, p)) pinta(m, x, y, c) }
-    // Gorro vestido no capacete: faixa branca em arco acompanhando a curva (mais baixa à direita) e a ponta caindo pela direita
-    // até o pompom, na altura da aba. A faixa é traçada por discos ao longo de uma curva, para a borda sair regular.
-    const arco = (m, a, b, c, r, cor, dy = 0) => {
-        for (let i = 0; i <= 60; i++) {
-            const t = i / 60, u = 1 - t
-            disco(m, u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1] + dy, r, cor)
-        }
-    }
+    // Gorrinho sentado no alto do capacete: faixa branca reta e a ponta caindo pela direita até o pompom.
     const gorro = mapa(m => {
-        poligono(m, [[7, 7.5], [7.5, 2], [10, -1.8], [13.5, -4.6], [18, -6], [22.5, -5.2], [26.5, -2.6], [29.6, 1], [31.6, 5], [32.6, 9], [30.5, 9.5], [27, 7]], 'X')
-        poligono(m, [[22.5, -5.2], [26.5, -2.6], [29.6, 1], [31.6, 5], [32.6, 9], [30.5, 9.5], [27.5, 6.5], [25, 2], [23.5, -2]], 'Q')   // sombra do lado
-        // Nada de vermelho abaixo da linha do meio da faixa (a base do gorro segue o arco); a ponta caída, à direita, fica.
-        const meio = {}
-        for (let i = 0; i <= 60; i++) {
-            const t = i / 60, u = 1 - t, x = Math.round(u * u * 7.6 + 2 * u * t * 17 + t * t * 29.4), y = u * u * 7.6 + 2 * u * t * -0.6 + t * t * 9.2
-            meio[x] = Math.min(meio[x] ?? 99, y)
-        }
-        for (const k of [...m.keys()]) { const [x, y] = k.split(',').map(Number); if (x <= 29 && meio[x] !== undefined && y > meio[x]) m.delete(k) }
-        arco(m, [7.6, 7.6], [17, -0.6], [29.4, 9.2], 1.6, 'W')                                                // faixa
+        poligono(m, [[12.5, 1], [14, -3], [17, -6], [21.5, -7], [26, -5.5], [29.5, -2.5], [31.5, 1.5], [32, 4], [29.8, 4], [28.5, 1]], 'X')
+        poligono(m, [[24, -6.5], [26, -5.5], [29.5, -2.5], [31.5, 1.5], [32, 4], [29.8, 4], [28.5, 1], [25, 1]], 'Q')   // sombra do lado
+        retR(m, 11, 0, 28, 3, 1, 'W'); ret(m, 12, 3, 27, 3, 'G')                                             // faixa
     })
-    const pompom = mapa(m => { disco(m, 33.6, 11.2, 2.3, 'W'); pts(m, [[34, 13], [35, 12], [33, 13]], 'G') })
+    const pompom = mapa(m => { disco(m, 31, 5.4, 2.2, 'W'); pts(m, [[32, 6], [31, 7]], 'G') })
     const svgGorro = svg(gorro, true, 'gece-gorro') + svg(pompom, true, 'gece-pompom')
     const neve = (x, y) => mapa(m => { pinta(m, x, y, 'W'); pinta(m, x - 1, y, 'Z'); pinta(m, x + 1, y, 'Z'); pinta(m, x, y - 1, 'Z'); pinta(m, x, y + 1, 'Z') })
     ROSTOS.natal = so(mapa(m => pts(m, [[15, 16], [14, 17], [16, 17], [13, 18], [17, 18], [24, 16], [23, 17], [25, 17], [22, 18], [26, 18]], 'E'))) +
