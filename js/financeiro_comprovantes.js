@@ -3,15 +3,22 @@
 // sugere a fatura (SCRIPTS/financeiro_comprovantes.js): fatura em aberto → paga e anexa; pagamento já lançado
 // sem comprovante → só anexa. Nada é gravado antes de "Aplicar": a pessoa confere, troca ou busca outra fatura.
 // O comprovante fica no pagamento (fin_baixas.comprovante) e a coluna "Comprovante" da lista mostra quem tem.
+// 02/12/2026: cada página procura primeiro a LINHA do extrato (valor + data + conta). A clara já fica com o comprovante
+// ao ler, e ele vai junto para o pagamento casado com a linha (agora ou quando casar). Também na Conciliação.
 
-let comprovantesFin = null // { arquivo, paginas: [...], aplicado: bool }
+let comprovantesFin = null // { arquivo, paginas: [...], aplicado: bool, origem: 'faturas' | 'conciliacao' }
 
-function botaoComprovantesFin() {
-    return `<label class="fin-barra-arquivo" title="PDF do Itaú com um comprovante por página: divide, acha a fatura de cada um, paga e anexa">
-        ${iconeFin('anexo')} Comprovantes Itaú<input type="file" accept="application/pdf,.pdf" hidden onchange="lerComprovantesFin(this)"></label>`
+function botaoComprovantesFin(origem = 'faturas', classe = 'fin-barra-arquivo') {
+    return `<label class="${classe}" title="PDF do Itaú com um comprovante por página: liga cada um à linha do extrato (e ao pagamento casado com ela) ou acha a fatura, paga e anexa">
+        ${iconeFin('anexo')} <span>Comprovantes Itaú</span><input type="file" accept="application/pdf,.pdf" hidden onchange="lerComprovantesFin(this, '${origem}')"></label>`
 }
 
-async function lerComprovantesFin(input) {
+function voltarComprovantesFin() {
+    if (comprovantesFin?.origem === 'conciliacao' && typeof estadoConc !== 'undefined' && estadoConc.conta) return telaConciliarConc()
+    telaFaturasFin('PAGAR', null, true)
+}
+
+async function lerComprovantesFin(input, origem = 'faturas') {
     const arquivo = input.files?.[0]
     if (!arquivo) return
     if (!/\.pdf$/i.test(arquivo.name) && arquivo.type !== 'application/pdf') {
@@ -27,7 +34,7 @@ async function lerComprovantesFin(input) {
             apiFin('comprovantes/ler', { link: enviado.link, nome: arquivo.name }),
             carregarOpcoesFin()
         ])
-        comprovantesFin = { arquivo: arquivo.name, paginas, aplicado: false }
+        comprovantesFin = { arquivo: arquivo.name, paginas, aplicado: false, origem }
         paginas.forEach(p => {
             p.sel = p.escolha ? p.candidatos.find(c => c.titulo_id === p.escolha.titulo_id && (c.baixa_id || null) === (p.escolha.baixa_id || null)) || null : null
             p.marcada = Boolean(p.sel)
@@ -60,9 +67,10 @@ function desenharComprovantesFin() {
     const conta = f => ps.filter(f).length
     const resumo = [
         ['Páginas', ps.length, ''],
+        ['Ligadas ao extrato', conta(p => p.extrato_ok), 'ok'],
         ['Pagar e anexar', conta(p => p.marcada && p.sel?.acao === 'PAGAR'), 'ok'],
         ['Só anexar (já pagas)', conta(p => p.marcada && p.sel?.acao === 'ANEXAR'), 'ok'],
-        ['Sem fatura escolhida', conta(p => !p.sel && !p.duplicado && !p.resultado?.ok), 'alerta'],
+        ['Sem extrato nem fatura', conta(p => !p.extrato_ok && !p.sel && !p.duplicado && !p.resultado?.ok), 'alerta'],
         ['Já anexados antes', conta(p => p.duplicado), '']
     ]
     tela.innerHTML = `
@@ -71,18 +79,18 @@ function desenharComprovantesFin() {
                 <header class="fin-janela-topo">
                     <h2>Comprovantes do Itaú <small class="fin-comp-arquivo">${escFin(c.arquivo)}</small></h2>
                     <div class="fin-barra">
-                        <button type="button" onclick="telaFaturasFin('PAGAR', null, true)">${iconeFin('voltar')} Voltar às faturas</button>
+                        <button type="button" onclick="voltarComprovantesFin()">${iconeFin('voltar')} ${c.origem === 'conciliacao' ? 'Voltar à conciliação' : 'Voltar às faturas'}</button>
                         ${c.aplicado ? '' : `<button type="button" class="fin-barra-forte" onclick="aplicarComprovantesFin()">${iconeFin('check')} Aplicar marcadas</button>`}
                     </div>
                 </header>
                 <div class="fin-comp-corpo">
                     <div class="fin-comp-resumo">${resumo.map(([t, n, cls]) => `<div class="fin-comp-cartao ${cls}"><small>${t}</small><b>${n}</b></div>`).join('')}</div>
-                    <small class="fis-dica">Cada página foi lida e casada pelo valor, CPF/CNPJ, chave Pix, código de barras, nome e data. As claras já vêm marcadas; confira, troque pela lista ou use "Buscar" para achar outra fatura. Nada é gravado até "Aplicar marcadas".</small>
+                    <small class="fis-dica">Cada página procura primeiro a linha do extrato (mesmo valor, data e conta): a que achou já ficou com o comprovante, e ele vai junto para o pagamento casado com ela (agora ou quando casar na conciliação). Para pagar/anexar na fatura, as claras já vêm marcadas: confira, troque pela lista ou use "Buscar". A fatura só é gravada em "Aplicar marcadas".</small>
                     <div class="fis-tabela-rolagem fin-comp-tabela">
                         <table class="fis-tabela">
                             <thead><tr>
                                 <th><input type="checkbox" ${c.aplicado ? 'disabled' : ''} onchange="marcarTodosComprovantesFin(this.checked)" aria-label="Marcar todas"></th>
-                                <th>Pág.</th><th>Comprovante lido</th><th>Fatura / pagamento</th><th>Pagamento</th><th>Situação</th>
+                                <th>Pág.</th><th>Comprovante lido</th><th>Extrato</th><th>Fatura / pagamento</th><th>Pagamento</th><th>Situação</th>
                             </tr></thead>
                             <tbody>${ps.map((p, i) => linhaComprovanteFin(p, i)).join('')}</tbody>
                         </table>
@@ -106,7 +114,7 @@ function linhaComprovanteFin(p, i) {
     const avisos = [
         p.sem_texto ? 'Página sem texto (imagem): escolha a fatura e informe valor e data.' : '',
         d.agendamento ? 'Comprovante de AGENDAMENTO: o pagamento pode ainda não ter saído.' : '',
-        p.duplicado ? `Este comprovante já está no pagamento da fatura ${escFin(p.duplicado.titulo_id)} (${escFin(p.duplicado.nome || '')}).` : '',
+        p.duplicado ? (p.duplicado.titulo_id ? `Este comprovante já está no pagamento da fatura ${escFin(p.duplicado.titulo_id)} (${escFin(p.duplicado.nome || '')}).` : `Este comprovante já está na linha do extrato "${escFin(p.duplicado.nome || '')}".`) : '',
         !p.banco && (d.agencia || d.conta) ? `Conta ${escFin(d.agencia || '')}/${escFin(d.conta || '')} não está ligada na Conciliação: escolha a conta corrente.` : '',
         repetidoComprovanteFin(p) ? 'A mesma fatura está escolhida em outra página.' : ''
     ].filter(Boolean)
@@ -150,19 +158,62 @@ function linhaComprovanteFin(p, i) {
                 <strong>${d.valor != null ? dinheiro(d.valor) : 'valor não lido'}</strong>
                 ${avisos.map(a => `<small class="fin-comp-aviso">${a}</small>`).join('')}
             </td>
+            <td class="fin-comp-ext">${celulaExtratoComprovanteFin(p, i)}</td>
             <td class="fin-comp-fatura">
-                <div class="fin-comp-escolha">
+                ${p.extrato_ok && p.extrato?.situacao !== 'PENDENTE' ? '<small class="fin-vazio">Resolvida na conciliação: nada a pagar.</small>' : `<div class="fin-comp-escolha">
                     <select class="fis-input" ${travada ? 'disabled' : ''} onchange="escolherComprovanteFin(${i}, this.value)">
                         <option value="">${opcoes.length ? '— escolha —' : 'Nenhuma fatura com esse valor'}</option>
                         ${opcoes.map(o => `<option value="${chaveCandidatoFin(o)}" ${chaveCandidatoFin(o) === chaveCandidatoFin(sel) ? 'selected' : ''}>${escFin(descreverCandidatoFin(o))}</option>`).join('')}
                     </select>
                     ${travada ? '' : `<button type="button" class="fis-mini" onclick="buscarFaturaComprovanteFin(${i})">Buscar</button>`}
                 </div>
-                ${sel?.observacao ? `<small class="fin-comp-obs" title="${escFin(sel.observacao)}">${escFin(sel.observacao)}</small>` : ''}
+                ${sel?.observacao ? `<small class="fin-comp-obs" title="${escFin(sel.observacao)}">${escFin(sel.observacao)}</small>` : ''}`}
             </td>
             <td>${pagamento}</td>
             <td>${situacao}</td>
         </tr>`
+}
+
+// Coluna "Extrato": a linha que ficou com o comprovante, ou a escolha entre as possíveis (liga na hora).
+function celulaExtratoComprovanteFin(p, i) {
+    const l = p.extrato
+    if (p.extrato_ok && l) {
+        const casadas = l.casadas || []
+        const destino = l.situacao === 'CASADA'
+            ? `foi junto para o pagamento de ${escFin([...new Set(casadas.map(b => b.nome || `fatura ${b.titulo_id}`))].join(', ') || 'fatura')}`
+            : l.situacao === 'IGNORADA' ? 'linha fora do Financeiro' : 'linha ainda sem par: vai junto para o pagamento quando casar'
+        return `<span class="fin-comp-ok">✓ ${dataFin(l.data)} · ${escFin(l.banco || '')}</span>
+            <small class="fin-comp-extrato" title="${escFin(l.descricao || '')}">${escFin(l.descricao || '')}</small><small>${destino}</small>`
+    }
+    if (p.extrato_erro) return `<span class="fin-comp-erro">✗ ${escFin(p.extrato_erro)}</span>`
+    if (p.duplicado) return ''
+    const ls = p.linhas || []
+    if (!ls.length) return '<small class="fin-vazio">Nenhuma linha do extrato com esse valor (importe o OFX na Conciliação)</small>'
+    return `<select class="fis-input" onchange="ligarExtratoComprovanteFin(${i}, this.value)">
+            <option value="">${ls.length} linhas possíveis: escolha</option>
+            ${ls.map(x => `<option value="${x.id}">${escFin(`${dataFin(x.data)} · ${x.banco} · ${x.descricao || ''}${x.situacao === 'CASADA' ? ' · casada' : ''}`)}</option>`).join('')}
+        </select>`
+}
+
+async function ligarExtratoComprovanteFin(i, linhaId) {
+    const p = comprovantesFin.paginas[i]
+    const l = (p.linhas || []).find(x => String(x.id) === String(linhaId))
+    if (!l) return
+    overlayAguarde()
+    try {
+        const { resultados: [r] } = await apiFin('comprovantes/aplicar', { itens: [{ pagina: p.pagina, link: p.link, nome: p.nome, dados: p.dados, acao: 'EXTRATO', linha_id: l.id }] })
+        if (!r?.ok) throw new Error(r?.motivo || 'Falha ao ligar')
+        p.extrato = l
+        p.extrato_ok = true
+        // Linha já resolvida: não há fatura a pagar por esta página.
+        if (l.situacao !== 'PENDENTE') { p.candidatos = []; p.sel = null; p.marcada = false }
+        desenharComprovantesFin()
+    } catch (err) {
+        popup({ mensagem: mensagemErroEst(err) })
+        desenharComprovantesFin()
+    } finally {
+        removerOverlay()
+    }
 }
 
 function escolherComprovanteFin(i, chave) {
@@ -333,4 +384,41 @@ function colunaComprovanteFin(d) {
     if (d.comprovante === 'SIM') return '<span class="fin-comp-tem" title="Todos os pagamentos têm comprovante" aria-label="Com comprovante">✓</span>'
     if (d.comprovante === 'NÃO') return '<span class="fin-comp-falta" title="Pagamento sem comprovante" aria-label="Sem comprovante">✗</span>'
     return ''
+}
+
+// ---------------- barra de % de comprovantes (02/12/2026)
+// feitos de total → "Comprovantes 12 de 40 · 30%". Mesmo desenho da barra da conciliação (.cc-progresso).
+function barraComprovantesFin(feitos, total, titulo) {
+    if (!total) return ''
+    const pct = Math.floor(feitos / total * 100)
+    return `
+        <div class="cc-progresso cc-progresso-comp ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${escFin(titulo)}">
+            <b>${pct}%</b>
+            <div class="cc-progresso-corpo">
+                <small>${iconeFin('anexo')} Comprovantes · ${feitos.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}</small>
+                <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>
+            </div>
+        </div>`
+}
+
+// Faturas a pagar: das faturas do filtro que já têm pagamento, quantas têm comprovante em todos os pagamentos.
+let assinaturaCompFin = null
+let contagemCompFin = null
+async function comprovantesFiltroFin(forcar = false) {
+    const ctrl = controles.faturasFin
+    if (!ctrl || tipoFaturasFin !== 'PAGAR') return
+    const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos)
+    const assinatura = JSON.stringify(filtros)
+    if (forcar || assinatura !== assinaturaCompFin) {
+        assinaturaCompFin = assinatura
+        try {
+            const r = await contarPorCampo({ base: 'vw_fin_titulos', path: 'comprovante', filtros })
+            if (assinatura !== assinaturaCompFin) return
+            contagemCompFin = { sim: Number(r?.SIM) || 0, nao: Number(r?.['NÃO']) || 0 }
+        } catch { contagemCompFin = null }
+    }
+    const alvo = document.querySelector('[data-comp-fin]')
+    if (alvo) alvo.innerHTML = contagemCompFin
+        ? barraComprovantesFin(contagemCompFin.sim, contagemCompFin.sim + contagemCompFin.nao, 'Das faturas do filtro que já têm pagamento: quantas têm o comprovante em todos os pagamentos')
+        : ''
 }

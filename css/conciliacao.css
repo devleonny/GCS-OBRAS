@@ -431,3 +431,23 @@ label.cc-item { cursor: pointer; }
     .cc-pag-ant .fin-icone { transform: rotate(180deg); }
     .cc-pag small { writing-mode: vertical-rl; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; }
 }
+
+/* Comprovantes (02/12/2026): barra de % (conciliação e painel das Faturas a pagar), clipe na lista, anexar na linha. */
+.cc-progresso-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cc-progresso-corpo small { display: flex; align-items: center; gap: 4px; color: #5f6d65; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-progresso-corpo small svg { width: 13px; height: 13px; flex: none; }
+.cc-progresso-comp b { color: #1d4ed8; }
+.cc-progresso-comp .cc-progresso-barra span { background: #2563eb; }
+.cc-progresso-comp.cc-progresso-ok b { color: #2f7d47; }
+.cc-progresso-comp.cc-progresso-ok .cc-progresso-barra span { background: #2f7d47; }
+.fin-corpo.recolhido [data-comp-fin] { display: none; }
+.cc-clipe { display: inline-flex; margin-left: 2px; color: #2563eb; vertical-align: middle; }
+.cc-clipe svg { width: 13px; height: 13px; }
+.cc-comp-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 2px 2px; }
+.cc-comp-linha .fis-mini { display: inline-flex; align-items: center; gap: 4px; }
+.cc-comp-linha svg { width: 14px; height: 14px; }
+.cc-comp-anexar { cursor: pointer; }
+.fin-comp-ext { min-width: 190px; max-width: 280px; }
+.fin-comp-ext small { display: block; color: #5f6d65; }
+.fin-comp-ext .fin-comp-extrato { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-comp-ext select { max-width: 270px; }

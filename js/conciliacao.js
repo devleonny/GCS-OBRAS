@@ -472,6 +472,9 @@ function painelConciliarConc() {
             <b>${pct}%</b>
             <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>
         </div>` : ''
+    // Comprovantes do mês: saídas do extrato (fora as "fora do Financeiro") com comprovante na linha ou no pagamento casado.
+    const saidas = d.linhas.filter(l => Number(l.valor) < 0 && l.situacao !== 'IGNORADA')
+    const comComp = saidas.filter(temComprovanteConc).length
     const painel = `
         ${cabecaPainelConc((c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?', `${c.nome} · ${mesNomeConc(d.mes)}`,
             `<small>${c.conferida_ate ? `conferida até ${dataFin(c.conferida_ate)}` : `ainda não fechada · corte ${dataFin(c.corte)}`}</small>`)}
@@ -481,6 +484,7 @@ function painelConciliarConc() {
             </select>
         </label>
         ${progresso}
+        ${barraComprovantesFin(comComp, saidas.length, `${comComp} de ${saidas.length} saídas de ${mesNomeConc(d.mes)} com comprovante (na linha do extrato ou no pagamento casado). Fora do Financeiro não conta.`)}
         <div class="cc-filtros" role="group" aria-label="Filtrar as linhas">
             ${[['TODAS', 'Todas'], ['SUGESTAO', 'Sugestões'], ['SEM_PAR', 'Sem par'], ['SO_GCS', 'Só no GCS'], ['CASADA', 'Casadas'], ['IGNORADA', 'Fora do Financeiro']]
                 .map(([k, t]) => `<button type="button" class="fin-acao cc-filtro ${estadoConc.filtro === k ? 'ativo' : ''}" aria-pressed="${estadoConc.filtro === k}" title="${t} (${conta(k)})"
@@ -496,6 +500,7 @@ function painelConciliarConc() {
         <hr>
         ${acaoPainelConc('check', unicas ? `Confirmar ${unicas} sugestões` : 'Confirmar sugestões', 'confirmarSugestoesConc()', { ativo: unicas > 0, motivo: 'nenhuma sugestão única neste mês' })}
         ${acaoPainelConc('baixar', 'Importar OFX', 'importarOfxConc()')}
+        ${botaoComprovantesFin('conciliacao', 'fin-acao')}
         <hr>
         <div class="cc-fechar" title="Fechado: as baixas até a data travam e a conta entra conferida no Fluxo de Caixa">
             <small>Fechar o período até</small>
@@ -710,7 +715,7 @@ function desenharTabelaConc() {
                         ${noGcs ? `<small class="cc-desc-gcs" title="${escFin(texto(noGcs))}">${noGcs}</small>` : ''}
                     </td>
                     <td class="fis-num cc-col-valor"><b>${sinalConc(l.valor)}</b></td>
-                    <td class="cc-col-sit">${iconeSitConc(l.sit)}${l.fechada ? '<span class="cc-cadeado" title="Período fechado">🔒</span>' : ''}</td>
+                    <td class="cc-col-sit">${iconeSitConc(l.sit)}${!l.gcs && temComprovanteConc(l) ? `<span class="cc-clipe" title="Com comprovante">${iconeFin('anexo')}</span>` : ''}${l.fechada ? '<span class="cc-cadeado" title="Período fechado">🔒</span>' : ''}</td>
                 </tr>`
             }).join('') || '<tr><td colspan="4" class="fis-vazio">Nada neste filtro.</td></tr>'}</tbody>
             ${linhas.length ? `<tfoot><tr><td colspan="2">${linhas.length} linha${linhas.length === 1 ? '' : 's'} <small class="cc-cinza" title="Para casar vários PIX/depósitos com várias faturas ou baixas de uma vez">· Ctrl + clique junta linhas</small></td><td class="fis-num"><b>${sinalConc(total)}</b></td><td></td></tr></tfoot>` : ''}
@@ -747,7 +752,60 @@ function cabecaConc(l) {
                 <span class="cc-heroi-desc" title="${escFin(l.descricao || '')}">${escFin(l.descricao || '—')}</span>
             </div>
             <div class="cc-heroi-sit">${iconeSitConc(l.sit)}${l.documento ? `<small>${escFin(l.documento)}</small>` : ''}</div>
-        </div>`
+        </div>
+        ${l.id && !l.gcs && l.chave ? comprovanteLinhaConc(l) : ''}`
+}
+
+// ---- comprovante da linha do extrato (02/12/2026): o da própria linha, ou o do pagamento casado com ela.
+const temComprovanteConc = l => Boolean(l.comprovante || (l.casadas || []).some(b => b.comprovante))
+
+function comprovanteLinhaConc(l) {
+    const daBaixa = (l.casadas || []).find(b => b.comprovante)?.comprovante
+    const c = l.comprovante || daBaixa
+    const ver = c => `<button type="button" class="fis-mini" title="${escFin(c.nome || '')}" onclick="abrirArquivo('${escFin(c.link)}', '${escFin(c.nome || '')}')">${iconeFin('anexo')} Ver comprovante</button>`
+    if (l.comprovante) return `
+        <div class="cc-comp-linha">${ver(c)}
+            ${l.fechada ? '' : `<button type="button" class="fis-mini" title="Tirar o comprovante da linha (sai também do pagamento casado, se foi por ela)" onclick="tirarComprovanteLinhaConc(${l.id})">×</button>`}
+            <small class="cc-cinza">${l.sit === 'CASADA' ? 'vai junto no pagamento casado' : l.sit === 'IGNORADA' ? '' : 'vai junto para o pagamento quando casar'}</small></div>`
+    if (daBaixa) return `<div class="cc-comp-linha">${ver(daBaixa)}<small class="cc-cinza">anexado no pagamento</small></div>`
+    if (Number(l.valor) >= 0) return ''
+    return `
+        <div class="cc-comp-linha">
+            <label class="fis-mini cc-comp-anexar" title="Anexar o comprovante desta saída (vai junto para o pagamento casado)">${iconeFin('anexo')} Anexar comprovante
+                <input type="file" hidden onchange="anexarComprovanteLinhaConc(this, ${l.id})"></label>
+            <small class="cc-cinza">sem comprovante</small></div>`
+}
+
+async function anexarComprovanteLinhaConc(input, linhaId) {
+    if (!input.files?.length) return
+    overlayAguarde()
+    try {
+        const enviados = await importarAnexos({ input })
+        const a = Array.isArray(enviados) ? enviados[0] : null
+        if (!a?.link) throw new Error('Falha ao enviar o arquivo.')
+        await apiFin('comprovantes/linha', { linha_id: linhaId, anexo: { nome: a.nome || a.link, link: a.link } })
+        removerOverlay()
+        await telaConciliarConc()
+    } catch (err) {
+        removerOverlay()
+        popup({ mensagem: mensagemErroEst(err) })
+    } finally {
+        input.value = ''
+    }
+}
+
+async function tirarComprovanteLinhaConc(linhaId) {
+    const ok = await confirmarPopup({ titulo: 'Tirar comprovante', mensagem: 'O comprovante sai da linha do extrato e do pagamento casado que o recebeu por ela.', textoConfirmar: 'Tirar' })
+    if (!ok) return
+    overlayAguarde()
+    try {
+        await apiFin('comprovantes/linha', { linha_id: linhaId, anexo: null })
+        removerOverlay()
+        await telaConciliarConc()
+    } catch (err) {
+        removerOverlay()
+        popup({ mensagem: mensagemErroEst(err) })
+    }
 }
 
 // Item de lista (fatura, baixa, sugestão): avatar, nome, detalhes, etiquetas e valor.

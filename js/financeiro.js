@@ -463,6 +463,7 @@ async function telaFaturasFin(tipo, filtroExtra = null, manterFiltros = false) {
     dadosFaturasFin.clear()
     assinaturaTotaisFin = null
     somasFiltroFin = null
+    assinaturaCompFin = null
     const pagar = tipo === 'PAGAR'
     tela.innerHTML = `
         <div class="fis-pagina fin-tela">
@@ -553,6 +554,7 @@ async function aposCarregarFaturasFin() {
     await cabecalhoAvancadoTabela('faturasFin', { prefKey: 'faturas_fin' })
     marcarLinhaAtivaFin()
     desenharRodapeFin()
+    comprovantesFiltroFin()
     return totaisFaturasFin(false)
 }
 
@@ -827,7 +829,9 @@ function desenharPainelFin() {
             <hr>
             ${acao('cancelar', `Cancelar ${termoFin('pagamento')}`, 'cancelarPagamentosFin()', { perigo: true })}
             ${acao('excluir', 'Excluir', 'excluirLoteFin()', { perigo: true })}
-            ${acao('fechar', 'Desmarcar todas', 'limparSelecaoFin()')}`
+            ${acao('fechar', 'Desmarcar todas', 'limparSelecaoFin()')}
+            ${pagar ? '<div data-comp-fin></div>' : ''}`
+        if (pagar) comprovantesFiltroFin()
         return
     }
 
@@ -859,7 +863,9 @@ function desenharPainelFin() {
             ${acao('encerrar', 'Encerrar repetição', `encerrarRecorrenciaFin('${rec}')`)}` : ''}
         <hr>
         ${acao('cancelar', `Cancelar ${termoFin('pagamento')}`, `cancelarPagamentosFin('${id}')`, { perigo: true, ativo: !!d && comPagamento && !cancelada, motivo: motivoCancelar })}
-        ${acao('excluir', 'Excluir', `excluirFaturaFin('${id}')`, { perigo: true, ativo: !!d && lancadaAqui && !comPagamento && !cancelada, motivo: cancelada ? 'Já excluída' : motivoLancada })}`
+        ${acao('excluir', 'Excluir', `excluirFaturaFin('${id}')`, { perigo: true, ativo: !!d && lancadaAqui && !comPagamento && !cancelada, motivo: cancelada ? 'Já excluída' : motivoLancada })}
+        ${pagar ? '<div data-comp-fin></div>' : ''}`
+    if (pagar) comprovantesFiltroFin()
     if (d) mostrarDanfePainelFin(String(d.id))
 }
 
