@@ -435,3 +435,52 @@
     transform: scaleX(-1) rotate(16deg);
     pointer-events: none;
 }
+
+/* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. Com ela na tela,
+   o pisca-pisca da toolbar sai (experimento de 02/12). */
+body:has(.arvore-natal) .toolbar-top > .pisca-natal { display: none; }
+.planoFundo .arvore-natal-coluna { order: -1; }
+.arvore-natal {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 8px 12px;
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 30%, #ffffff14, transparent 70%), rgba(255, 255, 255, 0.12);
+}
+.arvore-natal-svg { width: 100%; max-width: 280px; height: auto; display: block; overflow: visible; }
+.arvore-estrela { transform-box: fill-box; transform-origin: center; animation: arvore-estrela 2.6s ease-in-out infinite; }
+.arvore-estrela-brilho { animation: arvore-estrela-brilho 2.6s ease-in-out infinite; }
+@keyframes arvore-estrela { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.12) rotate(8deg); } }
+@keyframes arvore-estrela-brilho { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.presente-natal { transition: transform .15s; transform-box: fill-box; transform-origin: bottom center; cursor: default; }
+.presente-natal:hover { transform: translateY(-3px) scale(1.08); }
+.presente-natal[data-meu="S"] rect:first-child { stroke: #fff; stroke-width: 1.5; }
+.arvore-natal-rodape { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; font-size: 13px; }
+.arvore-natal-rodape button {
+    padding: 7px 16px; border: 0; border-radius: 999px; background: #d63a3a; color: #fff;
+    font: 600 13px Poppins, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0004;
+}
+.arvore-natal-rodape button:hover { background: #b12425; }
+@media (prefers-reduced-motion: reduce) {
+    .arvore-estrela, .arvore-estrela-brilho { animation: none; }
+}
+@media screen and (orientation: portrait) {
+    .planoFundo .arvore-natal-coluna { order: 99; }
+}
+
+/* Popup do presente: prévia grande e as opções ao lado. */
+.presente-natal-escolha { display: flex; align-items: center; gap: 18px; padding: 16px; max-width: 460px; }
+.presente-natal-previa { width: 130px; flex: none; }
+.presente-natal-opcoes { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px; font-size: 13px; color: #333; }
+.presente-natal-opcoes > span { font-weight: 600; }
+.presente-natal-opcoes > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.presente-natal-opcoes > small { grid-column: 1 / -1; color: #666; }
+.presente-natal-cor { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: var(--c); box-shadow: 0 0 0 1px #0003; cursor: pointer; padding: 0; }
+.presente-natal-cor.ativo { box-shadow: 0 0 0 2px #222; }
+.presente-natal-tam { padding: 4px 10px; border: 1px solid #ccc; border-radius: 999px; background: #fff; color: #333; cursor: pointer; font: 600 12px Poppins, sans-serif; }
+.presente-natal-tam.ativo { background: #222; border-color: #222; color: #fff; }
+@media (max-width: 520px) {
+    .presente-natal-escolha { flex-direction: column; }
+}

@@ -260,11 +260,13 @@ async function criarElementosIniciais() {
 
         <div class="b-painel">
 
+            ${como || typeof colunaArvoreNatal !== 'function' ? '' : colunaArvoreNatal()}
             ${blocos || (como ? '' : jogo)}
 
         </div>`
 
     ajustarAlturaPendencias()
+    if (!como && typeof carregarArvoreNatal === 'function') carregarArvoreNatal()
 
     if (como)
         return
