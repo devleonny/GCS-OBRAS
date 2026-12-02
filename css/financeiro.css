@@ -443,6 +443,16 @@
 
 /* Paginação do modTab escondida: o rodapé da janela mostra a sua. */
 .fin-tela .topo-tabela { display: none; }
+/* Celular: a tabela vira cartões e os filtros ficam atrás do botão "Filtrar", que mora nessa barra.
+   Ela volta só com ele (a paginação continua no rodapé da janela). */
+@media (max-width: 700px) {
+    .fin-tela .modtab.cartoes-celular .topo-tabela:has(> .tabela-botao-filtros) {
+        display: flex;
+        justify-content: flex-end;
+        padding: 6px 10px;
+    }
+    .fin-tela .modtab.cartoes-celular .topo-tabela > :not(.tabela-botao-filtros) { display: none; }
+}
 /* Faixa vazia do fim do modTab (cantos de 10px) ficava entre a tabela e o rodapé da janela. */
 .fin-tela .rodape-tabela { display: none; }
 
