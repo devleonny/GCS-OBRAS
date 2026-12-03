@@ -12,7 +12,7 @@ const esquemas = {
     'tipo': ['VENDA', 'SERVIÇO', 'USO E CONSUMO']
 }
 
-const permissoes = ['', 'adm', 'técnico', 'cliente', 'user', 'visitante', 'analista', 'gerente', 'coordenacao', 'diretoria', 'editor', 'log', 'qualidade', 'novo']
+const permissoes = ['', 'adm', 'técnico', 'cliente', 'user', 'visitante', 'analista', 'gerente', 'coordenacao', 'diretoria', 'editor', 'log', 'qualidade', 'fiscal', 'novo']
 // Permissões que podem receber uma correção de chamado (Gerenciar Correção, campo "Permissão").
 const PERMISSOES_CORRECAO = ['', 'analista', 'gerente', 'diretoria', 'adm', 'fin', 'log', 'técnico']
 const tagsClientes = ['', 'FUNCIONÁRIO', 'PJ', 'CLIENTE', 'MOTORISTA', 'TÉCNICO', 'TÉCNICO PARCEIRO', 'FORNECEDOR', 'TRANSPORTADORA', 'EMPRESA', 'MATRIZ', 'CFTV', 'CATRACAS', 'INFRA', 'ALARME']

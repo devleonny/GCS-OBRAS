@@ -321,6 +321,9 @@ const esquemaBotoes = {
                 { nome: 'Custos por Departamento', funcao: 'telaCustosDepartamentos', acesso: 'financeiro.custos_departamento', svg: 'custos_departamentos' }
             ]
         },
+        // Menu Fiscal (js/fiscal_pastas.js): pastas de documentos por empresa/imposto, XMLs e valores recebidos.
+        // O perfil "fiscal" (contabilidade) só vê este menu.
+        { nome: 'Fiscal', funcao: 'telaFiscalPastas', acesso: 'fiscal_pastas.ver', svg: 'pasta' },
         {
             nome: 'Post-it',
             img: 'kanban',
