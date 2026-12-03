@@ -323,7 +323,7 @@ const esquemaBotoes = {
         },
         // Menu Fiscal (js/fiscal_pastas.js): pastas de documentos por empresa/imposto, XMLs e valores recebidos.
         // O perfil "fiscal" (contabilidade) só vê este menu.
-        { nome: 'Fiscal', funcao: 'telaFiscalPastas', acesso: 'fiscal_pastas.ver', svg: 'pasta' },
+        { nome: 'Fiscal', funcao: 'telaFiscalPastas', acesso: 'fiscal_pastas.ver', svg: 'fiscal_pastas' },
         {
             nome: 'Post-it',
             img: 'kanban',
