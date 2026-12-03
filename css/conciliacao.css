@@ -251,6 +251,10 @@ label.cc-item { cursor: pointer; }
 .cc-progresso-barra span { display: block; height: 100%; border-radius: 999px; background: #d97706; transition: width .3s; }
 .cc-progresso-ok b { color: #2f7d47; }
 .cc-progresso-ok .cc-progresso-barra span { background: #2f7d47; }
+/* Cartão da conta: mesmo destaque do % do mês (número grande + trilho mais escuro que a caixa). */
+.cc-progresso-cartao .cc-barra { height: 10px; border-radius: 999px; background: #d5e0d8; }
+.cc-progresso-cartao .cc-barra span:first-child { background: #d97706; }
+.cc-progresso-cartao.cc-progresso-ok .cc-barra span:first-child { background: #2f7d47; }
 .cc-filtros { display: flex; flex-direction: column; gap: 1px; padding-top: 4px; }
 .cc-filtro { position: relative; }
 .cc-filtro .cc-sit { width: 20px; height: 20px; }

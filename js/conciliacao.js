@@ -177,9 +177,10 @@ function desenharContasConc(todas) {
                     <div class="${ok ? 'cc-saldo-ok' : 'cc-saldo-falta'}"><small>Falta explicar</small><b title="${ok ? '' : escFin(dinheiroTexto(dif))}">${ok ? '✔ R$ 0,00' : dinheiro(dif)}</b></div>
                 </div>
                 <small class="cc-saldos-dia">Saldos no fim de ${dataFin(c.saldo_dia)}</small>
-                <div class="cc-progresso">
+                <div class="cc-progresso cc-progresso-cartao ${pct(c.casadas + c.ignoradas) === 100 ? 'cc-progresso-ok' : ''}">
+                    <b>${pct(c.casadas + c.ignoradas)}%</b>
                     <div class="cc-barra" title="Linhas do extrato desde ${dataFin(c.inicio)}: casadas / fora do Financeiro / pendentes (só no GCS não entra no %)"><span style="width:${pct(c.casadas)}%"></span><span class="cc-barra-ign" style="width:${pct(c.ignoradas)}%"></span></div>
-                    <small>${pct(c.casadas + c.ignoradas)}% resolvido desde ${dataFin(c.inicio)}</small>
+                    <small>resolvido desde ${dataFin(c.inicio)}</small>
                 </div>
                 <div class="cc-chips">
                     <span class="cc-chip cc-chip-casada">Casadas ${c.casadas}</span>
