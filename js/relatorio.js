@@ -1,7 +1,8 @@
 // ================================================================ RELATÓRIOS (ocorrências, correções, peças)
 // Layout das NF-e/NFS-e emitidas e das contas a pagar/receber (css/financeiro.css, .fin-tela): tela inteira,
-// título com a barra de ações (Excel), funil/arrastar/recolher colunas (js/tabelas-cabecalho.js), tabela na
-// altura da tela e paginação no rodapé da janela. O "+" de expandir todos os detalhes fica no título da coluna.
+// funil/arrastar/recolher colunas (js/tabelas-cabecalho.js), tabela na altura da tela e paginação no rodapé.
+// 03/12/2026: sem o "+" dos detalhes; bandeja da direita (como a da Logística) com as ferramentas de Excel no
+// topo e indicadores com os filtros da tabela (clique num item filtra a coluna dele).
 
 const POR_PAGINA_REL_OC = 50
 
@@ -11,11 +12,19 @@ const RELATORIOS_OC = {
         base: 'vw_dados_ocorrencias',
         body: 'bodyRelatorioOcorrencias',
         criarLinha: 'criarLinhaRelatorio',
-        detalhes: true,
+        detalhes: false,
         excel: 'baixarExcelRelatorioOcorrencias',
         acessoExcel: 'ocorrencias.relatorio.excel',
         aposCarregar: 'aposCarregarRelOcorrencias',
         unidade: ['ocorrência', 'ocorrências'],
+        // Indicadores da bandeja: chave = a da coluna (o clique filtra ela); lista = campo com vários valores.
+        indicadores: [
+            { titulo: 'Por status', chave: 'snapshots.nomesStatus', lista: true, etiqueta: true },
+            { titulo: 'Por empresa', chave: 'empresa', interno: true },
+            { titulo: 'Por estado', chave: 'cliente.estado' },
+            { titulo: 'Por serviço', chave: 'servico' },
+            { titulo: 'Por prioridade', chave: 'prioridade_nivel', prioridade: true }
+        ],
         colunas: {
             'Empresa': { chave: 'empresa' },
             'Chamado': { chave: 'id' },
@@ -40,11 +49,17 @@ const RELATORIOS_OC = {
         base: 'mvw_relatorio_correcoes',
         body: 'bodyCorrecoes',
         criarLinha: 'criarLinhasCorrecoes',
-        detalhes: true,
+        detalhes: false,
         excel: 'baixarExcelRelatorioCorrecoes',
         acessoExcel: 'ocorrencias.relatorio_correcoes.excel',
         aposCarregar: 'aposCarregarRelCorrecoes',
         unidade: ['correção', 'correções'],
+        indicadores: [
+            { titulo: 'Por tipo de correção', chave: 'Tipo Correção', etiqueta: true },
+            { titulo: 'Por empresa', chave: 'empresa', interno: true },
+            { titulo: 'Por técnico', chave: 'Técnico', separador: ',' },
+            { titulo: 'Por estado', chave: 'Estado' }
+        ],
         colunas: {
             'Empresa': { chave: 'empresa' },
             'Chamado': { chave: 'Chamado' },
@@ -66,11 +81,18 @@ const RELATORIOS_OC = {
         base: 'mvw_relatorio_pecas',
         body: 'bodyPecas',
         criarLinha: 'criarLinhasPecas',
-        detalhes: true,
+        detalhes: false,
         excel: 'baixarExcelRelatorioPecas',
         acessoExcel: 'ocorrencias.relatorio_pecas.excel',
         aposCarregar: 'aposCarregarRelPecas',
         unidade: ['peça', 'peças'],
+        soma: { titulo: 'Quantidade de peças', chave: 'Quantidade' },
+        indicadores: [
+            { titulo: 'Por origem', chave: 'Origem' },
+            { titulo: 'Por empresa', chave: 'empresa', interno: true },
+            { titulo: 'Por fabricante', chave: 'Fabricante' },
+            { titulo: 'Por técnico', chave: 'Técnico', separador: ',' }
+        ],
         colunas: {
             'Chamado': { chave: 'Chamado' },
             'Empresa': { chave: 'empresa' },
@@ -100,17 +122,24 @@ function aposCarregarRelPecas() { return aposCarregarRelOc('relatorioPecas') }
 async function telaRelatorioOc(pag) {
     const rel = RELATORIOS_OC[pag]
     if (typeof recolherMenuPrincipalFin === 'function') recolherMenuPrincipalFin()
-    const icone = nome => typeof iconeFin === 'function' ? iconeFin(nome) : ''
+    if (window.matchMedia?.('(max-width: 800px)').matches) painelRelOc.aberto = false
+    const aberto = painelRelOc.aberto !== false
+    delete painelRelOc.totais[pag]
+    if (painelRelOc.assinatura) delete painelRelOc.assinatura[pag]
     tela.innerHTML = `
         <div class="fin-tela rel-oc-tela">
             <section class="fin-janela">
                 <header class="fin-janela-topo">
                     <h2>${rel.titulo}</h2>
-                    <div class="fin-barra">
-                        ${pode(rel.acessoExcel) ? `<button type="button" onclick="${rel.excel}()" title="Baixa o relatório completo em Excel">${icone('excel')} Excel</button>` : ''}
-                    </div>
                 </header>
-                <div class="fin-tabela-area" data-tabela-rel-oc></div>
+                <div class="fin-corpo${aberto ? '' : ' recolhido'}" data-corpo-rel-oc>
+                    <div class="fin-tabela-area" data-tabela-rel-oc></div>
+                    <div class="fin-lateral">
+                        <button type="button" class="fin-recolher" onclick="alternarPainelRelOc()" aria-expanded="${aberto}"
+                            title="${aberto ? 'Recolher' : 'Mostrar'} o painel">${iconeRelOc('seta')}</button>
+                        <aside class="fin-painel rel-oc-bandeja" data-painel-rel-oc="${pag}">${bandejaRelOc(pag)}</aside>
+                    </div>
+                </div>
             </section>
         </div>`
 
@@ -150,14 +179,202 @@ async function aposCarregarRelOc(pag) {
         enchimento.innerHTML = `<tr><td colspan="${n}"></td></tr>`
         tabela.appendChild(enchimento)
     }
-    // "+" de expandir todos: do topo do modTab (escondido neste layout) para o título da coluna dos detalhes.
-    const expandir = tabela.closest('.modtab')?.querySelector('.topo-tabela [data-expandir-todos]')
-    const thDetalhes = tabela.querySelector(':scope > thead > tr:first-child > th.tabela-coluna-detalhes')
-    if (expandir && thDetalhes) thDetalhes.appendChild(expandir)
     if (typeof cabecalhoAvancadoTabela === 'function')
         await cabecalhoAvancadoTabela(pag, { prefKey: pag })
-    atualizarBotaoTodosDetalhes(document.getElementById(ctrl.body))
     desenharRodapeRelOc(pag)
+    indicadoresRelOc(pag)
+}
+
+// ---------------------------------------------------------------- bandeja (Excel + indicadores)
+const painelRelOc = { aberto: true, totais: {}, vez: {} }
+const iconeRelOc = nome => typeof iconeFin === 'function' ? iconeFin(nome) : ''
+const MAX_ITENS_IND_REL = 6
+
+function alternarPainelRelOc() {
+    const corpo = document.querySelector('[data-corpo-rel-oc]')
+    if (!corpo) return
+    painelRelOc.aberto = corpo.classList.contains('recolhido')
+    corpo.classList.toggle('recolhido', !painelRelOc.aberto)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(painelRelOc.aberto))
+    if (botao) botao.title = `${painelRelOc.aberto ? 'Recolher' : 'Mostrar'} o painel`
+}
+
+// "Por empresa" só para quem vê mais de uma (o cliente vê só a dele).
+const indicadoresDoRel = rel => (rel.indicadores || []).filter(i => !i.interno || acesso?.permissao !== 'cliente')
+
+function rotuloIndicadorRelOc(ind, valor) {
+    if (valor === 'EM BRANCO') return '<i>em branco</i>'
+    if (ind.prioridade && typeof etiquetaPrioridade === 'function') return etiquetaPrioridade(Number(valor))
+    if (ind.etiqueta && typeof formatacaoTipoCorrecao === 'function') return formatacaoTipoCorrecao(escaparAtributo(valor))
+    return escaparAtributo(valor)
+}
+
+function bandejaRelOc(pag) {
+    const rel = RELATORIOS_OC[pag]
+    const t = painelRelOc.totais[pag]
+    const [um, varios] = rel.unidade
+    const excel = pode(rel.acessoExcel) ? `
+        <div class="rel-ind-secao">Excel</div>
+        <button type="button" class="fin-acao" onclick="excelFiltroRelOc('${pag}')" title="Baixa só o que está filtrado na tabela, escolhendo as colunas">${iconeRelOc('filtro')}<span>Excel do filtro</span></button>
+        <button type="button" class="fin-acao" onclick="${rel.excel}()" title="Baixa o relatório inteiro, sem os filtros da tabela">${iconeRelOc('excel')}<span>Excel completo</span></button>
+        <hr>` : ''
+    const grupos = indicadoresDoRel(rel).map(ind => {
+        const itens = t?.grupos?.[ind.chave]
+        if (!itens?.length || itens.every(([v]) => v === 'EM BRANCO')) return ''
+        const ativo = filtroAtivoRelOc(pag, ind.chave)
+        const mostrar = itens.slice(0, MAX_ITENS_IND_REL)
+        // O filtrado aparece mesmo fora dos primeiros.
+        if (ativo != null && !mostrar.some(([v]) => v === ativo)) {
+            const item = itens.find(([v]) => v === ativo)
+            if (item) mostrar.push(item)
+        }
+        const resto = itens.length - mostrar.length
+        const botoes = mostrar.map(([valor, n]) => {
+            const ligado = ativo === valor
+            const acao = valor === 'EM BRANCO' ? 'disabled'
+                : `onclick="filtrarIndicadorRelOc(this)" data-pag="${pag}" data-chave="${escaparAtributo(ind.chave)}" data-valor="${escaparAtributo(valor)}" data-lista="${ind.lista || ind.separador ? 1 : ''}"`
+            const titulo = valor === 'EM BRANCO' ? '' : ligado ? 'Tirar este filtro' : `Filtrar a tabela por ${escaparAtributo(valor)}`
+            return `<button type="button" class="rel-ind-item${ligado ? ' ativo' : ''}" ${acao} title="${titulo}"><span>${rotuloIndicadorRelOc(ind, valor)}</span><b>${n.toLocaleString('pt-BR')}</b></button>`
+        }).join('')
+        return `<div class="cf-info"><small>${ind.titulo}</small><div class="rel-ind-lista">${botoes}${resto > 0 ? `<small class="rel-ind-resto">+ ${resto} outro(s)</small>` : ''}</div></div>`
+    }).join('')
+    const qtd = t?.total
+    return `
+        ${excel}
+        <div class="fin-painel-cabeca" title="Indicadores com os filtros da tabela">
+            <span class="fin-avatar">#</span>
+            <div class="fin-painel-texto"><b>Indicadores do filtro</b><small>${qtd == null ? 'Calculando…' : `${qtd.toLocaleString('pt-BR')} ${qtd === 1 ? um : varios}`}</small></div>
+        </div>
+        <div class="cf-infos rel-ind-extra">
+            ${rel.soma ? `<div class="cf-info"><small>${rel.soma.titulo}</small><b>${t?.soma == null ? '…' : Number(t.soma).toLocaleString('pt-BR')}</b></div>` : ''}
+            ${grupos}
+        </div>`
+}
+
+// Valor que a bandeja pôs no filtro da coluna (para marcar o item ativo).
+function filtroAtivoRelOc(pag, chave) {
+    const f = controles[pag]?.filtros?.[chave]
+    const regras = f?.regras || []
+    return f?.origem === 'indicador' && regras.length === 1 ? String(regras[0].value) : null
+}
+
+// Contagem do servidor ({ todos, valor: n }) em pares ordenados. Campo-lista (status) vem como JSON
+// '["A","B"]': cada valor conta uma vez por registro.
+// Texto com vários nomes ("Ana, Beto"; separador): cada nome conta uma vez por registro.
+function paresIndicadorRelOc(contagem, { lista, separador } = {}) {
+    const soma = new Map()
+    for (const [chave, n] of Object.entries(contagem || {})) {
+        if (chave === 'todos') continue
+        let valores = [chave]
+        if (lista && chave.startsWith('[')) {
+            try { valores = JSON.parse(chave).map(v => String(v ?? '').trim() || 'EM BRANCO') } catch { }
+            if (!valores.length) valores = ['EM BRANCO']
+        } else if (separador && chave !== 'EM BRANCO') {
+            valores = chave.split(separador).map(v => v.trim()).filter(Boolean)
+            if (!valores.length) valores = ['EM BRANCO']
+        }
+        for (const v of new Set(valores)) soma.set(v, (soma.get(v) || 0) + Number(n || 0))
+    }
+    return [...soma].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+}
+
+async function indicadoresRelOc(pag) {
+    const ctrl = controles[pag]
+    const rel = RELATORIOS_OC[pag]
+    const painel = () => document.querySelector(`[data-painel-rel-oc="${pag}"]`)
+    if (!ctrl || !rel || !painel()) return
+    const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
+    // Troca de página não muda os indicadores: só recalcula quando o filtro muda.
+    const assinatura = JSON.stringify(filtros)
+    if (painelRelOc.totais[pag] && painelRelOc.assinatura?.[pag] === assinatura) return
+    ;(painelRelOc.assinatura ??= {})[pag] = assinatura
+    const vez = painelRelOc.vez[pag] = (painelRelOc.vez[pag] || 0) + 1
+    const total = Number(document.getElementById(`resultados_${pag}`)?.textContent) || 0
+    try {
+        const inds = indicadoresDoRel(rel)
+        const [soma, ...contagens] = await Promise.all([
+            rel.soma ? contarPorCampo({ base: rel.base, path: rel.soma.chave, modo: 'soma', filtros }).catch(() => null) : null,
+            ...inds.map(ind => contarPorCampo({ base: rel.base, path: ind.chave, filtros }).catch(() => null))
+        ])
+        if (vez !== painelRelOc.vez[pag]) return
+        const grupos = {}
+        inds.forEach((ind, i) => { grupos[ind.chave] = paresIndicadorRelOc(contagens[i], ind) })
+        painelRelOc.totais[pag] = { total, soma: soma?.total ?? null, grupos }
+    } catch (err) {
+        console.error('[RELATÓRIO indicadores]', err)
+        painelRelOc.totais[pag] = { total, grupos: {} }
+    }
+    if (painel()) painel().innerHTML = bandejaRelOc(pag)
+}
+
+// Clique num item: a coluna passa a filtrar só ele; de novo no mesmo tira o filtro.
+async function filtrarIndicadorRelOc(botao) {
+    const { pag, chave, valor, lista } = botao.dataset
+    const ctrl = controles[pag]
+    if (!ctrl) return
+    ctrl.filtros ??= {}
+    if (filtroAtivoRelOc(pag, chave) === valor) delete ctrl.filtros[chave]
+    else ctrl.filtros[chave] = { modo: 'OR', origem: 'indicador', regras: [{ op: lista ? 'includes' : '=', value: valor }] }
+    if (ctrl.filtrosMeta) delete ctrl.filtrosMeta[chave]
+    ctrl.pagina = 1
+    await paginacao(pag)
+}
+
+// Valor de uma chave de coluna ("a.b", "a.*.b") num registro, em texto para o Excel.
+function valorChaveRelOc(registro, chave) {
+    let atuais = [registro]
+    for (const parte of String(chave).split('.')) {
+        atuais = atuais.flatMap(v => {
+            if (v == null || typeof v !== 'object') return []
+            if (parte === '*') return Array.isArray(v) ? v : Object.values(v)
+            return [v[parte]]
+        })
+    }
+    const valores = atuais.flat(2).filter(v => v != null && String(v).trim() !== '')
+    return [...new Set(valores.map(v => typeof v === 'object' ? JSON.stringify(v) : String(v)))].join(', ')
+}
+
+// Excel só com o que está filtrado na tabela, com a janela de colunas e layouts (js/excel_layout.js).
+async function excelFiltroRelOc(pag) {
+    const ctrl = controles[pag]
+    const rel = RELATORIOS_OC[pag]
+    if (!ctrl || !rel) return
+    overlayAguarde()
+    try {
+        const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
+        const linhas = []
+        let pagina = 1, paginas = 1
+        do {
+            const r = await pesquisarDB({ base: rel.base, filtros, ...(ctrl.ordenar ? { ordenar: ctrl.ordenar } : {}), pagina, limite: 2000 })
+            linhas.push(...(r?.resultados || []))
+            paginas = Number(r?.paginas) || 1
+            pagina++
+        } while (pagina <= paginas && pagina <= 50)
+        const colunas = Object.entries(rel.colunas).map(([titulo, c]) => ({
+            titulo,
+            largura: c.tipoPesquisa === 'data' ? 14 : 22,
+            centro: c.tipoPesquisa === 'data',
+            valor: d => valorChaveRelOc(d, c.chave)
+        }))
+        const filtrosTexto = typeof descreverFiltrosFin === 'function'
+            ? descreverFiltrosFin(ctrl).replace('nenhum (todas as faturas)', 'nenhum (relatório inteiro)')
+            : ''
+        const [um, varios] = rel.unidade
+        await baixarExcelRelatorioGCS({
+            titulo: rel.titulo,
+            tela: rel.titulo,
+            resumo: `${linhas.length.toLocaleString('pt-BR')} ${linhas.length === 1 ? um : varios}`,
+            filtrosTexto: filtrosTexto ? `Filtros: ${filtrosTexto}` : '',
+            linhas,
+            colunas
+        })
+    } catch (err) {
+        console.error(err)
+        popup({ mensagem: `Falha ao gerar o Excel: ${escaparAtributo(err.message)}` })
+    } finally {
+        removerOverlay()
+    }
 }
 
 function desenharRodapeRelOc(pag) {

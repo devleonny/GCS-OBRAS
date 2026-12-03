@@ -225,3 +225,24 @@
 }
 
 .rel-detalhe-campo > div :is(.and, .fin, .na) { margin: 0 4px 4px 0; }
+
+/* Bandeja da direita dos relatórios (js/relatorio.js, 03/12/2026): Excel no topo e indicadores do filtro;
+   clique num item filtra a coluna dele. Recolhida, ficam só os ícones. */
+.rel-oc-tela .rel-oc-bandeja { width: 250px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.rel-ind-secao { padding: 2px 6px 4px; color: #5b6b62; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.rel-ind-extra { gap: 12px; margin-top: 8px; }
+.rel-ind-lista { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; }
+.rel-ind-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 5px; font: inherit; font-size: 12px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.rel-ind-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-ind-item > span :is(.and, .fin, .na) { display: inline-block; max-width: 100%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.rel-ind-item b { flex: none; font-variant-numeric: tabular-nums; }
+.rel-ind-item:hover:not(:disabled) { background: #e8f1ec; }
+.rel-ind-item.ativo { background: #dcefe2; border-color: #52745c; }
+.rel-ind-item:disabled { cursor: default; color: #8a968f; }
+.rel-ind-resto { padding: 2px 5px; color: #8a968f; font-size: 11px; }
+.fin-corpo.recolhido .rel-ind-extra,
+.fin-corpo.recolhido .rel-ind-secao { display: none; }
+@media (max-width: 800px) {
+    .rel-oc-tela .rel-oc-bandeja { width: 100%; max-height: 70vh; }
+    .fin-corpo.recolhido .rel-ind-extra { display: flex; }
+}

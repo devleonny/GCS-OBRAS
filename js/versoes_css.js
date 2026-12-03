@@ -47,7 +47,7 @@ const VERSOES_CSS = {
     "postit": "0eefedb4",
     "prioridades": "cc234547",
     "rastreio": "31231677",
-    "relatorio": "9fc99329",
+    "relatorio": "63875c4d",
     "relatorio_omie": "e91d89db",
     "relatorios": "06e520d8",
     "rh": "e5988f9d",
