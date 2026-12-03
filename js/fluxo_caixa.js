@@ -80,7 +80,7 @@ async function telaFluxoCaixa() {
             <header class="cx-topo">
                 <div class="cx-topo-titulo">
                     <div>
-                        <h2>Fluxo de Caixa <span class="cx-mais" title="Fluxo de caixa e mais: distribuição dos custos, pessoal por setor e mapa">+</span></h2>
+                        <h2>Fluxo de Caixa</h2>
                         <small>Temos caixa? Tivemos? Vamos ter? E para onde vai o dinheiro. Escolha as empresas e o período.</small>
                     </div>
                     <div class="cx-acoes" data-cx-acoes></div>

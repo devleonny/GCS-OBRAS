@@ -307,7 +307,7 @@ const esquemaBotoes = {
             img: 'dinheiro',
             sub: [
                 { nome: 'Conciliação Bancária', funcao: 'telaConciliacaoFin', acesso: 'financeiro.conciliacao', img: 'conciliacao' },
-                { nome: 'Fluxo de Caixa', mais: true, funcao: 'telaFluxoCaixa', acesso: 'financeiro.fluxo_caixa', img: 'dashboard' },
+                { nome: 'Fluxo de Caixa', funcao: 'telaFluxoCaixa', acesso: 'financeiro.fluxo_caixa', img: 'dashboard' },
                 { nome: 'Faturas a Pagar', funcao: 'telaFaturasPagar', acesso: 'financeiro.faturas_pagar', img: 'pagar' },
                 { nome: 'Faturas a Receber', funcao: 'telaFaturasReceber', acesso: 'financeiro.faturas_receber', img: 'receber' },
                 { nome: 'Controle de Faturamento', funcao: 'abrirControleFaturamento', acesso: 'financeiro.controle_faturamento', svg: 'controle_faturamento' },
