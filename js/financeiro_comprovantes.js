@@ -408,6 +408,8 @@ function celulaComprovanteBaixaFin(b, tituloId) {
 function colunaComprovanteFin(d) {
     if (d.comprovante === 'SIM') return '<span class="fin-comp-tem" title="Todos os pagamentos têm comprovante" aria-label="Com comprovante">✓</span>'
     if (d.comprovante === 'NÃO') return '<span class="fin-comp-falta" title="Pagamento sem comprovante" aria-label="Sem comprovante">✗</span>'
+    // Tarifa, IOF, juros, aplicação, débito automático...: o banco lança e não há comprovante (fora da barra de %).
+    if (d.comprovante === 'BANCO') return `<span class="fin-comp-banco" title="Operação do banco (tarifa, IOF, juros, aplicação, débito automático...): não tem comprovante" aria-label="Operação do banco, sem comprovante">${iconeFin('banco')}</span>`
     return ''
 }
 
@@ -422,7 +424,7 @@ function barraComprovantesFin(feitos, total, titulo) {
         <div class="cc-progresso cc-progresso-comp ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${escFin(titulo)}">
             <b>${pct.toLocaleString('pt-BR')}%</b>
             <div class="cc-progresso-corpo">
-                <small>${iconeFin('anexo')} Comprovantes · ${feitos.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}</small>
+                <small>${iconeFin('anexo')} <span>Comprovantes ·</span> <span>${feitos.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}</span></small>
                 <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>
             </div>
         </div>`
@@ -446,6 +448,6 @@ async function comprovantesFiltroFin(forcar = false) {
     }
     const alvo = document.querySelector('[data-comp-fin]')
     if (alvo) alvo.innerHTML = contagemCompFin
-        ? barraComprovantesFin(contagemCompFin.sim, contagemCompFin.sim + contagemCompFin.nao, 'Das faturas do filtro que já têm pagamento: quantas têm o comprovante em todos os pagamentos')
+        ? barraComprovantesFin(contagemCompFin.sim, contagemCompFin.sim + contagemCompFin.nao, 'Das faturas do filtro que já têm pagamento: quantas têm o comprovante em todos os pagamentos. Operações do banco (tarifa, IOF, juros, aplicação, débito automático...) não contam.')
         : ''
 }

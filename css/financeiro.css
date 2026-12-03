@@ -1406,6 +1406,8 @@
 .fin-comp-opcao small { color: #64748b; }
 .fin-comp-tem { color: var(--fin-verde); font-weight: 700; font-size: 1.15em; }
 .fin-comp-falta { color: #b91c1c; font-weight: 700; font-size: 1.15em; }
+.fin-comp-banco { display: inline-flex; color: #64748b; vertical-align: middle; }
+.fin-comp-banco .fin-icone { width: 16px; height: 16px; }
 .fin-comp-celula { display: inline-flex; gap: 4px; }
 .fin-comp-anexar { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .fin-comp-anexar .fin-icone, .fin-comp-celula .fin-icone { width: 14px; height: 14px; }

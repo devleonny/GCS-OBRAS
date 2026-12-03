@@ -453,6 +453,11 @@ label.cc-item { cursor: pointer; }
 .cc-progresso-comp.cc-progresso-ok b { color: #2f7d47; }
 .cc-progresso-comp.cc-progresso-ok .cc-progresso-barra span { background: #2f7d47; }
 .fin-corpo.recolhido [data-comp-fin] { display: none; }
+/* Painel lateral das Faturas a pagar é estreito: % menor e o texto quebra em vez de cortar ("Comprovantes" / "12 de 40"). */
+[data-comp-fin] .cc-progresso { gap: 8px; margin: 6px 0 2px; padding: 8px; }
+[data-comp-fin] .cc-progresso b { min-width: 0; font-size: 18px; }
+[data-comp-fin] .cc-progresso-corpo small { flex-wrap: wrap; white-space: normal; column-gap: 4px; row-gap: 0; line-height: 1.25; }
+.cc-progresso-corpo small span { white-space: nowrap; }
 .cc-clipe { display: inline-flex; margin-right: 4px; color: #2563eb; vertical-align: middle; }
 .cc-clipe svg { width: 13px; height: 13px; }
 .cc-comp-linha { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 2px 2px; }
