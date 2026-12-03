@@ -135,6 +135,16 @@ function marcarStatusPedido() {
     const aviso = document.getElementById('aviso-promessa')
     if (aviso) aviso.style.display = pendente ? '' : 'none'
 
+    // Aprovado por e-mail (03/12/2026): a aprovação do cliente vai anexada (e-mail, print do WhatsApp ou outra fonte).
+    const dicaAnexo = document.getElementById('dica-anexo-pedido')
+    if (dicaAnexo) {
+        const exigeEmail = /e-?mail/i.test(retorno) && exigeAnexoEmailPedido()
+        dicaAnexo.textContent = exigeEmail
+            ? 'Obrigatório: anexe a aprovação do cliente (e-mail, print do WhatsApp ou outra fonte).'
+            : dicaAnexo.dataset.padrao || ''
+        dicaAnexo.style.color = exigeEmail ? '#b45309' : '#6b7a71'
+    }
+
     // No pedido pendente, mantém visíveis apenas o status e este aviso.
     for (const seletor of ['#departamento', '#pedido', '#valor', '#linha-oc-pedido', '#empresa_pedido', '#limite_faturamento_dia', '#condicao_pedido', '#comentario_status']) {
         const campo = document.querySelector(seletor)
@@ -268,9 +278,9 @@ async function painelAdicionarPedido(id = crypto.randomUUID()) {
         {
             texto: 'OC do cliente (anexo)',
             elemento: `
-            <div id="linha-oc-pedido" style="${vertical}; gap: 2px; width: 100%;" data-era-promessa="${eraPromessa ? 'S' : 'N'}" data-tem-anexo="${temAnexo ? 'S' : 'N'}">
+            <div id="linha-oc-pedido" style="${vertical}; gap: 2px; width: 100%;" data-era-promessa="${eraPromessa ? 'S' : 'N'}" data-tem-anexo="${temAnexo ? 'S' : 'N'}" data-era-email="${marcada === 'Aprovado por E-mail' ? 'S' : 'N'}">
                 ${zonaAnexosHtml({ id: 'oc_pedido', name: 'oc_pedido', existentes: null, dica: 'PDF, imagens… pode mandar vários de uma vez' })}
-                <small style="color: #6b7a71;">${temAnexo ? 'Este pedido já tem anexo. Envie outro só se quiser acrescentar.' : eraPromessa ? 'Obrigatório para completar o pedido pendente.' : 'Opcional.'}</small>
+                <small id="dica-anexo-pedido" style="color: #6b7a71;" data-padrao="${temAnexo ? 'Este pedido já tem anexo. Envie outro só se quiser acrescentar.' : eraPromessa ? 'Obrigatório para completar o pedido pendente.' : 'Opcional.'}">${temAnexo ? 'Este pedido já tem anexo. Envie outro só se quiser acrescentar.' : eraPromessa ? 'Obrigatório para completar o pedido pendente.' : 'Opcional.'}</small>
             </div>`
         },
         {
@@ -342,6 +352,13 @@ function toggleCondicaoPedido(evento, caixa) {
     if (area) area.style.display = lerToggle(caixa, 'condicaoPedidoAtiva') === 'S' ? 'block' : 'none'
 }
 
+// O formulário aberto exige a aprovação anexada no "Aprovado por E-mail"? Não, se o pedido já tem anexo ou se já
+// estava salvo como "por e-mail" (os antigos ficam como estão; só os próximos são barrados).
+function exigeAnexoEmailPedido() {
+    const linha = document.getElementById('linha-oc-pedido')
+    return !!linha && linha.dataset.temAnexo !== 'S' && linha.dataset.eraEmail !== 'S'
+}
+
 async function salvarPedido(id) {
 
     try {
@@ -378,6 +395,11 @@ async function salvarPedido(id) {
         const comNumero = !ehPromessaPedido(pedido.value, valor.value) && !/e-?mail/i.test(pedido.value)
         if (comNumero && linhaOc?.dataset.eraPromessa === 'S' && linhaOc?.dataset.temAnexo !== 'S' && !arquivosOc?.files?.length)
             return popup({ mensagem: 'Anexe a OC (pedido de compra) do cliente para completar o pedido pendente.' })
+
+        // Aprovado por e-mail (03/12/2026): sem a aprovação anexada não salva. Vale para os novos e para quem passa a
+        // ser "por e-mail"; os que já eram "por e-mail" sem anexo continuam editáveis como estão.
+        if (/e-?mail/i.test(pedido.value) && exigeAnexoEmailPedido() && !arquivosOc?.files?.length)
+            return popup({ mensagem: 'Pedido aprovado por e-mail precisa da aprovação anexada: o e-mail do cliente, o print do WhatsApp ou outra fonte em que ele aprova.' })
 
         // Uma OC = um pedido (17/11/2026): a mesma OC não entra duas vezes no orçamento (antes era lançada uma vez
         // por tipo). Venda e serviço da mesma OC saem como rodadas do mesmo pedido.
