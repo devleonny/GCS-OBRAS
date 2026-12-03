@@ -121,8 +121,8 @@ function desenharComprovantesFin() {
 function descreverCandidatoFin(o) {
     const nome = o.nome || '(sem nome)'
     return o.acao === 'ANEXAR'
-        ? `Anexar ${o.baixas?.length > 1 ? `aos ${o.baixas.length} pagamentos` : 'ao pagamento'} de ${dataFin(o.data)} · ${nome} · ${dinheiroTexto(o.total)} · ${o.app}`
-        : `Pagar · ${nome} · vence ${dataFin(o.vencimento)} · ${dinheiroTexto(o.saldo)} · ${o.app}${o.parcela_texto && o.parcela_texto !== '1/1' ? ` · ${o.parcela_texto}` : ''}`
+        ? `${dinheiroTexto(o.total)} · Anexar ${o.baixas?.length > 1 ? `aos ${o.baixas.length} pagamentos` : 'ao pagamento'} de ${dataFin(o.data)} · ${nome} · ${o.app}`
+        : `${dinheiroTexto(o.saldo)} · Pagar · ${nome} · vence ${dataFin(o.vencimento)} · ${o.app}${o.parcela_texto && o.parcela_texto !== '1/1' ? ` · ${o.parcela_texto}` : ''}`
 }
 
 function linhaComprovanteFin(p, i) {
