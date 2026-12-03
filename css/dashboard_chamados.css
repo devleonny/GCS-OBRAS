@@ -71,6 +71,9 @@
     color: var(--dash-tinta-2);
 }
 
+
+/* Seletor de empresa escondido para o cliente (hidden no js/dashboard_chamados.js): o display acima vencia o hidden. */
+.dash-filtro[hidden] { display: none; }
 .dash-filtro select,
 .dash-filtro input {
     padding: 6px 8px;
