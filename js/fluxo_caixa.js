@@ -210,6 +210,7 @@ function desenharFluxoCaixa() {
     const meses = mesesCx(d)
     const semanas = semanasCx(d)
     const semSaldo = !d.tem_saldo
+    const doze = dozeMesesCx(d)
 
     corpo.innerHTML = `
         ${avisosCx(d)}
@@ -258,6 +259,12 @@ function desenharFluxoCaixa() {
             </div>
             <div class="cx-grafico cx-grafico-alto"><canvas data-cx-saldo aria-label="Saldo diário no período" role="img"></canvas></div>
         </section>
+
+        ${doze.length ? `
+        <section class="cx-bloco">
+            <div class="cx-bloco-topo"><h3>Entradas e saídas: últimos 12 meses</h3><small>O que entrou e saiu de verdade, mês a mês (não muda com o período escolhido). ${escFin(mesCx(d.hoje.slice(0, 7)))} em cor clara: mês em andamento, só até hoje. Sem transferências entre contas nem mútuo entre as empresas. Clique numa barra para abrir o mês.</small></div>
+            <div class="cx-grafico"><canvas data-cx-doze aria-label="Entradas e saídas dos últimos 12 meses" role="img"></canvas></div>
+        </section>` : ''}
 
         ${meses.length > 1 || estadoCx.modo === 'PERIODO' ? `
         <section class="cx-bloco">
@@ -366,9 +373,68 @@ function desenharFluxoCaixa() {
         </section>`
 
     estadoCx.graficos.forEach(g => g?.destroy())
-    estadoCx.graficos = [graficoSaldoCx(d), ...graficosInvestimentosCx(d)]
+    estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze), ...graficosInvestimentosCx(d)]
     carregarEntreEmpresasCx()
     carregarDistribuicaoCx()
+}
+
+// ---------------- últimos 12 meses (03/12/2026): entradas × saídas realizadas, do servidor (d.mensal: baixas fora
+// do extrato + linhas do extrato, sem transferências). 11 meses fechados + o atual (parcial, em cor clara).
+function dozeMesesCx(d) {
+    const atual = d.hoje.slice(0, 7), desde = somarMesesCx(atual, -11)
+    const porMes = new Map((d.mensal || []).map(m => [m.mes, m]))
+    const lista = []
+    for (let mes = desde; mes <= atual; mes = somarMesesCx(mes, 1)) {
+        const m = porMes.get(mes)
+        lista.push({ mes, entradas: m?.entradas || 0, saidas: m?.saidas || 0, atual: mes === atual })
+    }
+    return lista.some(m => m.entradas || m.saidas) ? lista : []
+}
+
+function graficoDozeMesesCx(lista) {
+    const canvas = document.querySelector('[data-cx-doze]')
+    if (!canvas || typeof Chart === 'undefined' || !lista.length) return null
+    const barra = { borderRadius: 4, borderSkipped: 'bottom', borderWidth: 0, maxBarThickness: 28, categoryPercentage: 0.72, barPercentage: 0.92 }
+    const cor = (forte, clara) => lista.map(m => m.atual ? clara : forte)
+    return new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels: lista.map(m => mesCx(m.mes) + (m.atual ? '*' : '')),
+            datasets: [
+                { ...barra, label: 'Entradas', data: lista.map(m => m.entradas), backgroundColor: cor(CORES_CX.entrada, CORES_CX.entradaClara) },
+                { ...barra, label: 'Saídas', data: lista.map(m => m.saidas), backgroundColor: cor(CORES_CX.saida, CORES_CX.saidaClara) }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { mode: 'index', intersect: false },
+            onClick: (_, itens) => {
+                const m = lista[itens[0]?.index]
+                if (!m) return
+                estadoCx.modo = 'MES'; estadoCx.mes = m.mes; desenharFiltrosCx(); carregarFluxoCaixa()
+            },
+            onHover: (e, itens) => { e.native.target.style.cursor = itens.length ? 'pointer' : 'default' },
+            plugins: {
+                legend: { position: 'bottom', labels: { color: CORES_CX.texto, boxWidth: 12, boxHeight: 12 } },
+                tooltip: {
+                    callbacks: {
+                        title: itens => { const m = lista[itens[0].dataIndex]; return m ? `${mesLongoCx(m.mes)}${m.atual ? ' (até hoje)' : ''}` : '' },
+                        label: c => `${c.dataset.label}: ${dinheiroTexto(c.raw)}`,
+                        afterBody: itens => {
+                            const m = lista[itens[0].dataIndex]
+                            if (!m) return ''
+                            const res = m.entradas - m.saidas
+                            return [`${res >= 0 ? 'Sobrou' : 'Faltou'}: ${dinheiroTexto(Math.abs(res))}`]
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: CORES_CX.texto, maxRotation: 0, autoSkip: false } },
+                y: { border: { display: false }, beginAtZero: true, grid: { color: CORES_CX.grade }, ticks: { color: CORES_CX.texto, callback: v => curtoCx(v) } }
+            }
+        }
+    })
 }
 
 // ---------------- investimentos (26/11/2026; gcs migrations/financeiro-aplicacoes.sql, financeiro_fluxo.js → investimentos)
