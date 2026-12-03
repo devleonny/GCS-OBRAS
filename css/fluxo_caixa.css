@@ -406,3 +406,39 @@ li.cx-leitura-ok { color: var(--cx-tinta-2); }
 .cx-alm-faixas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .cx-alm-faixas label { display: inline-flex; align-items: center; gap: 4px; }
 .cx-alm-num { width: 84px; }
+
+/* Abas Fluxo de caixa × Análises (03/12/2026) */
+.cx-abas { display: flex; gap: 4px; border-bottom: 1px solid #d9e0db; margin: 4px 0 10px; flex-wrap: wrap; }
+.cx-abas button { margin: 0; border: 0; border-bottom: 3px solid transparent; background: none; padding: 8px 14px; font-size: 14px; color: var(--cx-tinta-2); cursor: pointer; border-radius: 0; }
+.cx-abas button small { font-size: 11.5px; color: var(--cx-tinta-2); margin-left: 4px; }
+.cx-abas button.ativo { color: #356443; border-bottom-color: #356443; font-weight: 600; }
+
+/* Demonstração do fluxo de caixa (03/12/2026) */
+.cx-dfc-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.cx-dfc-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cx-dfc-rolagem { max-height: 75vh; overflow: auto; }
+.cx-dfc-tabela { font-size: 12.5px; border-collapse: separate; border-spacing: 0; }
+.cx-dfc-tabela th, .cx-dfc-tabela td { padding: 4px 10px; white-space: nowrap; }
+.cx-dfc-tabela thead th { position: sticky; top: 0; z-index: 2; background: #f4f6f4; vertical-align: bottom; }
+.cx-dfc-tabela thead th small { display: block; font-size: 10.5px; font-weight: 400; color: var(--cx-tinta-2); }
+.cx-dfc-tabela thead th.cx-dfc-atual { background: #e8f0ea; }
+.cx-dfc-tabela thead th.cx-dfc-futuro { background: #f1eefb; }
+.cx-dfc-tabela tbody th { text-align: left; font-weight: 400; position: sticky; left: 0; background: #fff; z-index: 1; min-width: 260px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.cx-dfc-tabela thead th:first-child { left: 0; z-index: 3; text-align: left; }
+.cx-dfc-mes { border: 0; background: none; padding: 0; margin: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-decoration: underline dotted; }
+.cx-dfc-total { background: #f7f8f7; font-weight: 600; }
+.cx-dfc-zero { color: #b5b8b5; }
+.cx-dfc-prev { display: block; font-size: 10.5px; color: var(--cx-tinta-2); font-weight: 400; }
+.cx-dfc-saldo th, .cx-dfc-saldo td { background: #eef3ef !important; font-weight: 700; border-top: 1px solid #c9d4cd; border-bottom: 1px solid #c9d4cd; }
+.cx-dfc-grupo th, .cx-dfc-grupo td { font-weight: 700; border-top: 1px solid #d9e0db; background: #fafbfa; }
+.cx-dfc-grupo th { background: #fafbfa; }
+.cx-dfc-sub { cursor: pointer; }
+.cx-dfc-sub:hover th, .cx-dfc-sub:hover td { background: #f3f7f4; }
+.cx-dfc-sub th { padding-left: 16px !important; }
+.cx-dfc-seta { display: inline-block; width: 12px; color: var(--cx-tinta-2); }
+.cx-dfc-cat th { padding-left: 34px !important; color: var(--cx-tinta-2); }
+.cx-dfc-cat td { color: var(--cx-tinta-2); }
+.cx-dfc-conciliar th, .cx-dfc-conciliar td { color: #9a5b00; background: #fff8ec; }
+.cx-dfc-resultado th, .cx-dfc-resultado td { font-weight: 700; border-top: 2px solid #c9d4cd; }
+.cx-dfc-prov th, .cx-dfc-prov td { color: #6250d6; }
+.cx-dfc-dif th, .cx-dfc-dif td { font-style: italic; }

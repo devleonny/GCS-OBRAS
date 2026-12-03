@@ -21,7 +21,7 @@ const CORES_CX = {
     positivo: 'rgba(31, 122, 58, 0.12)', negativo: 'rgba(198, 40, 40, 0.20)',
     texto: '#52514e', grade: '#ecebe7', zero: '#52514e'
 }
-const estadoCx = { apps: null, modo: 'MES', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [] }
+const estadoCx = { apps: null, modo: 'PERIODO', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [], aba: 'FLUXO', dfcModo: 'REAL', dfcAbertos: new Set() }
 const MESES_CX = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS_CX = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const ROTULO_ATRASO_CX = { NAO: 'Não entram', 30: 'Só os de até 30 dias', TODOS: 'Todos' }
@@ -72,7 +72,7 @@ async function telaFluxoCaixa() {
     try { op = await carregarOpcoesFin() } catch { }
     const hoje = hojeCx()
     if (!estadoCx.mes) estadoCx.mes = hoje.slice(0, 7)
-    if (!estadoCx.de) estadoCx.de = `${somarMesesCx(hoje.slice(0, 7), -2)}-01`
+    if (!estadoCx.de) estadoCx.de = `${somarMesesCx(hoje.slice(0, 7), -5)}-01`
     if (!estadoCx.ate) estadoCx.ate = fimDoMesCx(somarMesesCx(hoje.slice(0, 7), 2))
     estadoCx.empresas = (op.empresas || []).filter(e => e.tipo !== 'SOCIO').map(e => e.app).sort()
     tela.innerHTML = `
@@ -128,6 +128,7 @@ function desenharFiltrosCx() {
                         <label>até <input type="date" value="${escFin(estadoCx.ate)}" onchange="if (this.value) { estadoCx.ate = this.value; desenharFiltrosCx(); carregarFluxoCaixa() }"></label>
                     </div>
                     <div class="cx-atalhos">
+                        ${atalho('6 meses + 2 à frente', `${somarMesesCx(mesAtual, -5)}-01`, fimDoMesCx(somarMesesCx(mesAtual, 2)))}
                         ${atalho('Últimos 3 meses', `${somarMesesCx(mesAtual, -3)}-01`, hoje)}
                         ${atalho('Próximos 3 meses', hoje, fimDoMesCx(somarMesesCx(mesAtual, 2)))}
                         ${atalho('3 antes e 3 depois', `${somarMesesCx(mesAtual, -2)}-01`, fimDoMesCx(somarMesesCx(mesAtual, 2)))}
@@ -211,10 +212,16 @@ function desenharFluxoCaixa() {
     const semanas = semanasCx(d)
     const semSaldo = !d.tem_saldo
     const doze = dozeMesesCx(d)
+    const analises = estadoCx.aba === 'ANALISES'
 
     corpo.innerHTML = `
         ${avisosCx(d)}
         <div class="cx-faixa-periodo"><b>${escFin(nomePeriodo)}</b> · ${escFin(quem)}</div>
+        <div class="cx-abas" role="tablist" aria-label="Partes do painel">
+            <button type="button" role="tab" aria-selected="${!analises}" class="${analises ? '' : 'ativo'}" onclick="abaCx('FLUXO')">Fluxo de caixa</button>
+            <button type="button" role="tab" aria-selected="${analises}" class="${analises ? 'ativo' : ''}" onclick="abaCx('ANALISES')">Análises <small>investimentos, entre empresas, distribuição dos custos</small></button>
+        </div>
+        ${analises ? htmlAnalisesCx(d, semSaldo) : `
         ${secaoCx('Caixa', 'Temos, tivemos e teremos dinheiro em conta?')}
         ${leituraCaixaCx(d, r)}
         <section class="cx-respostas" aria-label="Respostas rápidas">
@@ -248,9 +255,10 @@ function desenharFluxoCaixa() {
             })}
         </section>
 
-        ${blocoInvestimentosCx(d, semSaldo)}
+        ${secaoCx('Demonstração do fluxo de caixa', 'Mês a mês, por categoria: de onde veio e para onde foi o dinheiro em conta.')}
+        ${blocoDfcCx(d)}
 
-        ${secaoCx('Saldo e movimento', 'Dia a dia, mês a mês e semana a semana no período escolhido.')}
+        ${secaoCx('Saldo e movimento', 'Dia a dia e semana a semana no período escolhido.')}
         ${leituraSaldoCx(d, r, meses)}
         <section class="cx-bloco">
             <div class="cx-bloco-topo">
@@ -266,24 +274,11 @@ function desenharFluxoCaixa() {
             <div class="cx-grafico"><canvas data-cx-doze aria-label="Entradas e saídas dos últimos 12 meses" role="img"></canvas></div>
         </section>` : ''}
 
-        ${meses.length > 1 || estadoCx.modo === 'PERIODO' ? `
-        <section class="cx-bloco">
-            <div class="cx-bloco-topo"><h3>Mês a mês</h3><small>Clique num mês para abrir só ele. Entrou/saiu não contam transferências entre contas, resgates e aplicações nem mútuo entre as empresas: por isso o saldo pode variar diferente do resultado.</small></div>
-            ${tabelaMesesCx(meses, k.reserva)}
-        </section>` : ''}
-
         ${semanas.length ? `
         <section class="cx-bloco">
             <div class="cx-bloco-topo"><h3>Semana a semana</h3><small>De segunda a domingo, dentro do período (até uns 2 meses).</small></div>
             ${tabelaSemanasCx(semanas, k.reserva)}
         </section>` : ''}
-
-        ${secaoCx('Entre empresas', 'Uma empresa do grupo bancando a outra.')}
-        <div data-cx-leitura-entre></div>
-        <section class="cx-bloco" data-cx-entre>
-            <div class="cx-bloco-topo"><h3>Quem bancou quem</h3><small>Dinheiro de uma empresa usado pela outra: conta paga pela conta da outra, recebimento que caiu na conta da outra e transferências entre elas (pelo extrato). Clique numa linha para ver um por um.</small></div>
-            <div data-cx-entre-corpo><div class="cx-carregando">Calculando…</div></div>
-        </section>
 
         ${secaoCx('Daqui para frente', 'Sempre a partir de hoje: quanto dá para gastar, o que vence e o que está atrasado.')}
         ${leituraFrenteCx(d)}
@@ -316,6 +311,7 @@ function desenharFluxoCaixa() {
                 ${miniCx('A receber em atraso', dinheiro(d.atrasados.RECEBER.valor), `${d.atrasados.RECEBER.n} faturas · ${d.atrasados.RECEBER.incluido ? `${dinheiro(d.atrasados.RECEBER.incluido)} contados hoje` : 'fora do saldo previsto'}`, d.atrasados.RECEBER.valor > 0)}
                 ${miniCx('A pagar em atraso', dinheiro(d.atrasados.PAGAR.valor), `${d.atrasados.PAGAR.n} faturas · ${dinheiro(d.atrasados.PAGAR.incluido)} contados hoje`, d.atrasados.PAGAR.valor > 0)}
                 ${miniCx('Reembolsos esperando aprovação', dinheiro(d.reembolsos_pendentes), 'Já entram no saldo lançado')}
+                ${d.dfc?.a_faturar ? miniCx('Pedidos de clientes a faturar', dinheiro(d.dfc.a_faturar.valor), `${d.dfc.a_faturar.n} orçamentos com pedido e saldo sem nota. Fora do saldo: ainda não têm data de recebimento.`) : ''}
             </div>
         </section>
 
@@ -348,11 +344,6 @@ function desenharFluxoCaixa() {
             </details>
         </section>
 
-        <div data-cx-distribuicao>
-            ${secaoCx('Distribuição dos custos', 'Faturas a pagar do período, pagas e em aberto, pelo vencimento, mais os reembolsos pedidos.')}
-            <div class="cx-carregando">Calculando a distribuição…</div>
-        </div>
-
         ${secaoCx('Ajuda')}
         <section class="cx-bloco cx-explica">
             <details>
@@ -360,6 +351,11 @@ function desenharFluxoCaixa() {
                 <ul>
                     <li><b>Empresas</b>: marque uma ou várias. Todas marcadas = o grupo inteiro: os empréstimos (mútuo) e transferências entre as empresas mexem no saldo de cada uma, mas não contam como entrada nem saída.</li>
                     <li><b>Período</b>: um mês (setas ‹ ›) ou de/até livre. Pode ser só passado, só futuro ou os dois. O bloco <b>Daqui para frente</b> é sempre a partir de hoje.</li>
+                    <li><b>Demonstração do fluxo de caixa</b>: cada linha é uma categoria, cada coluna um mês. Meses que já passaram = o que aconteceu no banco (cada linha do extrato vai para a categoria da fatura casada com ela); mês atual = o que já aconteceu + o que ainda vence até o fim do mês; meses à frente = o que está lançado. Os três blocos seguem a divisão usual: <b>Operacional</b> (a operação do dia a dia), <b>Investimento</b> (compra e venda de ativos, rendimentos) e <b>Financiamento</b> (empréstimos, financiamentos e sócios).</li>
+                    <li><b>A conciliar</b>: linhas do extrato ainda sem fatura casada na Conciliação bancária. Não dá para saber a categoria delas: conforme a conciliação avança, essa linha some e o valor vai para a categoria certa.</li>
+                    <li><b>Previsto × realizado</b>: o previsto de cada mês é a soma das faturas com previsão naquele mês (pagas ou não), ou seja, o que estava programado. Linha do extrato ainda a conciliar não entra em categoria nenhuma, então o realizado das categorias fica menor enquanto a conciliação não termina.</li>
+                    <li><b>Entre contas, empresas e aplicações</b>: transferências entre contas, mútuo entre as empresas e dinheiro que foi para ou voltou de aplicação. No grupo todo os mútuos se anulam; numa empresa só, mostram quanto ela emprestou ou tomou.</li>
+                    <li><b>Diferença</b>: o que mexeu no saldo e não está nas linhas, quase sempre baixas em contas sem extrato e sem saldo conferido (que ficam fora do saldo).</li>
                     <li><b>O que já aconteceu vem do banco</b>: nas contas com extrato importado na Conciliação bancária, o saldo é o do banco e as entradas e saídas são as linhas do extrato.${d.extrato_desde ? ` Há extrato desde ${diaAnoCx(d.extrato_desde)}; antes disso o saldo é estimado pelas baixas do GCS.` : ''}</li>
                     <li><b>Contas sem extrato</b>: entram pelo saldo conferido à mão (botão Conferir saldos) mais as baixas do GCS. Sem conferência ficam fora para não distorcer.</li>
                     <li><b>O que vem pela frente vem do GCS</b>: tudo que está nas faturas a pagar e a receber, no dia da previsão (o vencimento ou, se não for dia útil, o próximo dia útil), mais os reembolsos pedidos que esperam aprovação. Fatura em aberto que já aparece no extrato com o mesmo valor fica fora, para não contar duas vezes.</li>
@@ -370,12 +366,36 @@ function desenharFluxoCaixa() {
                     <li><b>Trava</b>: com a trava ligada ou automática sem folga, o servidor recusa novos pedidos em Reembolsos → Solicitar Pagamento (menos para quem estiver liberado na Central de acessos).</li>
                 </ul>
             </details>
-        </section>`
+        </section>`}`
 
     estadoCx.graficos.forEach(g => g?.destroy())
-    estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze), ...graficosInvestimentosCx(d)]
-    carregarEntreEmpresasCx()
-    carregarDistribuicaoCx()
+    if (analises) {
+        estadoCx.graficos = graficosInvestimentosCx(d)
+        carregarEntreEmpresasCx()
+        carregarDistribuicaoCx()
+    } else estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze)]
+}
+
+// Abas (03/12/2026): o fluxo de caixa em si × análises que não são caixa (investimentos, entre empresas, distribuição).
+function abaCx(aba) {
+    if (estadoCx.aba === aba) return
+    estadoCx.aba = aba
+    desenharFluxoCaixa()
+}
+
+function htmlAnalisesCx(d, semSaldo) {
+    return `
+        ${blocoInvestimentosCx(d, semSaldo) || ''}
+        ${secaoCx('Entre empresas', 'Uma empresa do grupo bancando a outra.')}
+        <div data-cx-leitura-entre></div>
+        <section class="cx-bloco" data-cx-entre>
+            <div class="cx-bloco-topo"><h3>Quem bancou quem</h3><small>Dinheiro de uma empresa usado pela outra: conta paga pela conta da outra, recebimento que caiu na conta da outra e transferências entre elas (pelo extrato). Clique numa linha para ver um por um.</small></div>
+            <div data-cx-entre-corpo><div class="cx-carregando">Calculando…</div></div>
+        </section>
+        <div data-cx-distribuicao>
+            ${secaoCx('Distribuição dos custos', 'Faturas a pagar do período, pagas e em aberto, pelo vencimento, mais os reembolsos pedidos.')}
+            <div class="cx-carregando">Calculando a distribuição…</div>
+        </div>`
 }
 
 // ---------------- últimos 12 meses (03/12/2026): entradas × saídas realizadas, do servidor (d.mensal: baixas fora
@@ -918,14 +938,239 @@ function linhaGrupoCx(g, rotulo, reserva, clique = '') {
 const cabecaGruposCx = primeira => `<thead><tr><th>${primeira}</th><th class="fis-num">Entrou</th><th class="fis-num">Saiu</th><th class="fis-num">Resultado</th>
     <th class="fis-num">Saldo no fim</th><th class="fis-num">Menor saldo</th><th>Situação</th></tr></thead>`
 
-function tabelaMesesCx(meses, reserva) {
+// ---------------- Demonstração do fluxo de caixa (03/12/2026; gcs financeiro_fluxo.js → dfcMensal)
+// Categorias × meses. Passado = realizado (extrato + baixas fora do extrato); mês atual = realizado + o que ainda vence;
+// à frente = lançado (faturas em aberto + reembolsos pedidos). "Previsto × realizado" põe embaixo de cada valor o que
+// estava programado (faturas com previsão no mês). Saldos = caixa em conta (sem investimentos), da série diária.
+const GRUPOS_DFC_CX = [
+    ['OPE', 'Operacional', 'Receitas e despesas da operação do dia a dia.'],
+    ['INV', 'Investimento', 'Compra e venda de ativos (veículos, equipamentos, imóvel) e rendimento das aplicações.'],
+    ['FIN', 'Financiamento', 'Empréstimos tomados e pagos, financiamentos e sócios.']
+]
+// O mesmo grupo de 2 níveis cai em blocos diferentes (2.10: cartão no operacional, imóvel no investimento,
+// financiamento e sócios no financiamento): nome pelo bloco.
+const NOMES_SUB_DFC_CX = {
+    'OPE|2.10': 'Fatura do cartão de crédito', 'INV|2.10': 'Imóvel', 'FIN|2.10': 'Financiamentos e sócios',
+    'FIN|2.05': 'Empréstimos pagos', 'INV|1.02': 'Rendimentos de aplicações', 'INV|1.04': 'Venda de ativos e participações',
+    'FIN|1.04': 'Empréstimos tomados e capital', 'INV|2.07': 'Compra de ativos'
+}
+const numDfcCx = v => {
+    const n = Math.round(Number(v) || 0)
+    if (!n) return '<span class="cx-dfc-zero">–</span>'
+    return `<span class="${n < 0 ? 'cx-neg' : ''}">${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('pt-BR')}</span>`
+}
+
+function modeloDfcCx(d) {
+    const x = d.dfc
+    if (!x?.meses?.length) return null
+    const hoje = d.hoje, mesAtual = hoje.slice(0, 7)
+    const meses = x.meses
+    const tempo = m => m < mesAtual ? 'passado' : m === mesAtual ? 'atual' : 'futuro'
+    // Uma folha por categoria: { real/prev por mês }. "Valor" do mês = real (passado), real + lançado (atual), lançado (futuro).
+    const folhas = new Map()
+    const folha = (chave, base) => {
+        if (!folhas.has(chave)) folhas.set(chave, { ...base, chave, val: {}, prev: {} })
+        return folhas.get(chave)
+    }
+    const somar = (alvo, campo, mes, v) => { alvo[campo][mes] = (alvo[campo][mes] || 0) + v }
+    const daCategoria = cat => {
+        const c = cat ? x.categorias[cat] : null
+        if (!c) return folha('sem', { dfc: 'OPE', g2: 'sem', codigo: '', nome: 'Sem categoria' })
+        return folha(`c${cat}`, { dfc: c.dfc, g2: c.g2, codigo: c.codigo, nome: c.nome })
+    }
+    for (const r of x.real) if (tempo(r.mes) !== 'futuro') somar(daCategoria(r.cat), 'val', r.mes, r.valor)
+    for (const r of [...x.lancado, ...x.reembolsos]) if (tempo(r.mes) !== 'passado') somar(daCategoria(r.cat), 'val', r.mes, r.valor)
+    for (const r of x.previsto) somar(daCategoria(r.cat), 'prev', r.mes, r.valor)
+    for (const [mes, v] of Object.entries(x.pelo_nome || {})) somar(folha('pelo_nome', { dfc: 'ENTRE', g2: 'nome', codigo: '', nome: 'Transferências pelo nome no extrato (sem fatura)' }), 'val', mes, v)
+
+    // Saldos do mês (caixa em conta): fim = último dia do mês na série (até ontem o real; de hoje em diante o lançado).
+    const serie = d.serie
+    const contaDia = (s, campo) => {
+        if (!s) return null
+        const v = campo === 'previsao' ? (s.dia < hoje ? s.saldo : s.saldo_previsao) : saldoDiaCx(s, hoje)
+        return v === null || v === undefined ? null : v - (s.investido || 0)
+    }
+    const saldos = {}
+    let ini = contaDia(d.antes), iniPrev = ini
+    for (const m of meses) {
+        const dias = serie.filter(s => s.dia.startsWith(m))
+        const ult = dias[dias.length - 1]
+        const fim = contaDia(ult), fimPrev = contaDia(ult, 'previsao')
+        saldos[m] = { ini, fim, iniPrev, fimPrev, investido: ult?.investido ?? null }
+        ini = fim; iniPrev = fimPrev
+    }
+    // Linhas especiais: a conciliar (passado/atual), previsões pela média (atual/futuro).
+    const conciliar = { E: {}, S: {} }
+    for (const r of x.nao_conciliado) conciliar[r.entrada ? 'E' : 'S'][r.mes] = (conciliar[r.entrada ? 'E' : 'S'][r.mes] || 0) + r.valor
+    const provaveis = new Map()
+    for (const p of x.provaveis) {
+        const k = `${p.tipo}|${p.categoria}`
+        if (!provaveis.has(k)) provaveis.set(k, { nome: `${p.tipo === 'RECEBER' ? 'Entrada' : 'Saída'}: ${p.categoria}`, val: {} })
+        const f = provaveis.get(k)
+        f.val[p.mes] = (f.val[p.mes] || 0) + p.valor
+    }
+    return { meses, tempo, folhas: [...folhas.values()], saldos, conciliar, provaveis: [...provaveis.values()], grupos: x.grupos, mesAtual }
+}
+
+function blocoDfcCx(d) {
+    const md = modeloDfcCx(d)
+    if (!md) return '<section class="cx-bloco"><div class="fis-vazio">Sem dados para a demonstração no período.</div></section>'
+    const comparar = estadoCx.dfcModo === 'COMPARAR'
+    const { meses, tempo, saldos } = md
+    const soma = (lista, campo, m) => lista.reduce((a, f) => a + (f[campo][m] || 0), 0)
+    const total = (lista, campo) => meses.reduce((a, m) => a + soma(lista, campo, m), 0)
+    const pct = (v, p) => p && Math.abs(p) >= 1 ? Math.round(v / p * 100) : null
+    // Célula: valor; no modo comparar, embaixo o previsto e quanto do previsto aconteceu.
+    const celula = (lista, m, { prev = true } = {}) => {
+        const v = soma(lista, 'val', m)
+        if (!comparar || !prev) return `<td class="fis-num">${numDfcCx(v)}</td>`
+        const p = soma(lista, 'prev', m)
+        const q = pct(v, p)
+        return `<td class="fis-num">${numDfcCx(v)}${p ? `<small class="cx-dfc-prev" title="Previsto: faturas com previsão no mês">prev ${numDfcCx(p)}${q !== null ? ` · ${q}%` : ''}</small>` : ''}</td>`
+    }
+    const celTotal = (lista, { prev = true } = {}) => {
+        const v = total(lista, 'val')
+        if (!comparar || !prev) return `<td class="fis-num cx-dfc-total">${numDfcCx(v)}</td>`
+        const p = total(lista, 'prev'), q = pct(v, p)
+        return `<td class="fis-num cx-dfc-total">${numDfcCx(v)}${p ? `<small class="cx-dfc-prev">prev ${numDfcCx(p)}${q !== null ? ` · ${q}%` : ''}</small>` : ''}</td>`
+    }
+    const linhaValores = (rotulo, porMes, classe = '', totalV = null, titulo = '') => `
+        <tr class="${classe}"><th scope="row" ${titulo ? `title="${escFin(titulo)}"` : ''}>${rotulo}</th>
+            ${meses.map(m => `<td class="fis-num">${porMes[m] === null || porMes[m] === undefined ? '<span class="cx-dfc-zero">–</span>' : numDfcCx(porMes[m])}</td>`).join('')}
+            <td class="fis-num cx-dfc-total">${totalV === null ? '' : numDfcCx(totalV)}</td></tr>`
+
+    const corpo = []
+    corpo.push(linhaValores('Saldo inicial em conta', Object.fromEntries(meses.map(m => [m, saldos[m].ini])), 'cx-dfc-saldo', saldos[meses[0]].ini))
+    const fluxos = []
+    for (const [chave, nome, explica] of GRUPOS_DFC_CX) {
+        const doGrupo = md.folhas.filter(f => f.dfc === chave)
+        if (!doGrupo.length) continue
+        fluxos.push(...doGrupo)
+        corpo.push(`<tr class="cx-dfc-grupo"><th scope="row" title="${escFin(explica)}">${nome}</th>${meses.map(m => celula(doGrupo, m)).join('')}${celTotal(doGrupo)}</tr>`)
+        // Subgrupos (2.03 Despesas com Pessoal...): entradas (1.x) antes das saídas (2.x).
+        const subs = [...new Set(doGrupo.map(f => f.g2))].sort((a, b) => a === 'sem' ? 1 : b === 'sem' ? -1 : a.localeCompare(b, 'pt-BR', { numeric: true }))
+        for (const g2 of subs) {
+            const doSub = doGrupo.filter(f => f.g2 === g2)
+            const chaveSub = `${chave}|${g2}`
+            const aberto = estadoCx.dfcAbertos.has(chaveSub)
+            const nomeSub = g2 === 'sem' ? 'Sem categoria' : `${g2} ${NOMES_SUB_DFC_CX[chaveSub] || md.grupos[g2] || ''}`
+            corpo.push(`<tr class="cx-dfc-sub" onclick="abrirSubDfcCx('${escFin(chaveSub)}')" title="Clique para ${aberto ? 'fechar' : 'abrir'} as categorias">
+                <th scope="row"><span class="cx-dfc-seta">${aberto ? '▾' : '▸'}</span> ${escFin(nomeSub)}</th>${meses.map(m => celula(doSub, m)).join('')}${celTotal(doSub)}</tr>`)
+            if (aberto) for (const f of doSub.sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true })))
+                corpo.push(`<tr class="cx-dfc-cat"><th scope="row">${escFin(f.codigo)} ${escFin(f.nome)}</th>${meses.map(m => celula([f], m)).join('')}${celTotal([f])}</tr>`)
+        }
+    }
+    // A conciliar: linhas do extrato sem fatura (sem categoria por enquanto).
+    const temConciliar = meses.some(m => md.conciliar.E[m] || md.conciliar.S[m])
+    if (temConciliar) {
+        const tot = m => (md.conciliar.E[m] || 0) + (md.conciliar.S[m] || 0)
+        const somaC = lado => meses.reduce((a, m) => a + (md.conciliar[lado][m] || 0), 0)
+        corpo.push(linhaValores('A conciliar no extrato', Object.fromEntries(meses.map(m => [m, tempo(m) === 'futuro' ? null : tot(m)])), 'cx-dfc-grupo cx-dfc-conciliar', meses.reduce((a, m) => a + tot(m), 0),
+            'Linhas do extrato ainda sem fatura casada na Conciliação bancária: sem categoria até serem conciliadas.'))
+        corpo.push(linhaValores('Entradas a conciliar', md.conciliar.E, 'cx-dfc-cat', somaC('E')))
+        corpo.push(linhaValores('Saídas a conciliar', md.conciliar.S, 'cx-dfc-cat', somaC('S')))
+    }
+    const variacaoLinhas = m => soma(fluxos, 'val', m) + (tempo(m) === 'futuro' ? 0 : (md.conciliar.E[m] || 0) + (md.conciliar.S[m] || 0))
+    corpo.push(linhaValores('Geração de caixa do mês', Object.fromEntries(meses.map(m => [m, variacaoLinhas(m)])), 'cx-dfc-resultado', meses.reduce((a, m) => a + variacaoLinhas(m), 0),
+        'Operacional + investimento + financiamento + a conciliar: o que o grupo gerou ou consumiu de caixa, sem as transferências internas.'))
+    // Entre contas, empresas e aplicações.
+    const entre = md.folhas.filter(f => f.dfc === 'ENTRE')
+    if (entre.length) {
+        const aberto = estadoCx.dfcAbertos.has('ENTRE')
+        corpo.push(`<tr class="cx-dfc-sub" onclick="abrirSubDfcCx('ENTRE')" title="Transferências entre contas, mútuo entre as empresas e aplicações/resgates">
+            <th scope="row"><span class="cx-dfc-seta">${aberto ? '▾' : '▸'}</span> Entre contas, empresas e aplicações</th>${meses.map(m => celula(entre, m, { prev: false })).join('')}${celTotal(entre, { prev: false })}</tr>`)
+        if (aberto) for (const f of entre) corpo.push(`<tr class="cx-dfc-cat"><th scope="row">${escFin(f.codigo)} ${escFin(f.nome)}</th>${meses.map(m => celula([f], m, { prev: false })).join('')}${celTotal([f], { prev: false })}</tr>`)
+    }
+    // Diferença: o que mexeu no saldo e não está nas linhas (contas fora do saldo etc.).
+    const dif = {}
+    for (const m of meses) {
+        const s = saldos[m]
+        if (s.ini === null || s.fim === null) { dif[m] = null; continue }
+        const v = s.fim - s.ini - variacaoLinhas(m) - soma(entre, 'val', m)
+        dif[m] = Math.abs(v) >= 1 ? v : 0
+    }
+    if (meses.some(m => dif[m])) corpo.push(linhaValores('Diferença', dif, 'cx-dfc-cat cx-dfc-dif', meses.reduce((a, m) => a + (dif[m] || 0), 0),
+        'O que mexeu no saldo em conta e não está nas linhas acima: quase sempre baixas em contas sem extrato nem saldo conferido (ficam fora do saldo).'))
+    corpo.push(linhaValores('Saldo final em conta', Object.fromEntries(meses.map(m => [m, saldos[m].fim])), 'cx-dfc-saldo', saldos[meses[meses.length - 1]].fim))
+    // Previsões pela média (ainda não lançadas) e o saldo com elas.
+    const temFuturo = meses.some(m => tempo(m) !== 'passado')
+    if (temFuturo && md.provaveis.length) {
+        const aberto = estadoCx.dfcAbertos.has('PROV')
+        corpo.push(`<tr class="cx-dfc-sub cx-dfc-prov" onclick="abrirSubDfcCx('PROV')" title="O que costuma acontecer todo mês e ainda não foi lançado (média dos 3 últimos meses)">
+            <th scope="row"><span class="cx-dfc-seta">${aberto ? '▾' : '▸'}</span> Previsões pela média (não lançadas)</th>${meses.map(m => celula(md.provaveis, m, { prev: false })).join('')}${celTotal(md.provaveis, { prev: false })}</tr>`)
+        if (aberto) for (const f of md.provaveis) corpo.push(`<tr class="cx-dfc-cat cx-dfc-prov"><th scope="row">${escFin(f.nome)}</th>${meses.map(m => celula([f], m, { prev: false })).join('')}${celTotal([f], { prev: false })}</tr>`)
+        corpo.push(linhaValores('Saldo final com previsões', Object.fromEntries(meses.map(m => [m, tempo(m) === 'passado' ? null : saldos[m].fimPrev])), 'cx-dfc-saldo cx-dfc-prov', null))
+    }
+    if (d.com_investimentos) {
+        corpo.push(linhaValores('Investimentos (CDB) no fim', Object.fromEntries(meses.map(m => [m, saldos[m].investido])), 'cx-dfc-cat', null))
+        corpo.push(linhaValores('Caixa total (conta + investimentos)', Object.fromEntries(meses.map(m => [m, saldos[m].fim === null ? null : saldos[m].fim + (saldos[m].investido || 0)])), 'cx-dfc-saldo', null))
+    }
+    const rotuloTempo = { passado: 'realizado', atual: 'real + a vencer', futuro: 'lançado' }
+    const aConciliar = meses.filter(m => tempo(m) !== 'futuro').reduce((a, m) => a + Math.abs(md.conciliar.E[m] || 0) + Math.abs(md.conciliar.S[m] || 0), 0)
+    const movimento = meses.filter(m => tempo(m) !== 'futuro').reduce((a, m) => a + md.folhas.filter(f => f.dfc !== 'ENTRE').reduce((s, f) => s + Math.abs(f.val[m] || 0), 0), 0) + aConciliar
     return `
-        <div class="fis-tabela-rolagem cx-tabela-semanas">
-            <table class="fis-tabela">
-                ${cabecaGruposCx('Mês')}
-                <tbody>${meses.map(g => linhaGrupoCx(g, mesCx(g.chave), reserva, `estadoCx.modo = 'MES'; estadoCx.mes = '${g.chave}'; desenharFiltrosCx(); carregarFluxoCaixa()`)).join('')}</tbody>
-            </table>
-        </div>`
+        <section class="cx-bloco cx-dfc">
+            <div class="cx-bloco-topo cx-dfc-topo">
+                <div>
+                    <h3>Demonstração do fluxo de caixa</h3>
+                    <small>Valores em R$. Passado: o que aconteceu no banco. Mês atual: o que já aconteceu + o que vence até o fim do mês. À frente: o que está lançado. Clique num grupo para ver as categorias.${aConciliar ? ` <b>${pctCx(aConciliar, movimento)}</b> do movimento do período ainda está a conciliar.` : ''}</small>
+                </div>
+                <div class="cx-dfc-acoes">
+                    <div class="cx-segmento" role="group" aria-label="O que mostrar">
+                        <button type="button" aria-pressed="${!comparar}" class="${comparar ? '' : 'ativo'}" onclick="modoDfcCx('REAL')">Realizado</button>
+                        <button type="button" aria-pressed="${comparar}" class="${comparar ? 'ativo' : ''}" onclick="modoDfcCx('COMPARAR')">Previsto × realizado</button>
+                    </div>
+                    <button type="button" class="fis-mini" onclick="abrirTudoDfcCx()">${estadoCx.dfcAbertos.size ? 'Fechar tudo' : 'Abrir tudo'}</button>
+                    <button type="button" class="fis-mini" onclick="baixarDfcCx()" title="Baixa a tabela como está na tela (abre no Excel)">Baixar planilha</button>
+                </div>
+            </div>
+            <div class="fis-tabela-rolagem cx-dfc-rolagem">
+                <table class="fis-tabela cx-dfc-tabela" data-cx-dfc>
+                    <thead><tr><th>Categoria</th>${meses.map(m => `<th class="fis-num cx-dfc-${tempo(m)}"><button type="button" class="cx-dfc-mes" onclick="estadoCx.modo = 'MES'; estadoCx.mes = '${m}'; desenharFiltrosCx(); carregarFluxoCaixa()" title="Abrir só este mês">${mesCx(m)}</button><small>${rotuloTempo[tempo(m)]}</small></th>`).join('')}<th class="fis-num">Total</th></tr></thead>
+                    <tbody>${corpo.join('')}</tbody>
+                </table>
+            </div>
+        </section>`
+}
+
+function redesenharDfcCx() {
+    const atual = document.querySelector('.cx-dfc')
+    if (!atual || !estadoCx.dados) return
+    const rolagem = atual.querySelector('.cx-dfc-rolagem')?.scrollLeft || 0
+    atual.outerHTML = blocoDfcCx(estadoCx.dados)
+    const nova = document.querySelector('.cx-dfc .cx-dfc-rolagem')
+    if (nova) nova.scrollLeft = rolagem
+}
+function modoDfcCx(modo) { estadoCx.dfcModo = modo; redesenharDfcCx() }
+function abrirSubDfcCx(chave) {
+    if (estadoCx.dfcAbertos.has(chave)) estadoCx.dfcAbertos.delete(chave); else estadoCx.dfcAbertos.add(chave)
+    redesenharDfcCx()
+}
+function abrirTudoDfcCx() {
+    const md = modeloDfcCx(estadoCx.dados)
+    if (estadoCx.dfcAbertos.size) estadoCx.dfcAbertos.clear()
+    else if (md) estadoCx.dfcAbertos = new Set([...md.folhas.map(f => f.dfc === 'ENTRE' ? 'ENTRE' : `${f.dfc}|${f.g2}`), 'PROV'])
+    redesenharDfcCx()
+}
+// Planilha da tabela como está na tela (CSV com ; e vírgula decimal, abre direto no Excel).
+function baixarDfcCx() {
+    const tabela = document.querySelector('[data-cx-dfc]')
+    if (!tabela) return
+    const limpar = t => t.replace(/[▸▾]/g, '').replace(/\s+/g, ' ').trim()
+    const linhas = [...tabela.querySelectorAll('tr')].map(tr => [...tr.children].map(c => {
+        const principal = c.querySelector('small') ? [...c.childNodes].filter(n => !(n.nodeType === 1 && n.tagName === 'SMALL')).map(n => n.textContent).join('') : c.textContent
+        let t = limpar(principal)
+        if (/^[−-]?[\d.]+$/.test(t)) t = t.replace(/\./g, '').replace('−', '-')
+        if (t === '–') t = ''
+        return `"${t.replace(/"/g, '""')}"`
+    }).join(';'))
+    const blob = new Blob(['﻿' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+    const a = document.createElement('a')
+    const { de, ate } = estadoCx.dados.periodo
+    a.href = URL.createObjectURL(blob)
+    a.download = `fluxo_de_caixa_${de}_${ate}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 
 function tabelaSemanasCx(semanas, reserva) {
