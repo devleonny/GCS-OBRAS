@@ -130,9 +130,10 @@ function desenharContasConc(todas) {
     const contaDv = v => String(v || '').length > 1 ? `${String(v).slice(0, -1)}-${String(v).slice(-1)}` : String(v || '')
     const cartao = c => {
         const conferida = Boolean(c.conferida_ate)
-        // Mesma conta do % de dentro (mês): resolvidas sobre extrato + "só no GCS", arredondado para baixo
-        // (só mostra 100% com tudo resolvido). Aqui é o período aberto todo, desde o corte/último fechamento.
-        const total = c.casadas + c.pendentes + c.ignoradas + (c.so_gcs || 0)
+        // Mesma conta do % de dentro (mês): linhas do extrato resolvidas sobre as linhas do extrato, arredondado para
+        // baixo (só mostra 100% com tudo resolvido). "Só no GCS" fica fora do %: o financeiro lança parcelas e faturas
+        // antes do banco, e isso não é falta de conciliação. Aqui é o período aberto todo, desde o corte/último fechamento.
+        const total = c.casadas + c.pendentes + c.ignoradas
         const pct = n => total ? Math.floor(n * 100 / total) : 0
         const dif = Number(c.diferenca || 0)
         const principal = (c.contas.find(k => String(k.id) === String(c.conta_principal_id)) || c.contas[0] || {}).app || '?'
@@ -177,7 +178,7 @@ function desenharContasConc(todas) {
                 </div>
                 <small class="cc-saldos-dia">Saldos no fim de ${dataFin(c.saldo_dia)}</small>
                 <div class="cc-progresso">
-                    <div class="cc-barra" title="Desde ${dataFin(c.inicio)}: casadas / fora do Financeiro / pendentes e só no GCS"><span style="width:${pct(c.casadas)}%"></span><span class="cc-barra-ign" style="width:${pct(c.ignoradas)}%"></span></div>
+                    <div class="cc-barra" title="Linhas do extrato desde ${dataFin(c.inicio)}: casadas / fora do Financeiro / pendentes (só no GCS não entra no %)"><span style="width:${pct(c.casadas)}%"></span><span class="cc-barra-ign" style="width:${pct(c.ignoradas)}%"></span></div>
                     <small>${pct(c.casadas + c.ignoradas)}% resolvido desde ${dataFin(c.inicio)}</small>
                 </div>
                 <div class="cc-chips">
@@ -499,13 +500,14 @@ function painelConciliarConc() {
     const falta = Number(d.falta_explicar || 0)
     const meses = [...new Set([d.mes, ...d.meses, hojeFin().slice(0, 7)])].sort().reverse()
     const sugestaoFechar = d.ultima_linha && d.ultima_linha < hojeFin() ? d.ultima_linha : ontemConc()
-    // Quanto do mês já está resolvido: casadas + fora do Financeiro sobre tudo da lista (extrato + só no GCS).
-    // Uma baixa "só no GCS" que casa some da lista, então o total encolhe junto e o 100% fecha.
+    // Quanto do mês já está resolvido: linhas do extrato casadas ou fora do Financeiro sobre as linhas do extrato.
+    // "Só no GCS" não entra: fatura lançada antes de sair do banco não é falta de conciliação.
     // Sempre o mês todo: os filtros (dia, sentido, comprovante) não mexem no %.
-    const resolvidas = todas.filter(l => l.sit === 'CASADA' || l.sit === 'IGNORADA').length
-    const pct = todas.length ? Math.floor(resolvidas / todas.length * 100) : 0
-    const progresso = todas.length ? `
-        <div class="cc-progresso ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${resolvidas} de ${todas.length} resolvidas em ${mesNomeConc(d.mes)} (casadas ou fora do Financeiro). O % do cartão da conta é do período aberto todo.">
+    const doExtrato = todas.filter(l => !l.gcs)
+    const resolvidas = doExtrato.filter(l => l.sit === 'CASADA' || l.sit === 'IGNORADA').length
+    const pct = doExtrato.length ? Math.floor(resolvidas / doExtrato.length * 100) : 0
+    const progresso = doExtrato.length ? `
+        <div class="cc-progresso ${pct === 100 ? 'cc-progresso-ok' : ''}" title="${resolvidas} de ${doExtrato.length} linhas do extrato resolvidas em ${mesNomeConc(d.mes)} (casadas ou fora do Financeiro; só no GCS não entra). O % do cartão da conta é do período aberto todo.">
             <b>${pct}%</b>
             <div class="cc-progresso-barra"><span style="width:${pct}%"></span></div>
         </div>` : ''
