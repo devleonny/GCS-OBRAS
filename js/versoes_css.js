@@ -2,7 +2,7 @@
 // Versão (hash do conteúdo) de cada CSS, para URLs montadas fora do HTML, como no pdf().
 const VERSOES_CSS = {
     "acessos": "ad322902",
-    "agenda": "f5a251d9",
+    "agenda": "683de0d9",
     "assistente_gcs": "bcf6ea7d",
     "cadastro_publico": "a4259015",
     "cadastros": "0762b591",

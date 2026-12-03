@@ -290,3 +290,85 @@
     min-height: 120px;
     grid-column: 1 / -1;
 }
+
+/* Abas Agenda / Escala de trabalho (js/escala_trabalho.js) */
+.agenda-wrap:has(> .agenda-abas) { grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
+.agenda-abas { display: flex; gap: 6px; border-bottom: 1px solid #d8e3dc; }
+.agenda-aba { border: 1px solid transparent; border-bottom: 0; background: none; padding: 8px 16px; border-radius: 10px 10px 0 0;
+  font: inherit; font-size: 13px; font-weight: 600; color: #43574a; cursor: pointer; margin-bottom: -1px; }
+.agenda-aba:hover { background: #edf4ef; }
+.agenda-aba.ativa { background: #f5f8f6; border-color: #d8e3dc; color: #294e35; }
+.agenda-aba:focus-visible { outline: 2px solid #648e73; outline-offset: 2px; }
+
+/* Escala de trabalho */
+.escala-topo { gap: 10px; }
+.escala-barra { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.escala-mes { display: flex; align-items: center; gap: 8px; }
+.escala-mes strong { min-width: 150px; text-align: center; font-size: 16px; color: #294e35; }
+.escala-mes button, .escala-acoes button, .escala-chip, .escala-turmas-topo button {
+  border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.escala-mes button { font-size: 18px; line-height: 1; padding: 4px 10px; }
+.escala-estados { display: flex; gap: 6px; flex-wrap: wrap; }
+.escala-chip.ativo { background: #477d59; border-color: #477d59; color: #fff; }
+.escala-acoes { display: flex; gap: 8px; margin-left: auto; }
+.escala-acoes button:not(.sec) { background: #477d59; border-color: #477d59; color: #fff; }
+.escala-regra { font-size: 12px; color: #43574a; line-height: 1.4; }
+.escala-legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #43574a; }
+.escala-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.escala-legenda i { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px;
+  font-style: normal; font-size: 10px; font-weight: 700; border-radius: 4px; border: 1px solid #e5e7eb; }
+
+.escala-tabela { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.escala-tabela th, .escala-tabela td { border-bottom: 1px solid #eef2ef; border-right: 1px solid #eef2ef; }
+.escala-tabela thead th { position: sticky; top: 0; z-index: 2; background: #f5f8f6; }
+.escala-dia { min-width: 30px; padding: 4px 0; text-align: center; font-weight: 400; color: #6b7280; }
+.escala-dia span, .escala-dia b { display: block; line-height: 1.2; }
+.escala-dia b { color: #1f2937; font-size: 13px; }
+.escala-dia.domingo, .escala-dia.feriado { color: #9ca3af; }
+.escala-dia.feriado b { color: #7c3aed; }
+.escala-dia.hoje { box-shadow: inset 0 -3px 0 #477d59; }
+.escala-nome { position: sticky; left: 0; z-index: 1; background: #fff; text-align: left; padding: 4px 8px; min-width: 210px;
+  max-width: 210px; white-space: nowrap; font-weight: 600; color: #1f2937; }
+thead .escala-nome { z-index: 3; }
+.escala-nome-texto { overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 125px; vertical-align: middle; }
+.escala-nome small { float: right; color: #6b7280; font-weight: 400; margin-top: 2px; }
+.escala-turma { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+  font-size: 10px; font-weight: 700; color: #fff; margin-right: 6px; vertical-align: middle; background: #477d59; }
+.escala-turma.t1 { background: #2563eb; } .escala-turma.t2 { background: #c2410c; } .escala-turma.t3 { background: #7c3aed; }
+.escala-turma.t4 { background: #0e7490; } .escala-turma.t5 { background: #be185d; }
+.escala-grupo .escala-nome { background: #e8f0eb; color: #294e35; font-size: 12px; overflow: visible; }
+.escala-grupo td { background: #e8f0eb; }
+
+.escala-celula { height: 24px; padding: 0; text-align: center; font-size: 10px; font-weight: 700; position: relative; }
+.escala-celula.s-trabalho { background: #ecf7ef; }
+.escala-celula.s-sabado { background: #bfdbfe; color: #1e3a8a; }
+.escala-celula.s-folga { background: #fde68a; color: #78350f; }
+.escala-celula.s-domingo { background: #e5e7eb; }
+.escala-celula.s-feriado { background: #ddd6fe; color: #5b21b6; }
+.escala-celula.s-antes { background: repeating-linear-gradient(45deg, #fff, #fff 4px, #f3f4f6 4px, #f3f4f6 8px); }
+.escala-celula.s-ausencia { background: #fef3c7; color: #92400e; }
+.escala-celula.s-ausencia.ferias { background: #fecaca; color: #991b1b; }
+.escala-celula.ajustada::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #dc2626; }
+.escala-celula.hoje { box-shadow: inset 2px 0 0 #477d59, inset -2px 0 0 #477d59; }
+.escala-celula.editavel { cursor: pointer; }
+.escala-celula.editavel:hover { outline: 2px solid #477d59; outline-offset: -2px; }
+.escala-rodape .escala-nome, .escala-total { background: #f9fafb; font-weight: 600; color: #43574a; }
+.escala-total { text-align: center; font-size: 11px; }
+.escala-total.alerta { background: #fee2e2; color: #991b1b; }
+.escala-fora { padding: 10px; font-size: 12px; color: #6b7280; }
+
+/* Popup das turmas */
+.escala-turmas { max-width: 640px; max-height: 70vh; overflow: auto; padding: 4px 8px; display: grid; gap: 14px; font-size: 13px; text-align: left; }
+.escala-turmas p { margin: 0; color: #43574a; font-size: 12px; line-height: 1.4; }
+.escala-turmas-topo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #d8e3dc; }
+.escala-turmas-topo b { font-size: 15px; color: #294e35; }
+.escala-turmas-resumo { color: #6b7280; font-size: 12px; }
+.escala-turmas-tabela { width: 100%; border-collapse: collapse; }
+.escala-turmas-tabela td { padding: 4px 6px; border-bottom: 1px solid #f1f5f2; }
+.escala-turmas-tabela small { display: block; color: #6b7280; font-size: 11px; }
+.escala-fora-check { display: inline-flex; gap: 4px; align-items: center; color: #6b7280; }
+.agenda-table.escala-tabela th, .agenda-table.escala-tabela td { vertical-align: middle; border-color: #eef2ef; }
+.agenda-table.escala-tabela td.escala-celula, .agenda-table.escala-tabela td.escala-total, .agenda-table.escala-tabela th.escala-dia { padding: 0; }
+.agenda-table.escala-tabela th.escala-nome { padding: 4px 8px; }
+.agenda-table.escala-tabela thead th.escala-dia { background: #f5f8f6; }
+.agenda-table.escala-tabela thead th.escala-dia.domingo, .agenda-table.escala-tabela thead th.escala-dia.feriado { background: #eceff1; }

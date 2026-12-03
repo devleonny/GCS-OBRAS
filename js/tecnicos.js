@@ -77,8 +77,10 @@ async function telaAgenda({ flutuante = false, filtros = null } = {}) {
         </div>
     `
 
+    // Abas Agenda / Escala de trabalho (js/escala_trabalho.js); a janela flutuante fica só com a agenda.
     const elemento = `
         <div class="agenda-wrap">
+            ${abasAgendaEscala('agenda')}
             ${agenda}
         </div>
     `
