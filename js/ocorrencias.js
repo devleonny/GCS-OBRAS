@@ -647,6 +647,14 @@ async function confirmarAprovarPagamentoPaceiro(idOcorrencia, idCorrecaoLpuParce
             {
                 texto: `<input name="data_pagamento" type="date" value="${data_pagamento || ''}">`,
                 elemento: `<input data-modalidade="3" name="modalidade" type="radio">`
+            },
+            {
+                // Vai para o histórico do pagamento como justificativa da aprovação do gerente.
+                elemento: `
+                    <div style="display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left;">
+                        <b>Observação do gerente</b>
+                        <textarea name="observacao_gerente" rows="3" style="width: 100%; box-sizing: border-box; resize: vertical;" placeholder="Opcional: fica registrada como justificativa da sua aprovação"></textarea>
+                    </div>`
             }
         ]
 
@@ -785,6 +793,7 @@ async function aprovarPagamentoParceiro(idCorrecaoLpuParceiro, idOcorrencia) {
             : 'Adiantamento de Parceiros'
 
         const dataPagamento = document.querySelector('[name="data_pagamento"]').value
+        const observacaoGerente = String(document.querySelector('[name="observacao_gerente"]')?.value || '').trim()
 
         if (modalidade == 3 && !dataPagamento)
             return popup({ mensagem: 'Não deixe a data em branco' })
@@ -852,6 +861,15 @@ async function aprovarPagamentoParceiro(idCorrecaoLpuParceiro, idOcorrencia) {
             criado,
             anexos, // Anexos da LPU
             data_registro: dataServidor().toLocaleString(),
+            // Já nasce com a aprovação do gerente no histórico (a observação dele é a justificativa).
+            historico: {
+                [crypto.randomUUID()]: {
+                    status: 'Aprovado pela Gerência',
+                    usuario,
+                    justificativa: observacaoGerente || 'Aprovado pela gerência no chamado.',
+                    data: dataServidor().toLocaleString('pt-BR')
+                }
+            },
             param_estavel: {
                 codigo_cliente_fornecedor,
                 chave_pix,

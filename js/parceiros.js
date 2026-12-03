@@ -48,6 +48,14 @@ function ultimoEventoParceiro(correcoes = {}, id) {
         .sort((a, b) => b.ts - a.ts)[0] || null
 }
 
+// Observação que o gerente escreveu ao aprovar (entrada "Aprovado pela Gerência" do histórico do pagamento).
+function observacaoGerenteParceiro(pagamento) {
+    const entrada = Object.values(pagamento?.historico || {})
+        .find(h => h?.status === 'Aprovado pela Gerência' && h.usuario === pagamento.aprovado_gerente_por)
+    const texto = String(entrada?.justificativa || '').trim()
+    return texto === 'Aprovado pela gerência no chamado.' ? '' : texto
+}
+
 async function concluirAprovacaoParceiro(id, idLpu, idOcorrencia, pagamento) {
     const ocorrencia = await recuperarDado('dados_ocorrencias', idOcorrencia)
     const correcoes = ocorrencia?.correcoes || {}
@@ -63,7 +71,8 @@ async function concluirAprovacaoParceiro(id, idLpu, idOcorrencia, pagamento) {
             data: idRegistro === `${id}_aprovacao` ? pagamento.data_registro : dataServidor().toLocaleString(),
             ts: Date.now(),
             aba: correcoes[id]?.aba || id,
-            descricao: `🟢 Pagamento aprovado por ${pagamento.aprovado_gerente_por || acesso.usuario} no valor de ${dinheiroTexto(valor)}`,
+            descricao: `🟢 Pagamento aprovado por ${pagamento.aprovado_gerente_por || acesso.usuario} no valor de ${dinheiroTexto(valor)}${observacaoGerenteParceiro(pagamento) ? `
+Observação: ${observacaoGerenteParceiro(pagamento)}` : ''}`,
             dtCorrecao: '', tipoCorrecao: 'WRuo2'
         })
     }
