@@ -147,7 +147,7 @@ async function telaRelatorioOc(pag) {
     try {
         delete controles[pag]
         area.innerHTML = await modTab({
-            colunas: rel.colunas,
+            colunas: { '': {}, ...rel.colunas },
             base: rel.base,
             pag,
             body: rel.body,
@@ -157,6 +157,7 @@ async function telaRelatorioOc(pag) {
             limite: POR_PAGINA_REL_OC,
             funcaoAdicional: [rel.aposCarregar]
         })
+        area.querySelector('.modtab')?.insertAdjacentHTML('afterbegin', `<div class="fin-aviso-selecao" data-aviso-rel-oc="${pag}" hidden></div>`)
         area.querySelector('.modtab')?.insertAdjacentHTML('beforeend', `<div class="fin-rodape" data-rodape-rel-oc="${pag}"></div>`)
         removerOverlay()
         await paginacao(pag)
@@ -181,8 +182,109 @@ async function aposCarregarRelOc(pag) {
     }
     if (typeof cabecalhoAvancadoTabela === 'function')
         await cabecalhoAvancadoTabela(pag, { prefKey: pag })
+    // Caixinha "marcar todos desta página" no título da 1ª coluna; a linha de filtro dela fica vazia.
+    const thMarcar = tabela.querySelector(':scope > thead > tr:first-child > th:first-child')
+    if (thMarcar && !thMarcar.querySelector('[data-marcar-todos-rel-oc]')) {
+        thMarcar.classList.add('fin-col-marcar')
+        thMarcar.innerHTML = `<input type="checkbox" class="fin-marcar" data-marcar-todos-rel-oc title="Marcar todos desta página" aria-label="Marcar todos desta página" onclick="event.stopPropagation(); marcarTodosRelOc('${pag}', this)">`
+    }
+    const filtroMarcar = tabela.querySelector(':scope > thead > tr:nth-child(2) > th:first-child')
+    if (filtroMarcar) filtroMarcar.innerHTML = ''
     desenharRodapeRelOc(pag)
+    desenharSelecaoRelOc(pag)
     indicadoresRelOc(pag)
+}
+
+// ---------------------------------------------------------------- marcar linhas (03/12/2026)
+// Seleção guardada entre páginas e filtros (modelo das Clientes/Notas recebidas): marcar a página inteira mostra
+// o aviso "selecionar todos os N deste filtro". Com algo marcado, o Excel da bandeja baixa só os marcados.
+const selecaoRelOc = {}
+const marcadosRelOc = pag => (selecaoRelOc[pag] ??= new Set())
+
+function tdMarcarRelOc(pag, id) {
+    if (id == null || id === '') return '<td class="fin-col-marcar"></td>'
+    const v = escaparAtributo(String(id))
+    return `<td class="fin-col-marcar"><input type="checkbox" class="fin-marcar" data-marcar-rel-oc value="${v}" ${marcadosRelOc(pag).has(String(id)) ? 'checked' : ''}
+        onclick="event.stopPropagation(); marcarRelOc('${pag}', this)" aria-label="Marcar linha"></td>`
+}
+
+const caixasRelOc = pag => [...(document.getElementById(controles[pag]?.body)?.querySelectorAll('[data-marcar-rel-oc]') || [])]
+
+function marcarRelOc(pag, caixa) {
+    if (caixa.checked) marcadosRelOc(pag).add(String(caixa.value))
+    else marcadosRelOc(pag).delete(String(caixa.value))
+    desenharSelecaoRelOc(pag)
+}
+
+function marcarTodosRelOc(pag, caixa) {
+    for (const c of caixasRelOc(pag)) {
+        c.checked = caixa.checked
+        if (caixa.checked) marcadosRelOc(pag).add(String(c.value))
+        else marcadosRelOc(pag).delete(String(c.value))
+    }
+    desenharSelecaoRelOc(pag)
+}
+
+function limparSelecaoRelOc(pag) {
+    marcadosRelOc(pag).clear()
+    caixasRelOc(pag).forEach(c => { c.checked = false })
+    desenharSelecaoRelOc(pag)
+}
+
+async function selecionarTodosFiltroRelOc(pag) {
+    overlayAguarde()
+    try {
+        const linhas = await buscarTodosRelOc(pag, filtrosTabelaRelOc(pag))
+        linhas.forEach(d => { if (d?.id != null) marcadosRelOc(pag).add(String(d.id)) })
+        caixasRelOc(pag).forEach(c => { c.checked = marcadosRelOc(pag).has(String(c.value)) })
+        desenharSelecaoRelOc(pag)
+    } catch (err) {
+        console.error(err)
+        popup({ mensagem: `Falha ao marcar as linhas do filtro: ${escaparAtributo(err.message || '')}` })
+    } finally {
+        removerOverlay()
+    }
+}
+
+function desenharSelecaoRelOc(pag) {
+    const pagina = caixasRelOc(pag)
+    const marcadas = pagina.filter(c => c.checked).length
+    const paginaToda = pagina.length > 0 && marcadas === pagina.length
+    const todas = document.querySelector('[data-marcar-todos-rel-oc]')
+    if (todas) {
+        todas.checked = paginaToda
+        todas.indeterminate = marcadas > 0 && marcadas < pagina.length
+    }
+    // Botão do Excel acompanha: com marcados, baixa só eles.
+    const botao = document.querySelector('[data-excel-rel-oc] span')
+    const n = marcadosRelOc(pag).size
+    const [um, varios] = RELATORIOS_OC[pag].unidade
+    const plural = q => `${q.toLocaleString('pt-BR')} ${q === 1 ? um : varios}`
+    if (botao) botao.textContent = n ? `Excel dos marcados (${n.toLocaleString('pt-BR')})` : 'Excel do filtro'
+    const aviso = document.querySelector(`[data-aviso-rel-oc="${pag}"]`)
+    if (!aviso) return
+    const total = Number(document.getElementById(`resultados_${pag}`)?.textContent) || 0
+    const limpar = `<a href="#" onclick="event.preventDefault(); limparSelecaoRelOc('${pag}')">limpar a seleção</a>`
+    aviso.hidden = !(n && paginaToda)
+    aviso.innerHTML = aviso.hidden ? '' : n < total
+        ? `Você selecionou ${plural(n)}. Você pode ${limpar} ou <a href="#" onclick="event.preventDefault(); selecionarTodosFiltroRelOc('${pag}')">selecionar todos os ${plural(total)} deste filtro</a>`
+        : `Você selecionou ${n === total ? 'todos os ' : ''}${plural(n)}${n === total ? ' deste filtro' : ''}. Você pode ${limpar}`
+}
+
+const filtrosTabelaRelOc = pag => combinarFiltros(controles[pag]?.filtros, controles[pag]?.filtrosFixos) || {}
+
+// Busca paginada (2000 por vez) com os filtros dados.
+async function buscarTodosRelOc(pag, filtros) {
+    const ctrl = controles[pag]
+    const linhas = []
+    let pagina = 1, paginas = 1
+    do {
+        const r = await pesquisarDB({ base: RELATORIOS_OC[pag].base, filtros, ...(ctrl?.ordenar ? { ordenar: ctrl.ordenar } : {}), pagina, limite: 2000 })
+        linhas.push(...(r?.resultados || []))
+        paginas = Number(r?.paginas) || 1
+        pagina++
+    } while (pagina <= paginas && pagina <= 50)
+    return linhas
 }
 
 // ---------------------------------------------------------------- bandeja (Excel + indicadores)
@@ -216,7 +318,7 @@ function bandejaRelOc(pag) {
     const [um, varios] = rel.unidade
     const excel = pode(rel.acessoExcel) ? `
         <div class="rel-ind-secao">Excel</div>
-        <button type="button" class="fin-acao" onclick="excelFiltroRelOc('${pag}')" title="Baixa só o que está filtrado na tabela, escolhendo as colunas">${iconeRelOc('filtro')}<span>Excel do filtro</span></button>
+        <button type="button" class="fin-acao" data-excel-rel-oc onclick="excelFiltroRelOc('${pag}')" title="Baixa os marcados ou, sem nada marcado, o que está filtrado na tabela (escolhendo as colunas)">${iconeRelOc('filtro')}<span>${marcadosRelOc(pag).size ? `Excel dos marcados (${marcadosRelOc(pag).size.toLocaleString('pt-BR')})` : 'Excel do filtro'}</span></button>
         <button type="button" class="fin-acao" onclick="${rel.excel}()" title="Baixa o relatório inteiro, sem os filtros da tabela">${iconeRelOc('excel')}<span>Excel completo</span></button>
         <hr>` : ''
     const grupos = indicadoresDoRel(rel).map(ind => {
@@ -335,22 +437,23 @@ function valorChaveRelOc(registro, chave) {
     return [...new Set(valores.map(v => typeof v === 'object' ? JSON.stringify(v) : String(v)))].join(', ')
 }
 
-// Excel só com o que está filtrado na tabela, com a janela de colunas e layouts (js/excel_layout.js).
+// Excel dos marcados ou, sem nada marcado, do que está filtrado na tabela; com a janela de colunas e layouts
+// (js/excel_layout.js).
 async function excelFiltroRelOc(pag) {
     const ctrl = controles[pag]
     const rel = RELATORIOS_OC[pag]
     if (!ctrl || !rel) return
     overlayAguarde()
     try {
-        const filtros = combinarFiltros(ctrl.filtros, ctrl.filtrosFixos) || {}
+        const marcados = [...marcadosRelOc(pag)]
         const linhas = []
-        let pagina = 1, paginas = 1
-        do {
-            const r = await pesquisarDB({ base: rel.base, filtros, ...(ctrl.ordenar ? { ordenar: ctrl.ordenar } : {}), pagina, limite: 2000 })
-            linhas.push(...(r?.resultados || []))
-            paginas = Number(r?.paginas) || 1
-            pagina++
-        } while (pagina <= paginas && pagina <= 50)
+        if (marcados.length) {
+            // Em blocos de 500 ids (filtro OR).
+            for (let i = 0; i < marcados.length; i += 500)
+                linhas.push(...await buscarTodosRelOc(pag, { id: { modo: 'OR', regras: marcados.slice(i, i + 500).map(id => ({ op: '=', value: id })) } }))
+        } else {
+            linhas.push(...await buscarTodosRelOc(pag, filtrosTabelaRelOc(pag)))
+        }
         const colunas = Object.entries(rel.colunas).map(([titulo, c]) => ({
             titulo,
             largura: c.tipoPesquisa === 'data' ? 14 : 22,
@@ -365,7 +468,7 @@ async function excelFiltroRelOc(pag) {
             titulo: rel.titulo,
             tela: rel.titulo,
             resumo: `${linhas.length.toLocaleString('pt-BR')} ${linhas.length === 1 ? um : varios}`,
-            filtrosTexto: filtrosTexto ? `Filtros: ${filtrosTexto}` : '',
+            filtrosTexto: marcados.length ? `Linhas marcadas na tela: ${marcados.length.toLocaleString('pt-BR')}` : filtrosTexto ? `Filtros: ${filtrosTexto}` : '',
             linhas,
             colunas
         })
@@ -495,7 +598,7 @@ async function criarLinhaRelatorio(ocorrencia) {
         ['Sistemas', sistemas]
     ]) + tabelaCorrecoesRelatorio(ocorrencia?.correcoes)
 
-    return { linha: `<tr class="fin-linha">${tds}</tr>`, detalhes }
+    return { linha: `<tr class="fin-linha">${tdMarcarRelOc('relatorioOcorrencias', id)}${tds}</tr>`, detalhes }
 
 }
 
@@ -647,7 +750,7 @@ async function criarLinhasCorrecoes(correcao) {
         ['Sistemas', d['Sistemas']]
     ]) + `<div class="rel-detalhe-texto"><small>Descrição</small><div>${d['Descrição'] || '—'}</div></div>`
 
-    return { linha: `<tr class="fin-linha">${tds}</tr>`, detalhes }
+    return { linha: `<tr class="fin-linha">${tdMarcarRelOc('relatorioCorrecoes', d.id)}${tds}</tr>`, detalhes }
 
 }
 
@@ -678,7 +781,7 @@ async function criarLinhasPecas(equipamento) {
         ['Quantidade', [d['Quantidade'], d['Unidade']].filter(v => !vazioRel(v)).join(' ')]
     ])
 
-    return { linha: `<tr class="fin-linha">${tds}</tr>`, detalhes: detalhes || 'Sem detalhes.' }
+    return { linha: `<tr class="fin-linha">${tdMarcarRelOc('relatorioPecas', d.id)}${tds}</tr>`, detalhes: detalhes || 'Sem detalhes.' }
 
 }
 

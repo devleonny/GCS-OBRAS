@@ -232,7 +232,7 @@
 .rel-ind-secao { padding: 2px 6px 4px; color: #5b6b62; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .rel-ind-extra { gap: 12px; margin-top: 8px; }
 .rel-ind-lista { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; }
-.rel-ind-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 5px; font: inherit; font-size: 12px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.rel-ind-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 5px; font: inherit; font-size: 12px; text-align: left; color: #1f2a24; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
 .rel-ind-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rel-ind-item > span :is(.and, .fin, .na) { display: inline-block; max-width: 100%; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .rel-ind-item b { flex: none; font-variant-numeric: tabular-nums; }
@@ -246,3 +246,6 @@
     .rel-oc-tela .rel-oc-bandeja { width: 100%; max-height: 70vh; }
     .fin-corpo.recolhido .rel-ind-extra { display: flex; }
 }
+/* Caixinha de marcar na 1ª coluna (03/12/2026): estreita, no lugar da antiga do "+". */
+.rel-oc-tela .tabela thead th.fin-col-marcar,
+.rel-oc-tela .tabela td.fin-col-marcar { width: 1.6rem; min-width: 1.6rem; max-width: 1.6rem; padding-inline: 4px; text-align: center; }

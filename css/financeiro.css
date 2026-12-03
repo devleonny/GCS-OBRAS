@@ -504,7 +504,7 @@
    detalhes (cabe o botão) ou, nas peças, uma coluna de dados comum (não a estreita da caixinha). */
 .rel-oc-tela .tabela thead th.tabela-coluna-detalhes,
 .rel-oc-tela .tabela td.tabela-coluna-detalhes { width: 2rem; min-width: 2rem; padding-inline: 4px; }
-.rel-oc-tela .tabela thead th:first-child:not(.tabela-coluna-detalhes) { width: auto; min-width: 0; text-align: left; }
+.rel-oc-tela .tabela thead th:first-child:not(.tabela-coluna-detalhes):not(.fin-col-marcar) { width: auto; min-width: 0; text-align: left; }
 .rel-oc-tela .tabela-coluna-detalhes .tabela-expandir { margin: 0; }
 .rel-oc-tela .tabela tbody tr.fin-linha { cursor: default; }
 
