@@ -35,7 +35,8 @@ const nomeCurtoEscala = nome => {
 
 // Moldura da tela Agenda (layout financeiro): título + seletor Agenda / Escala de trabalho no topo,
 // conteúdo à esquerda e bandeja recolhível à direita (filtros, legenda e ações).
-let painelAgendaAberto = true
+// Começa recolhida (pedido 03/12/2026); a setinha abre e o estado vale ao trocar Chamados / Escala.
+let painelAgendaAberto = false
 
 function molduraAgendaEscala(ativa, { painel, area }) {
     const opcao = (id, texto) => `<button type="button" class="${ativa === id ? 'ativo' : ''}"
