@@ -233,5 +233,5 @@ body:has(> .toolbar-top[style*="none"]) :is(.chatgcs-balao, .chatgcs) { display:
 .chatgcs-balao.arrastando { cursor: grabbing; }
 .chatgcs.soltando::after { content: 'Solte a planilha aqui (.xlsx ou .csv)'; position: absolute; inset: 8px; z-index: 5; display: grid; place-items: center; border: 2px dashed #356443; border-radius: 10px; background: #f3faf0; color: #2c5338; font-size: 16px; font-weight: 600; pointer-events: none; }
 .chatgcs-sugestao { margin-top: 14px; display: grid; gap: 4px; }
-.chatgcs-guia { margin: 6px 0; padding: 9px 12px; border: 1px solid #b9d3c1; border-radius: 10px; background: #f0f7f2; color: #24533a; font-weight: 600; text-align: left; cursor: pointer; }
+.chatgcs-guia { max-width: 100%; margin: 6px 0; padding: 9px 12px; white-space: normal; line-height: 1.35; border: 1px solid #b9d3c1; border-radius: 10px; background: #f0f7f2; color: #24533a; font-weight: 600; text-align: center; cursor: pointer; }
 .chatgcs-guia:hover { background: #e1f0e6; }
