@@ -1841,7 +1841,7 @@ async function naoEnviarNotaLog(notaId) {
 
 // Tela inicial aberta: os balões se refazem (a NF que ganhou envio ou foi marcada sai do bloco).
 function atualizarTelaInicialLog() {
-    if (document.querySelector('.planoFundo .b-painel') && typeof criarElementosIniciais === 'function') criarElementosIniciais()
+    if (document.querySelector('.planoFundo .inicio-saudacao') && typeof criarElementosIniciais === 'function') criarElementosIniciais()
 }
 
 

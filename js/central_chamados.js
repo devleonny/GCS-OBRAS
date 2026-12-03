@@ -251,6 +251,9 @@ async function criarElementosIniciais() {
             ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'trocarVerComoInicial' })}
         </div>`
 
+    // Painel vazio (sem pendências, jogo nem árvore): sem a faixa clara, só a saudação no centro (03/12/2026).
+    const conteudoPainel = `${como || typeof colunaArvoreNatal !== 'function' ? '' : colunaArvoreNatal()}${blocos || (como ? '' : jogo)}`
+
     pFundo.innerHTML = `
         <div class="inicio-saudacao" style="${horizontal}; gap: 1rem;">
             <span class="logo-gcs-natal"><img src="imagens/BG.png" style="width: 10rem;"></span>
@@ -260,12 +263,7 @@ async function criarElementosIniciais() {
             ${barraVerComo}
         </div>
 
-        <div class="b-painel">
-
-            ${como || typeof colunaArvoreNatal !== 'function' ? '' : colunaArvoreNatal()}
-            ${blocos || (como ? '' : jogo)}
-
-        </div>`
+        ${conteudoPainel.trim() ? `<div class="b-painel">${conteudoPainel}</div>` : ''}`
 
     ajustarAlturaPendencias()
     if (!como && typeof carregarArvoreNatal === 'function') carregarArvoreNatal()
