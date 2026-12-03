@@ -291,33 +291,44 @@
     grid-column: 1 / -1;
 }
 
-/* Abas Agenda / Escala de trabalho (js/escala_trabalho.js) */
-.agenda-wrap:has(> .agenda-abas) { grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
-.agenda-abas { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; background: #f5f8f6; border: 1px solid #d8e3dc;
-  border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
-.agenda-aba { border: 0; background: none; padding: 7px 16px; border-radius: 8px;
-  font: inherit; font-size: 13px; font-weight: 600; color: #43574a; cursor: pointer; }
-.agenda-aba:hover { background: #e3ede6; }
-.agenda-aba.ativa { background: #477d59; color: #fff; }
-.agenda-aba:focus-visible { outline: 2px solid #648e73; outline-offset: 2px; }
+/* Tela da Agenda no layout financeiro (molduraAgendaEscala em js/escala_trabalho.js):
+   seletor Chamados / Escala no topo, tabela ocupando a altura e bandeja da direita com filtros e legenda. */
+.agd-tela { height: 100%; display: flex; flex-direction: column; font-family: Inter, Arial, sans-serif; }
+.agd-tela .fin-janela { flex: 1 1 auto; min-height: 0; }
+.agd-tela .fin-corpo { flex: 1 1 auto; min-height: 0; }
+.agd-area { display: flex; min-height: 0; }
+.agd-area .agenda-box { flex: 1 1 auto; }
+.agd-painel { width: 240px; gap: 8px; overflow-y: auto; }
+.fin-corpo.recolhido .agd-painel > * { display: none; }
+.agd-rotulo { color: #6b7a71; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
 
-/* Escala de trabalho */
-.escala-topo { gap: 10px; }
-.escala-barra { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.escala-mes { display: flex; align-items: center; gap: 8px; }
-.escala-mes strong { min-width: 150px; text-align: center; font-size: 16px; color: #294e35; }
-.escala-mes button, .escala-acoes button, .escala-chip, .escala-turmas-topo button {
-  border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-.escala-mes button { font-size: 18px; line-height: 1; padding: 4px 10px; }
-.escala-estados { display: flex; gap: 6px; flex-wrap: wrap; }
-.escala-chip.ativo { background: #477d59; border-color: #477d59; color: #fff; }
-.escala-acoes { display: flex; gap: 8px; margin-left: auto; }
-.escala-acoes button:not(.sec) { background: #477d59; border-color: #477d59; color: #fff; }
-.escala-regra { font-size: 12px; color: #43574a; line-height: 1.4; }
-.escala-legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #43574a; }
-.escala-legenda span { display: inline-flex; align-items: center; gap: 6px; }
-.escala-legenda i { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px;
+/* Filtros da Agenda empilhados na bandeja */
+.agd-painel .agenda-filtro { flex-direction: column; align-items: stretch; gap: 10px; }
+.agd-painel .agenda-filtro input:not([type="checkbox"]) { width: 100%; }
+.agd-painel .agenda-solucionados { justify-content: flex-start; padding: 2px 0; }
+.agd-painel .agenda-dropdown { flex: none; flex-direction: column; align-items: stretch; gap: 10px; }
+.agd-painel .campo-pesquisa { align-items: stretch; gap: 4px; min-width: 0; }
+.agd-painel .campo-pesquisa > label, .agd-painel .campo-pesquisa > span { color: #43574a; font-size: 12px; font-weight: 600; }
+.agd-painel .agenda-cards { grid-template-columns: 1fr 1fr; gap: 6px; }
+.agd-painel .agenda-card { padding: 8px 10px; }
+.agd-painel .agenda-card-label { font-size: 11px; margin-bottom: 2px; }
+.agd-painel .agenda-card-valor { font-size: 17px; }
+.agd-painel hr { width: 100%; margin: 4px 0; border: none; border-top: 1px solid var(--fin-borda); }
+
+/* Escala na bandeja */
+.agd-painel .escala-mes { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.agd-painel .escala-mes strong { min-width: 0; flex: 1; text-align: center; font-size: 15px; color: var(--fin-verde); }
+.agd-painel .escala-mes button { border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 8px;
+  padding: 2px 10px; font-size: 18px; line-height: 1.2; cursor: pointer; }
+.agd-painel .escala-estados { display: flex; gap: 4px; flex-wrap: wrap; }
+.agd-painel .escala-chip { border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 8px; padding: 4px 9px;
+  font: inherit; font-size: 12px; cursor: pointer; }
+.agd-painel .escala-chip.ativo { background: #2f7d4f; border-color: #2f7d4f; color: #fff; }
+.agd-painel .escala-legenda { display: grid; gap: 5px; font-size: 12px; color: #43574a; }
+.agd-painel .escala-legenda span { display: flex; align-items: center; gap: 8px; }
+.agd-painel .escala-legenda i { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 18px; flex: none;
   font-style: normal; font-size: 10px; font-weight: 700; border-radius: 4px; border: 1px solid #e5e7eb; }
+.agd-painel .escala-regra { font-size: 11.5px; color: #43574a; line-height: 1.45; }
 
 .escala-tabela { border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .escala-tabela th, .escala-tabela td { border-bottom: 1px solid #eef2ef; border-right: 1px solid #eef2ef; }

@@ -77,18 +77,28 @@ async function telaAgenda({ flutuante = false, filtros = null } = {}) {
         </div>
     `
 
-    // Abas Agenda / Escala de trabalho (js/escala_trabalho.js); a janela flutuante fica só com a agenda.
-    const elemento = `
-        <div class="agenda-wrap">
-            ${abasAgendaEscala('agenda')}
-            ${agenda}
-        </div>
-    `
-
     if (flutuante)
         popup({ titulo: 'Agenda', elemento: `<div class="agenda-flutuante">${agenda}</div>` })
     else
-        tela.innerHTML = elemento
+        // Tela cheia no layout financeiro: seletor Agenda / Escala no topo e filtros na bandeja da direita
+        // (moldura em js/escala_trabalho.js); a janela flutuante continua com os filtros em cima.
+        tela.innerHTML = molduraAgendaEscala('agenda', {
+            painel: `
+                <div class="agenda-filtro" id="agenda-painel-filtros">
+                    <div class="campo-pesquisa">
+                        <label for="inicio">Início</label>
+                        <input type="date" id="inicio" value="${dtCorrecao || ''}" onchange="carregarAgenda()">
+                    </div>
+                    <div class="campo-pesquisa">
+                        <label for="fim">Fim</label>
+                        <input type="date" id="fim" onchange="carregarAgenda()">
+                    </div>
+                    <div class="agenda-dropdown"></div>
+                </div>
+                <hr>
+                <div class="agenda-cards"></div>`,
+            area: '<div class="agenda-box"><div class="agenda-table-wrap"></div></div>'
+        })
 
     await carregarAgenda(filtros)
     await criarPesquisasAgenda()

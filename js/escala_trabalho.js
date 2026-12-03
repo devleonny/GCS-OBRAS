@@ -33,11 +33,42 @@ const nomeCurtoEscala = nome => {
     return partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1]}` : partes[0] || ''
 }
 
-// Abas no topo da Agenda: a agenda de chamados (como era) e a escala de trabalho.
-function abasAgendaEscala(ativa) {
-    const aba = (id, texto) => `<button type="button" class="agenda-aba${ativa === id ? ' ativa' : ''}"
-        onclick="trocarAbaAgenda('${id}')"${ativa === id ? ' aria-current="page"' : ''}>${texto}</button>`
-    return `<div class="agenda-abas" role="tablist">${aba('agenda', 'Agenda')}${aba('escala', 'Escala de trabalho')}</div>`
+// Moldura da tela Agenda (layout financeiro): título + seletor Agenda / Escala de trabalho no topo,
+// conteúdo à esquerda e bandeja recolhível à direita (filtros, legenda e ações).
+let painelAgendaAberto = true
+
+function molduraAgendaEscala(ativa, { painel, area }) {
+    const opcao = (id, texto) => `<button type="button" class="${ativa === id ? 'ativo' : ''}"
+        onclick="trocarAbaAgenda('${id}')"${ativa === id ? ' aria-pressed="true"' : ''}>${texto}</button>`
+    return `
+        <div class="fis-pagina fin-tela agd-tela">
+            <section class="fin-janela">
+                <header class="fin-janela-topo">
+                    <h2>Agenda</h2>
+                    <div class="fluxo-chave-empresa" role="group" aria-label="O que ver">
+                        ${opcao('agenda', 'Chamados')}${opcao('escala', 'Escala de trabalho')}
+                    </div>
+                </header>
+                <div class="fin-corpo${painelAgendaAberto ? '' : ' recolhido'}" data-corpo-agenda>
+                    <div class="fin-tabela-area agd-area">${area}</div>
+                    <div class="fin-lateral">
+                        <button type="button" class="fin-recolher" onclick="alternarPainelAgenda()" aria-expanded="${painelAgendaAberto}"
+                            title="${painelAgendaAberto ? 'Recolher' : 'Mostrar'} a bandeja">${iconeFin('seta')}</button>
+                        <aside class="fin-painel agd-painel">${painel}</aside>
+                    </div>
+                </div>
+            </section>
+        </div>`
+}
+
+function alternarPainelAgenda() {
+    const corpo = document.querySelector('[data-corpo-agenda]')
+    if (!corpo) return
+    painelAgendaAberto = corpo.classList.contains('recolhido')
+    corpo.classList.toggle('recolhido', !painelAgendaAberto)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(painelAgendaAberto))
+    if (botao) botao.title = `${painelAgendaAberto ? 'Recolher' : 'Mostrar'} a bandeja`
 }
 
 function trocarAbaAgenda(aba) {
@@ -53,35 +84,36 @@ async function telaEscalaTrabalho() {
         escalaTrabalho.mes = base.getMonth()
     }
 
-    tela.innerHTML = `
-        <div class="agenda-wrap escala-wrap">
-            ${abasAgendaEscala('escala')}
-            <div class="agenda-topo escala-topo">
-                <div class="escala-barra">
-                    <div class="escala-mes">
-                        <button type="button" onclick="mudarMesEscala(-1)" aria-label="Mês anterior">‹</button>
-                        <strong id="escala-mes-nome"></strong>
-                        <button type="button" onclick="mudarMesEscala(1)" aria-label="Próximo mês">›</button>
-                    </div>
-                    <div class="escala-estados" id="escala-estados"></div>
-                    <div class="escala-acoes" id="escala-acoes"></div>
-                </div>
-                <div class="escala-regra">
-                    <b>Jornada:</b> segunda a sábado, 08h00 às 17h24 (1 h de almoço), 42 h semanais · domingo sempre folga ·
-                    <b>sábado trabalhado</b> = folga no domingo + 1 dia na semana · <b>sábado não trabalhado</b> = folga sábado e domingo.
-                </div>
-                <div class="escala-legenda">
-                    <span><i class="escala-celula s-trabalho"></i>Trabalho</span>
-                    <span><i class="escala-celula s-sabado">SÁB</i>Sábado trabalhado</span>
-                    <span><i class="escala-celula s-folga">F</i>Folga da semana</span>
-                    <span><i class="escala-celula s-domingo"></i>Fim de semana livre</span>
-                    <span><i class="escala-celula s-feriado">FER</i>Feriado</span>
-                    <span><i class="escala-celula s-ausencia">FÉR</i>Férias / ausência</span>
-                    <span><i class="escala-celula s-trabalho ajustada"></i>Trocado pelo supervisor</span>
-                </div>
+    tela.innerHTML = molduraAgendaEscala('escala', {
+        area: '<div class="agenda-box escala-box"><div class="agenda-table-wrap" id="escala-tabela"></div></div>',
+        painel: `
+            <div class="escala-mes">
+                <button type="button" onclick="mudarMesEscala(-1)" aria-label="Mês anterior">‹</button>
+                <strong id="escala-mes-nome"></strong>
+                <button type="button" onclick="mudarMesEscala(1)" aria-label="Próximo mês">›</button>
             </div>
-            <div class="agenda-box escala-box"><div class="agenda-table-wrap" id="escala-tabela"></div></div>
-        </div>`
+            <small class="agd-rotulo">Estado</small>
+            <div class="escala-estados" id="escala-estados"></div>
+            <hr>
+            <div id="escala-acoes"></div>
+            <hr>
+            <small class="agd-rotulo">Legenda</small>
+            <div class="escala-legenda">
+                <span><i class="escala-celula s-trabalho"></i>Trabalho</span>
+                <span><i class="escala-celula s-sabado">SÁB</i>Sábado trabalhado</span>
+                <span><i class="escala-celula s-folga">F</i>Folga da semana</span>
+                <span><i class="escala-celula s-domingo"></i>Fim de semana livre</span>
+                <span><i class="escala-celula s-feriado">FER</i>Feriado</span>
+                <span><i class="escala-celula s-ausencia">FÉR</i>Férias / ausência</span>
+                <span><i class="escala-celula s-trabalho ajustada"></i>Trocado pelo supervisor</span>
+            </div>
+            <hr>
+            <div class="escala-regra">
+                <b>Jornada:</b> seg a sáb, 08h00 às 17h24 (1 h de almoço), 42 h semanais. Domingo sempre folga.<br>
+                <b>Sábado trabalhado:</b> folga no domingo + 1 dia na semana.<br>
+                <b>Sábado não trabalhado:</b> folga sábado e domingo.
+            </div>`
+    })
 
     await carregarEscalaTrabalho()
 }
@@ -132,8 +164,8 @@ function desenharEscalaTrabalho() {
         <button type="button" class="escala-chip${escalaTrabalho.estado === e ? ' ativo' : ''}" onclick="filtrarEstadoEscala('${e}')">
             ${e === 'TODOS' ? 'Todos' : e}</button>`).join('')
     document.getElementById('escala-acoes').innerHTML = `
-        ${podeEditar ? '<button type="button" onclick="abrirTurmasEscala()">Turmas</button>' : ''}
-        <button type="button" class="sec" onclick="baixarExcelEscala()">Baixar Excel</button>`
+        ${podeEditar ? `<button type="button" class="fin-acao" onclick="abrirTurmasEscala()">${iconeFin('pessoa')}<span>Turmas</span></button>` : ''}
+        <button type="button" class="fin-acao" onclick="baixarExcelEscala()">${iconeFin('excel')}<span>Baixar Excel</span></button>`
 
     const hoje = isoEscala(dataServidor())
     const cabecalho = dias.map(d => {
