@@ -293,11 +293,12 @@
 
 /* Abas Agenda / Escala de trabalho (js/escala_trabalho.js) */
 .agenda-wrap:has(> .agenda-abas) { grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
-.agenda-abas { display: flex; gap: 6px; border-bottom: 1px solid #d8e3dc; }
-.agenda-aba { border: 1px solid transparent; border-bottom: 0; background: none; padding: 8px 16px; border-radius: 10px 10px 0 0;
-  font: inherit; font-size: 13px; font-weight: 600; color: #43574a; cursor: pointer; margin-bottom: -1px; }
-.agenda-aba:hover { background: #edf4ef; }
-.agenda-aba.ativa { background: #f5f8f6; border-color: #d8e3dc; color: #294e35; }
+.agenda-abas { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; background: #f5f8f6; border: 1px solid #d8e3dc;
+  border-radius: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
+.agenda-aba { border: 0; background: none; padding: 7px 16px; border-radius: 8px;
+  font: inherit; font-size: 13px; font-weight: 600; color: #43574a; cursor: pointer; }
+.agenda-aba:hover { background: #e3ede6; }
+.agenda-aba.ativa { background: #477d59; color: #fff; }
 .agenda-aba:focus-visible { outline: 2px solid #648e73; outline-offset: 2px; }
 
 /* Escala de trabalho */
