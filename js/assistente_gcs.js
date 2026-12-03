@@ -680,6 +680,13 @@ function propostaChatGCS(a) {
         </div>`
 }
 
+// Guia "Fluxo pós-aprovação" (PDF em docs/): o Gecê sugere ao abrir o chat e quando a pergunta é sobre esse caminho.
+// Só para a equipe: cliente de fora não vê.
+const GUIA_POS_APROVACAO = 'docs/fluxo-pos-aprovacao.pdf'
+const ASSUNTO_GUIA_GCS = /pedido|requisi|aprova|aceit|libera|log[ií]stica|rastrei|pe[cç]as dispon|faturar|faturamento/i
+const guiaChatGCS = () => chatGCS.situacao?.modo !== 'cliente' && chatGCS.situacao?.pronto !== false
+const botaoGuiaChatGCS = () => `<button type="button" class="chatgcs-guia" onclick="window.open('${GUIA_POS_APROVACAO}', '_blank', 'noopener')">📄 Orçamento aprovado, e agora? Ver o passo a passo</button>`
+
 function desenharChatGCS() {
     const alvo = document.getElementById('mensagensChatGCS')
     if (!alvo) return
@@ -690,7 +697,8 @@ function desenharChatGCS() {
                 ? 'Pergunte sobre os chamados da sua empresa (quantos, status, datas) ou como fazer algo no GCS.'
                 : chatGCS.situacao?.modo === 'basico'
                 ? 'Tire dúvidas de uso ou consulte o que você já vê nas telas, como "quantos chamados eu abri este mês?". Se eu não souber, a dúvida vira uma sugestão de melhoria.'
-                : 'Tire dúvidas de uso, consulte os dados, peça relatórios em Excel ou peça para lançar algo: se faltar informação, eu pergunto. Nada é gravado sem o seu Confirmar.'}</div>`
+                : 'Tire dúvidas de uso, consulte os dados, peça relatórios em Excel ou peça para lançar algo: se faltar informação, eu pergunto. Nada é gravado sem o seu Confirmar.'}
+            ${guiaChatGCS() ? `<div class="chatgcs-sugestao"><small>Quer ver um passo a passo?</small>${botaoGuiaChatGCS()}</div>` : ''}</div>`
         return
     }
     const noFim = alvo.scrollHeight - alvo.scrollTop - alvo.clientHeight < 120
@@ -702,6 +710,7 @@ function desenharChatGCS() {
             ${t.resposta ? markdownChatGCS(t.resposta) : ''}
             ${(t.relatorios || []).map((r, i) => `<button type="button" class="chatgcs-excel" onclick="baixarChatGCS('${t.id}', ${i})">Baixar Excel: ${escChatGCS(r.titulo)} (${Number(r.total) || 0})</button>`).join('')}
             ${(t.acoes || []).map(propostaChatGCS).join('')}
+            ${t.situacao !== 'PENSANDO' && guiaChatGCS() && ASSUNTO_GUIA_GCS.test(t.pergunta || '') ? botaoGuiaChatGCS() : ''}
         </div></div>`).join('')
     if (noFim || chatGCS.enviando) alvo.scrollTop = alvo.scrollHeight
 }

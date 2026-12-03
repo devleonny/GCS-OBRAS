@@ -235,7 +235,9 @@ async function criarElementosIniciais() {
         .map(dados => modeloTabPendencias(dados))
         .join('')
 
-    const jogo = `<canvas id="jogoPendencias" width="620" height="180"></canvas>`
+    // Técnico na Rota fora para cliente e técnico (03/12/2026, pedido do dono; o servidor também recusa o placar).
+    const semJogo = ['cliente', 'técnico'].includes(acesso?.permissao)
+    const jogo = semJogo ? '' : `<canvas id="jogoPendencias" width="620" height="180"></canvas>`
 
     const mensagem = como
         ? `você está vendo as pendências de <b>${escaparAtributo(como)}</b>, como aparecem para essa pessoa (só para ver).${blocos ? '' : '<br>Não existem pendências para essa pessoa.'}`
@@ -271,7 +273,7 @@ async function criarElementosIniciais() {
     if (como)
         return
 
-    if(!blocos)
+    if (!blocos && !semJogo)
         await atribuirFuncoesJogo()
 
     // Popup de aniversariantes do dia (uma vez por dia; não espera para não travar a tela).
