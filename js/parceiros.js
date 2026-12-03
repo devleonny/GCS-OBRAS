@@ -72,7 +72,7 @@ async function concluirAprovacaoParceiro(id, idLpu, idOcorrencia, pagamento) {
             ts: Date.now(),
             aba: correcoes[id]?.aba || id,
             descricao: `🟢 Pagamento aprovado por ${pagamento.aprovado_gerente_por || acesso.usuario} no valor de ${dinheiroTexto(valor)}${observacaoGerenteParceiro(pagamento) ? `
-Observação: ${observacaoGerenteParceiro(pagamento)}` : ''}`,
+Observação: ${escaparAtributo(observacaoGerenteParceiro(pagamento))}` : ''}`,
             dtCorrecao: '', tipoCorrecao: 'WRuo2'
         })
     }
