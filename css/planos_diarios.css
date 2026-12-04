@@ -20,6 +20,8 @@
 .diario-carregando img { width: 5rem; }
 .diario-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .side-menu .menu-item.menu-especial { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #ffffff32; }
+/* Especiais seguidos (Checklist, Dashboards) formam um bloco: a divisória fica só depois do último. */
+.side-menu .menu-item.menu-especial:has(+ .menu-item.menu-especial) { margin-bottom: 4px; padding-bottom: 0; border-bottom: none; }
 .menu-etiqueta-especial { position: relative; font-size: 10px; font-weight: 500; padding: 2px 7px; border: 1px solid #ffffff4d; border-radius: 4px; margin-left: auto; color: #e1ebe5; }
 @property --angulo-etiqueta-especial { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .menu-etiqueta-especial::after {
