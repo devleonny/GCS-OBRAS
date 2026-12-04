@@ -193,7 +193,7 @@ function desenharDashFluxo() {
         return { nome: uf, quantidade: Math.round(pctFluxo(r.concluidos, r.total)), total: r.total, concluidos: r.concluidos }
     }).sort((a, b) => b.total - a.total)
     const ultimos = Object.entries(linhas.filter(l => !l.cancelado && !l.concluido).reduce((a, l) => {
-        const s = l.atual || 'Sem status de execução'
+        const s = l.atual || 'Não iniciado'
         a[s] = (a[s] || 0) + 1
         return a
     }, {})).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade)
@@ -205,7 +205,7 @@ function desenharDashFluxo() {
             <div class="dash-hero">
                 <span class="dash-rotulo">Concluídas</span>
                 <span class="dash-hero-valor">${pctTextoFluxo(geral.concluidos, geral.total)}</span>
-                <span class="dash-nota">${numeroDash(geral.concluidos)} de ${numeroDash(geral.total)} chamados com status atual SOLUCIONADA / atendimento realizado</span>
+                <span class="dash-nota">${numeroDash(geral.concluidos)} de ${numeroDash(geral.total)} chamados SOLUCIONADA / atendimento realizado, ou só faturados (sem atendimento a fazer)</span>
             </div>
             <div class="dash-hero dbf-hero-fat">
                 <span class="dash-rotulo">Em aberto</span>
@@ -228,7 +228,7 @@ function desenharDashFluxo() {
                 <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
                 ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
                 <p class="dash-nota">Status atual de cada chamado em aberto, sem os status internos (pagamento de parceiro, faturado, orçamento criado
-                    automático e pendências internas). "Sem status de execução" = o chamado só tem status internos, nenhum de atendimento.</p>
+                    automático e pendências internas). "Não iniciado" = chamado ainda sem nenhum status de atendimento e sem faturamento.</p>
             </div>
         </section>
 
@@ -422,7 +422,7 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.cidade || '')}</td>
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
-                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(l.atual || '—')}</td>
+                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(l.atual || (l.concluido ? 'FATURADO' : 'Não iniciado'))}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
                 }).join('')}</tbody>
