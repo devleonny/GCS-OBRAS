@@ -186,7 +186,8 @@ async function telaOrcamentos() {
             'Total': { chave: 'total_geral', tipoPesquisa: 'valor' },
             'Pedidos': { chave: 'total_pedidos', tipoPesquisa: 'valor' },
             'Requisições': { chave: 'total_requisicoes', tipoPesquisa: 'valor' },
-            'Custo até agora': { chave: 'total_pagamentos', tipoPesquisa: 'valor' }
+            'Custo até agora': { chave: 'total_pagamentos', tipoPesquisa: 'valor' },
+            'Margem': {}
         },
         funcaoAdicional: ['aposCarregarOrcamentos'],
         body: 'linhas',
@@ -320,6 +321,17 @@ function barraCustoOrcamento(custo, total) {
         <span class="orc-custo-barra"><i style="width: ${largura}%"></i></span>
         <span class="orc-custo-pct">${textoPct}</span>
     </span>`
+}
+
+// Margem até agora (03/12/2026): (total − custo) / total, com todo o custo do painel (pessoal incluído, só a soma).
+// Mesmas faixas da barra de custo: custo ≥ 40% (margem ≤ 60%) é crítico, 30–40% é atenção.
+function margemOrcamento(custo, total) {
+    const base = Number(total) || 0
+    if (base <= 0) return '<span class="orc-margem vazio">—</span>'
+    const m = (base - (Number(custo) || 0)) / base * 100
+    const situacao = m < 0 ? 'negativa' : m <= 60 ? 'critico' : m <= 70 ? 'atencao' : 'normal'
+    const texto = `${m.toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(m) < 10 ? 1 : 0 })}%`
+    return `<span class="orc-margem ${situacao}" title="Margem até agora: ${escaparAtributo(dinheiroTexto(base - (Number(custo) || 0)))} (${texto} do total)">${texto}</span>`
 }
 
 // Diferença entre o Total e o Valor original: colunas nativas da mvw_dados_orcamentos (gcs
@@ -502,6 +514,7 @@ async function criarLinhaOrcamento(orcamento) {
         <td class="fin-valor" title="${qtdePed ? `${qtdePed} pedido${qtdePed === 1 ? '' : 's'}` : 'Sem pedidos'}">${qtdePed ? dinheiro(total_pedidos) : ''}</td>
         <td class="fin-valor" title="${qtdeReq ? `${qtdeReq} requisiç${qtdeReq === 1 ? 'ão' : 'ões'}` : 'Sem requisições'}">${qtdeReq ? dinheiro(total_requisicoes) : ''}</td>
         <td class="fin-valor orc-col-custo">${barraCustoOrcamento(total_pagamentos, total_geral)}</td>
+        <td class="fin-valor orc-col-margem">${margemOrcamento(total_pagamentos, total_geral)}</td>
     `
 
     const envelopar = (titulo, lista, quantidade = 0) => `
@@ -887,7 +900,8 @@ async function baixarExcelOrcamentos() {
                 { titulo: 'Qtde. de requisições', largura: 10, centro: true, valor: o => Number(o.qtde_requisicoes) || 0 },
                 { titulo: 'Notas', largura: 22, valor: o => (o.notas || []).map(n => n?.n_nota).filter(Boolean).join(', ') },
                 { titulo: 'Custo até agora', largura: 15, tipo: 'moeda', soma: true, valor: o => Number(o.total_pagamentos) || 0 },
-                { titulo: 'Custo % do total', largura: 11, valor: o => Number(o.total_geral) ? Math.round(Number(o.total_pagamentos || 0) / Number(o.total_geral) * 1000) / 10 : '' }
+                { titulo: 'Custo % do total', largura: 11, valor: o => Number(o.total_geral) ? Math.round(Number(o.total_pagamentos || 0) / Number(o.total_geral) * 1000) / 10 : '' },
+                { titulo: 'Margem %', largura: 10, valor: o => Number(o.total_geral) ? Math.round((Number(o.total_geral) - Number(o.total_pagamentos || 0)) / Number(o.total_geral) * 1000) / 10 : '' }
             ]
         })
     } catch (err) {

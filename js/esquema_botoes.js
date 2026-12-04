@@ -318,7 +318,7 @@ const esquemaBotoes = {
                 { nome: 'Categorias', funcao: 'telaCategoriasFin', acesso: 'financeiro.categorias', svg: 'pizza' },
                 // Relatórios (antes num menu próprio, com as mesmas permissões). O Dashboard (que veio de Reembolsos) e os
                 // Custos de Pessoal saíram em 26/11/2026: os gráficos estão no Fluxo de Caixa + e o rateio de pessoal nos lotes.
-                { nome: 'Custos por Departamento', funcao: 'telaCustosDepartamentos', acesso: 'financeiro.custos_departamento', svg: 'custos_departamentos' }
+                // Custos por Departamento saiu em 03/12/2026: a margem fica na lista de Orçamentos e o detalhe no Painel de Custos.
             ]
         },
         // Menu Fiscal (js/fiscal_pastas.js): pastas de documentos por empresa/imposto, XMLs e valores recebidos.

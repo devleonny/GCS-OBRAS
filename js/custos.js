@@ -1,6 +1,7 @@
 // Painel de Custos: os números vêm de /painel-custos, a mesma fonte do relatório de custos
-// (pagamentos válidos + PESSOAL). Todos veem o pessoal como valor geral; adm/diretoria/fin
-// veem também o detalhe mensal. Desde 26/11/2026 o pessoal entra pelo rateio das faturas dos lotes (tela Custos de
+// (pagamentos válidos + PESSOAL). Sigilo do pessoal (03/12/2026): só adm/diretoria/fin veem o custo de pessoal
+// (cartão e categorias); os demais veem as somas, com o pessoal dentro de "Outros custos (consolidado)", e a
+// aba Pagamentos sem as linhas de pessoal (filtro de segurança no servidor). Margem = (orçamento − custo) / orçamento. Desde 26/11/2026 o pessoal entra pelo rateio das faturas dos lotes (tela Custos de
 // Pessoal removida); set/out de 2026 seguem pelo rateio antigo (custos_pessoal_rateio, congelada).
 const dadosPainelCustos = new Map()
 
@@ -40,6 +41,7 @@ async function painelCustos(contrato) {
             custo_previsto,
             custo_pessoal,
             pessoal_por_mes,
+            margem,
             cidade,
             cliente
         } = await buscarPainelCustos(contrato)
@@ -114,17 +116,19 @@ async function painelCustos(contrato) {
                         <small class="pc-sub">Realizado ${dinheiro(custo_realizado)} · Previsto ${dinheiro(custo_previsto)}</small>
                     </div>
 
+                    ${custo_pessoal !== null && custo_pessoal !== undefined ? `
                     <div class="pc-card">
                         <span class="pc-rotulo">Custo de pessoal</span>
                         <b class="pc-valor">${dinheiro(custo_pessoal)}</b>
                         ${custo_total ? `<small>${String(Math.round(custo_pessoal / custo_total * 1000) / 10).replace('.', ',')}% do custo</small>` : ''}
                         ${detalhePessoal}
-                    </div>
+                        <small class="pc-sigilo">Só adm, diretoria e financeiro veem o custo de pessoal</small>
+                    </div>` : ''}
 
                     <div class="pc-card ${orcamento && saldo < 0 ? 'pc-estourado' : ''}">
                         <span class="pc-rotulo">Saldo do orçamento</span>
                         <b class="pc-valor">${orcamento ? dinheiro(saldo) : '—'}</b>
-                        ${orcamento ? `<small>${saldo < 0 ? 'Custo acima do orçamento' : 'Disponível'}</small>` : '<small>Sem orçamento vinculado</small>'}
+                        ${orcamento ? `<small>${saldo < 0 ? 'Custo acima do orçamento' : 'Disponível'}${margem !== null && margem !== undefined ? ` · margem <b>${String(margem).replace('.', ',')}%</b>` : ''}</small>` : '<small>Sem orçamento vinculado</small>'}
                     </div>
                 </section>
 

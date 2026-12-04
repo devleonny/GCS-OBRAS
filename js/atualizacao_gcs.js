@@ -51,10 +51,6 @@ const AtualizacaoGCS = (() => {
         abrirControleFaturamento: { estado: () => [estadoControleFat, ['ano', 'painel']], selecao: () => selecaoControleFat },
         telaContasFin: { estado: () => [filtroContasFin, ['app', 'tipo', 'busca', 'ordem', 'desc']] },
         telaCategoriasFin: { estado: () => [estadoCategoriasFin, ['verExcluidas', 'filtro']] },
-        telaCustosDepartamentos: {
-            estado: () => [relatorioCustosDep, ['aba']],
-            depois: e => e?.aba && e.aba !== 'departamentos' && ABAS_CUSTOS_DEP[e.aba] ? abrirAbaCustosDep(e.aba) : null
-        },
         telaPIT: {},
         telaRH: { estado: () => [estadoRH, ['visao', 'busca', 'situacao', 'mostrarDesligados']], parada: () => estadoRH.visao !== 'ficha' },
         telaComposicoes: {},
