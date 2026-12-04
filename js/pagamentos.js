@@ -727,7 +727,8 @@ async function carregarImpactoCaixaPag(id) {
         texto += ' Para mudar a data ou negociar, reprove com a justificativa.'
     }
     el.className = `pag-impacto pag-impacto-${classe}`
-    el.innerHTML = `<b class="pag-impacto-titulo">${classe === 'ok' ? '✓' : '⚠'} ${titulo}</b><span>${texto}${fluxo}</span>`
+    el.innerHTML = `<b class="pag-impacto-titulo">${classe === 'ok' ? '✓' : '⚠'} ${titulo}</b><span>${texto}${fluxo}</span>
+        <small class="pag-impacto-quem">🔒 Só os acessos adm, diretoria e financeiro veem este quadro: quem pediu o pagamento não vê.</small>`
 }
 
 // ---------- Chamado do departamento (ORC_xxx / Gxxx) direto no pagamento ----------
