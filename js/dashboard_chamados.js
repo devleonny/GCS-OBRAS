@@ -300,16 +300,18 @@ const SERIES_CHAMADOS = [{ chave: 'abertos', nome: 'Abertos' }, { chave: 'soluci
 function mensalDash(mensal = [], L = 760, { series = SERIES_CHAMADOS, formatar = numeroDash, eixo = numeroDash } = {}) {
     if (!mensal.length) return '<p class="dash-vazio">Sem dados no período.</p>'
 
+    // Uma ou duas séries (Dashboards › Boticário usa só "Concluídos").
     const [s1, s2] = series
+    const v2 = m => s2 ? m[s2.chave] : 0
     const A = 240, margem = { e: eixo === numeroDash ? 40 : 64, d: 8, t: 12, b: 28 }
     const largura = L - margem.e - margem.d, altura = A - margem.t - margem.b
-    const maximo = Math.max(1, ...mensal.flatMap(m => [m[s1.chave], m[s2.chave]]))
+    const maximo = Math.max(1, ...mensal.flatMap(m => [m[s1.chave], v2(m)]))
     const passo = 10 ** Math.floor(Math.log10(maximo / 4 || 1))
     const tick = [1, 2, 5, 10].map(f => f * passo).find(t => maximo / t <= 5) || passo * 10
     const topo = Math.ceil(maximo / tick) * tick
     const y = v => margem.t + altura - v / topo * altura
     const banda = largura / mensal.length
-    const barra = Math.min(24, Math.max(3, (banda - 10) / 2))
+    const barra = s2 ? Math.min(24, Math.max(3, (banda - 10) / 2)) : Math.min(36, Math.max(4, banda - 12))
     const pularRotulo = mensal.length > 18 ? 2 : 1
 
     // Coluna com ponta arredondada (4px) e base reta.
@@ -328,11 +330,11 @@ function mensalDash(mensal = [], L = 760, { series = SERIES_CHAMADOS, formatar =
         const [ano, mes] = m.mes.split('-')
         const nome = `${MESES_DASH[Number(mes) - 1]}/${ano.slice(2)}`
         const x0 = margem.e + i * banda, centro = x0 + banda / 2
-        const dica = textoDash(`${nome} · ${s1.nome} ${formatar(m[s1.chave])} · ${s2.nome} ${formatar(m[s2.chave])}`)
+        const dica = textoDash(`${nome} · ${s1.nome} ${formatar(m[s1.chave])}${s2 ? ` · ${s2.nome} ${formatar(m[s2.chave])}` : ''}`)
         return `
             <g>
-                ${coluna(centro - barra - 1, m[s1.chave], 'var(--dash-serie-1)')}
-                ${coluna(centro + 1, m[s2.chave], 'var(--dash-serie-2)')}
+                ${coluna(s2 ? centro - barra - 1 : centro - barra / 2, m[s1.chave], 'var(--dash-serie-1)')}
+                ${s2 ? coluna(centro + 1, m[s2.chave], 'var(--dash-serie-2)') : ''}
                 ${i % pularRotulo === 0 ? `<text class="dash-eixo" x="${centro}" y="${A - 8}" text-anchor="middle">${nome}</text>` : ''}
                 <rect class="dash-alvo" x="${x0}" y="${margem.t}" width="${banda}" height="${altura}" tabindex="0" role="img" aria-label="${dica}" data-dica="${dica}"></rect>
             </g>`
@@ -340,18 +342,18 @@ function mensalDash(mensal = [], L = 760, { series = SERIES_CHAMADOS, formatar =
 
     const tabela = mensal.map(m => {
         const [ano, mes] = m.mes.split('-')
-        return `<tr><td>${MESES_DASH[Number(mes) - 1]}/${ano}</td><td>${formatar(m[s1.chave])}</td><td>${formatar(m[s2.chave])}</td></tr>`
+        return `<tr><td>${MESES_DASH[Number(mes) - 1]}/${ano}</td><td>${formatar(m[s1.chave])}</td>${s2 ? `<td>${formatar(m[s2.chave])}</td>` : ''}</tr>`
     }).join('')
 
     return `
         <div class="dash-legenda">
             <span><i style="background: var(--dash-serie-1)"></i>${s1.nome}</span>
-            <span><i style="background: var(--dash-serie-2)"></i>${s2.nome}</span>
+            ${s2 ? `<span><i style="background: var(--dash-serie-2)"></i>${s2.nome}</span>` : ''}
         </div>
-        <svg class="dash-mensal" viewBox="0 0 ${L} ${A}" role="group" aria-label="${s1.nome} e ${s2.nome} por mês">${grades.join('')}${meses}</svg>
+        <svg class="dash-mensal" viewBox="0 0 ${L} ${A}" role="group" aria-label="${s1.nome}${s2 ? ` e ${s2.nome}` : ''} por mês">${grades.join('')}${meses}</svg>
         <details class="dash-tabela-detalhe">
             <summary>Ver em tabela</summary>
-            <table class="dash-tabela"><thead><tr><th>Mês</th><th>${s1.nome}</th><th>${s2.nome}</th></tr></thead><tbody>${tabela}</tbody></table>
+            <table class="dash-tabela"><thead><tr><th>Mês</th><th>${s1.nome}</th>${s2 ? `<th>${s2.nome}</th>` : ''}</tr></thead><tbody>${tabela}</tbody></table>
         </details>`
 }
 

@@ -205,10 +205,10 @@ function desenharDashFluxo() {
         return { nome: uf, quantidade: Math.round(pctFluxo(r.concluidos, r.total)), total: r.total, concluidos: r.concluidos }
     }).sort((a, b) => b.total - a.total)
     const ultimos = Object.entries(linhas.filter(l => !l.cancelado && !l.concluido).reduce((a, l) => {
-        const s = l.atual || 'SEM STATUS'
+        const s = l.atual || 'Sem status de execução'
         a[s] = (a[s] || 0) + 1
         return a
-    }, {})).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade).slice(0, 10)
+    }, {})).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade)
 
     const largura = Math.max(520, conteudo.clientWidth - 34)
 
@@ -234,6 +234,13 @@ function desenharDashFluxo() {
             ${pilhaFluxo(geral)}
         </section>
 
+        <section class="dash-card">
+            <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
+            ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
+            <p class="dash-nota">Status atual de cada chamado em aberto, sem os status internos (pagamento de parceiro, faturado, orçamento criado
+                automático e pendências internas). "Sem status de execução" = o chamado só tem status internos, nenhum de atendimento.</p>
+        </section>
+
         <section class="dash-linha">
             ${cartaoTipoFluxo('Franqueadas', franq, 'Loja na aba Base Franquias da planilha de acompanhamento (código "123 | loja").')}
             ${cartaoTipoFluxo('Próprias', proprias, 'Fora da base de franquias ou da própria Boticário (código "L123 | nome", EUDORA, BLZ…).')}
@@ -245,8 +252,8 @@ function desenharDashFluxo() {
         </section>
 
         <section class="dash-card">
-            <h3>Abertos e concluídos por mês</h3>
-            ${mensalDash(mensalFluxo(linhas), largura, { series: [{ chave: 'abertos', nome: 'Abertos' }, { chave: 'concluidas', nome: 'Concluídos' }] })}
+            <h3>Concluídos por mês</h3>
+            ${mensalDash(mensalFluxo(linhas), largura, { series: [{ chave: 'concluidas', nome: 'Concluídos' }] })}
         </section>
 
         <section class="dash-linha dash-linha-mapa">
@@ -260,18 +267,12 @@ function desenharDashFluxo() {
             </div>
         </section>
 
-        <section class="dash-linha">
-            <div class="dash-card">
-                <h3>Como foram achados</h3>
-                ${barrasDash(Object.entries(ORIGENS_FLUXO).map(([chave, nome]) => ({
-                    nome, quantidade: linhas.filter(l => !l.cancelado && l.origem.includes(chave)).length
-                })), { total: geral.total })}
-                <p class="dash-nota">Um chamado pode ter mais de uma origem.</p>
-            </div>
-            <div class="dash-card">
-                <h3>Status atual dos chamados em aberto</h3>
-                ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
-            </div>
+        <section class="dash-card">
+            <h3>Como foram achados</h3>
+            ${barrasDash(Object.entries(ORIGENS_FLUXO).map(([chave, nome]) => ({
+                nome, quantidade: linhas.filter(l => !l.cancelado && l.origem.includes(chave)).length
+            })), { total: geral.total })}
+            <p class="dash-nota">Um chamado pode ter mais de uma origem.</p>
         </section>
 
         <section class="dash-card">
@@ -364,13 +365,12 @@ function cartaoLoteFluxo(lote, linhas) {
         </div>`
 }
 
-// Abertos (data do chamado) e concluídos (data da conclusão atual) por mês, últimos 18 meses com movimento.
+// Concluídos por mês (data da conclusão atual), últimos 18 meses com movimento.
 function mensalFluxo(linhas) {
     const meses = {}
     for (const l of linhas) {
         if (l.cancelado) continue
-        if (l.aberto_em) (meses[l.aberto_em.slice(0, 7)] ||= { abertos: 0, concluidas: 0 }).abertos++
-        if (l.concluido && l.concluido_em) (meses[l.concluido_em.slice(0, 7)] ||= { abertos: 0, concluidas: 0 }).concluidas++
+        if (l.concluido && l.concluido_em) (meses[l.concluido_em.slice(0, 7)] ||= { concluidas: 0 }).concluidas++
     }
     const chaves = Object.keys(meses).sort()
     if (!chaves.length) return []
@@ -379,7 +379,7 @@ function mensalFluxo(linhas) {
     const [anoFim, mesFim] = chaves.at(-1).split('-').map(Number)
     while (ano < anoFim || (ano === anoFim && mes <= mesFim)) {
         const chave = `${ano}-${String(mes).padStart(2, '0')}`
-        lista.push({ mes: chave, ...(meses[chave] || { abertos: 0, concluidas: 0 }) })
+        lista.push({ mes: chave, ...(meses[chave] || { concluidas: 0 }) })
         if (++mes > 12) { mes = 1; ano++ }
     }
     return lista.slice(-18)
