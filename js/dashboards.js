@@ -137,7 +137,7 @@ const SITUACOES_FLUXO = [
     { nome: 'Outros em aberto', cor: '#c5cfc9', teste: () => true }
 ]
 
-const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', listaTipo: '', geradoEm: null, base: null }
+const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', listaTipo: '', listaSla: '', sla: 60, geradoEm: null, base: null }
 
 const situacaoFluxo = c => c.concluido ? SITUACOES_FLUXO[0].nome
     : SITUACOES_FLUXO.slice(1).find(s => s.teste(c.atual || '')).nome
@@ -316,6 +316,8 @@ function desenharDashFluxo() {
             </div>
         </section>
 
+        ${secaoSlaFluxo(linhas)}
+
         <section class="dash-linha">
             ${cartaoTipoFluxo('Franqueadas', franq, 'Loja na aba Base Franquias da planilha de acompanhamento (código "123 | loja").')}
             ${cartaoTipoFluxo('Próprias', proprias, 'Fora da base de franquias ou da própria Boticário (código "L123 | nome", EUDORA, BLZ…).')}
@@ -351,6 +353,10 @@ function desenharDashFluxo() {
                     <option value="Franqueada">Franqueadas</option>
                     <option value="Própria">Próprias</option>
                 </select>
+                <select id="dbfListaSla" onchange="estadoDashFluxo.listaSla = this.value; desenharListaFluxo()">
+                    <option value="">Todos os prazos</option>
+                    ${SLA_FAIXAS_FLUXO.map(f => `<option value="${f.chave}">${f.nome}</option>`).join('')}
+                </select>
                 <select id="dbfSituacao" onchange="estadoDashFluxo.situacao = this.value; desenharListaFluxo()">
                     <option value="">Todos os status</option>
                     ${opcoesStatusFluxo(linhas)}
@@ -364,6 +370,7 @@ function desenharDashFluxo() {
 
     document.getElementById('dbfSituacao').value = estadoDashFluxo.situacao
     document.getElementById('dbfListaTipo').value = estadoDashFluxo.listaTipo || ''
+    document.getElementById('dbfListaSla').value = estadoDashFluxo.listaSla || ''
     desenharListaFluxo()
     ligarTooltipsDash(conteudo)
 }
@@ -485,6 +492,87 @@ function mensalFluxo(linhas) {
     return lista.slice(-18)
 }
 
+// ---------------------------------------------------------------------------------------------
+// SLA (04/12/2026, a pedido): dias da abertura (1ª data conhecida do chamado, servidor) até a conclusão.
+// Proposta pelo histórico: 60 dias (≈ 77% dos concluídos cumpriram; mediana 38, 80% em até 64).
+// Atenção a partir de 3/4 do prazo. O prazo é escolhido no cartão (só nesta tela; não grava).
+// ---------------------------------------------------------------------------------------------
+const PRAZOS_SLA_FLUXO = [30, 45, 60, 90]
+const SLA_FAIXAS_FLUXO = [
+    { chave: 'ok', nome: 'Concluído no prazo' },
+    { chave: 'fora', nome: 'Concluído fora do prazo' },
+    { chave: 'prazo', nome: 'Aberto no prazo' },
+    { chave: 'atencao', nome: 'Aberto em atenção' },
+    { chave: 'atrasado', nome: 'Aberto atrasado' }
+]
+const diaFluxo = iso => iso ? Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5) : null
+const hojeFluxo = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) }
+
+// { chave, nome, dias, fim } — dias até a conclusão (concluído) ou desde a abertura (aberto); cancelado/sem data: chave ''.
+function slaFluxo(l) {
+    const ini = diaFluxo(l.aberto_em)
+    if (l.cancelado || ini == null) return { chave: '', nome: '', dias: null }
+    const prazo = estadoDashFluxo.sla
+    if (l.concluido) {
+        const fim = diaFluxo(l.concluido_em)
+        if (fim == null) return { chave: '', nome: '', dias: null }
+        const dias = Math.max(0, fim - ini)
+        return { ...SLA_FAIXAS_FLUXO[dias <= prazo ? 0 : 1], dias, fim: true }
+    }
+    const dias = Math.max(0, hojeFluxo() - ini)
+    const f = dias > prazo ? 4 : dias >= Math.round(prazo * 0.75) ? 3 : 2
+    return { ...SLA_FAIXAS_FLUXO[f], dias, fim: false }
+}
+
+function seloSlaFluxo(l) {
+    const s = slaFluxo(l)
+    if (s.dias == null) return '<span class="dash-nota">—</span>'
+    const dica = `${s.nome} · ${s.fim ? `concluído em ${s.dias} dia${s.dias === 1 ? '' : 's'}` : `aberto há ${s.dias} dia${s.dias === 1 ? '' : 's'}`} (prazo ${estadoDashFluxo.sla})`
+    return `<span class="dbf-sla ${s.chave}" title="${textoDash(dica)}">${numeroDash(s.dias)} d</span>`
+}
+
+const percentilFluxo = (ordenados, p) => ordenados.length ? ordenados[Math.min(ordenados.length - 1, Math.ceil(p * ordenados.length) - 1)] : null
+
+function secaoSlaFluxo(linhas) {
+    const prazo = estadoDashFluxo.sla
+    const conc = linhas.filter(l => l.concluido && !l.cancelado).map(slaFluxo).filter(s => s.dias != null)
+    const abertos = linhas.filter(l => !l.concluido && !l.cancelado).map(slaFluxo).filter(s => s.dias != null)
+    const dias = conc.map(s => s.dias).sort((a, b) => a - b)
+    const noPrazo = conc.filter(s => s.chave === 'ok').length
+    const conta = chave => abertos.filter(s => s.chave === chave).length
+    const faixas = [['No mesmo dia', 0, 0], ['1 a 7 dias', 1, 7], ['8 a 15 dias', 8, 15], ['16 a 30 dias', 16, 30],
+        ['31 a 60 dias', 31, 60], ['61 a 90 dias', 61, 90], ['Mais de 90 dias', 91, Infinity]]
+    const porFaixa = lista => faixas.map(([nome, de, ate]) => ({ nome, quantidade: lista.filter(d => d >= de && d <= ate).length }))
+    const d = v => v == null ? '—' : `${numeroDash(v)} dias`
+
+    return `
+        <section class="dash-linha">
+            <div class="dash-card">
+                <div class="dbf-sla-topo">
+                    <h3>SLA · da abertura à conclusão</h3>
+                    <label class="dash-nota">Prazo
+                        <select onchange="estadoDashFluxo.sla = +this.value; desenharDashFluxo()">
+                            ${PRAZOS_SLA_FLUXO.map(p => `<option value="${p}" ${p === prazo ? 'selected' : ''}>${p} dias</option>`).join('')}
+                        </select>
+                    </label>
+                </div>
+                <div class="dbf-sla-kpis">
+                    ${tileDash('Concluídos no prazo', pctTextoFluxo(noPrazo, conc.length), `<span class="dash-nota">${numeroDash(noPrazo)} de ${numeroDash(conc.length)} em até ${prazo} dias</span>`)}
+                    ${tileDash('Tempo mediano', d(percentilFluxo(dias, 0.5)), `<span class="dash-nota">metade concluída até aqui · 80% em até ${d(percentilFluxo(dias, 0.8))}</span>`)}
+                    ${tileDash('Abertos atrasados', numeroDash(conta('atrasado')), `<span class="dash-nota">abertos há mais de ${prazo} dias · ${numeroDash(conta('atencao'))} em atenção (a partir de ${Math.round(prazo * 0.75)})</span>`)}
+                </div>
+                <h4 class="dbf-sla-sub">Há quanto tempo os em aberto estão abertos <span class="dash-nota">${numeroDash(abertos.length)} chamados</span></h4>
+                ${barrasDash(porFaixa(abertos.map(s => s.dias)).filter(f => f.quantidade), { total: abertos.length })}
+                <p class="dash-nota">Abertura = primeira data do chamado (registro ou primeira correção). Proposta pelo histórico: 60 dias
+                    (cerca de 3 em cada 4 concluídos cumpriram); atenção a partir de 3/4 do prazo.</p>
+            </div>
+            <div class="dash-card">
+                <h3>Quanto tempo levaram os concluídos <span class="dash-nota">${numeroDash(conc.length)} chamados</span></h3>
+                ${barrasDash(porFaixa(dias), { total: conc.length })}
+            </div>
+        </section>`
+}
+
 // Status atual de um chamado como aparece na lista (sem atendimento: FATURADO se concluído pelo faturamento, senão Não iniciado).
 const statusFluxo = l => l.atual || (l.concluido ? 'FATURADO' : 'NÃO INICIADO')
 
@@ -513,6 +601,7 @@ function desenharListaFluxo() {
     const linhas = linhasFluxo().filter(l => {
         if (estadoDashFluxo.situacao && statusFluxo(l) !== estadoDashFluxo.situacao) return false
         if (estadoDashFluxo.listaTipo && l.tipo !== estadoDashFluxo.listaTipo) return false
+        if (estadoDashFluxo.listaSla && slaFluxo(l).chave !== estadoDashFluxo.listaSla) return false
         if (!termo) return true
         return [l.chamado, l.loja, l.cidade, l.uf, l.atual, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
     })
@@ -521,7 +610,7 @@ function desenharListaFluxo() {
     alvo.innerHTML = !linhas.length ? '<p class="dash-vazio">Nenhum chamado.</p>' : `
         <div class="dbf-tabela-rolagem">
             <table class="dash-tabela dbf-tabela">
-                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Status atual</th><th>Situação</th></tr></thead>
+                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Status atual</th><th>Situação</th><th>Dias</th></tr></thead>
                 <tbody>${linhas.slice(0, MAX).map(l => {
                     const situacao = l.cancelado ? 'Cancelado' : situacaoFluxo(l)
                     const cor = SITUACOES_FLUXO.find(s => s.nome === situacao)?.cor || '#b42f2f'
@@ -536,6 +625,7 @@ function desenharListaFluxo() {
                             onmouseenter="dicaHistoricoFluxo(this)" onfocus="dicaHistoricoFluxo(this)"
                             onmouseleave="removerTooltipChamadoTecnicos()" onblur="removerTooltipChamadoTecnicos()">${textoDash(statusFluxo(l))}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
+                        <td>${seloSlaFluxo(l)}</td>
                     </tr>`
                 }).join('')}</tbody>
             </table>

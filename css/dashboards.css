@@ -522,3 +522,50 @@
 .dbs-empresas-lista label[hidden] {
     display: none;
 }
+
+/* SLA (04/12/2026): cartão com prazo escolhível, indicadores e selo de dias na lista. */
+.dbf-sla-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.dbf-sla-topo select {
+    margin-left: 6px;
+    padding: 3px 6px;
+    border: 1px solid var(--dash-borda);
+    border-radius: 6px;
+    font: inherit;
+}
+
+.dbf-sla-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 10px 0 14px;
+}
+
+.dbf-sla-sub {
+    margin: 4px 0 8px;
+    font-size: 0.9rem;
+}
+
+.dbf-sla {
+    display: inline-block;
+    min-width: 46px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.dbf-sla.ok { background: #d6f2d6; color: #1f6b2e; }
+.dbf-sla.fora { background: #fbe0e0; color: #9b1c1c; }
+.dbf-sla.prazo { background: #e8eef6; color: #33506f; }
+.dbf-sla.atencao { background: #ffeacf; color: #8a4b00; }
+.dbf-sla.atrasado { background: #b12425; color: #fff; }
