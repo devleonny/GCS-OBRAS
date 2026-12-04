@@ -14,7 +14,23 @@ const LISTA_DASHBOARDS = [
     }
 ]
 
-function telaDashboards() {
+// Lista (04/12/2026): o servidor diz quais dashboards o usuário vê (cliente: só os ligados à empresa dele)
+// e, para o adm, as empresas de cada um, que ele troca pela engrenagem.
+const estadoDashboards = { info: {}, empresas: [], podeEditar: false }
+
+async function chamarApiDashboards(rota, corpo = {}) {
+    const { token } = JSON.parse(localStorage.getItem('acesso') || '{}')
+    const resposta = await fetch(`${api}${rota}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(corpo)
+    })
+    const retorno = await resposta.json().catch(() => ({}))
+    if (!resposta.ok) throw new Error(retorno.mensagem || 'Falha ao falar com o servidor.')
+    return retorno
+}
+
+async function telaDashboards() {
     tela.innerHTML = `
         <div class="dash">
             <div class="dash-topo">
@@ -23,18 +39,86 @@ function telaDashboards() {
                     <p class="dash-subtitulo">Painéis prontos para acompanhar projetos e clientes.</p>
                 </div>
             </div>
-            <div class="dbs-lista">
-                ${LISTA_DASHBOARDS.map((d, i) => `
-                    <button type="button" class="dbs-item" onclick="${d.abrir}()">
-                        <span class="dbs-numero">${i + 1}</span>
-                        <span class="dbs-texto">
-                            <b>${textoDash(d.nome)}</b>
-                            <span>${textoDash(d.descricao)}</span>
-                        </span>
-                        <span class="dbs-seta" aria-hidden="true">›</span>
-                    </button>`).join('')}
-            </div>
+            <div class="dbs-lista" id="dbsLista"><p class="dash-vazio">Carregando…</p></div>
         </div>`
+    try {
+        const r = await chamarApiDashboards('/dashboards/lista')
+        estadoDashboards.info = Object.fromEntries((r.dashboards || []).map(d => [d.id, d]))
+        estadoDashboards.empresas = r.empresas || []
+        estadoDashboards.podeEditar = !!r.podeEditar
+    } catch (err) {
+        const lista = document.getElementById('dbsLista')
+        if (lista) lista.innerHTML = `<p class="dash-vazio">${textoDash(err.message)}</p>`
+        return
+    }
+    desenharListaDashboards()
+}
+
+function desenharListaDashboards() {
+    const lista = document.getElementById('dbsLista')
+    if (!lista) return
+    const visiveis = LISTA_DASHBOARDS.filter(d => estadoDashboards.info[d.id])
+    const ehCliente = acesso?.permissao === 'cliente'
+    lista.innerHTML = !visiveis.length ? '<p class="dash-vazio">Nenhum dashboard liberado para você.</p>' : visiveis.map((d, i) => {
+        const empresas = estadoDashboards.info[d.id].empresas || []
+        return `
+        <div class="dbs-linha">
+            <button type="button" class="dbs-item" onclick="${d.abrir}()">
+                <span class="dbs-numero">${i + 1}</span>
+                <span class="dbs-texto">
+                    <b>${textoDash(d.nome)}</b>
+                    <span>${textoDash(d.descricao)}</span>
+                    ${ehCliente ? '' : `<span class="dbs-empresas">${empresas.length
+                        ? `Liberado para: ${empresas.map(e => `<i>${textoDash(e.nome)}</i>`).join('')}`
+                        : 'Só equipe interna (nenhuma empresa ligada)'}</span>`}
+                </span>
+                <span class="dbs-seta" aria-hidden="true">›</span>
+            </button>
+            ${estadoDashboards.podeEditar ? `<button type="button" class="dbs-engrenagem" title="Empresas que veem este dashboard"
+                aria-label="Empresas que veem ${textoDash(d.nome)}" onclick="empresasDashboard('${d.id}')">⚙</button>` : ''}
+        </div>`
+    }).join('')
+}
+
+// Engrenagem (só adm): marca as empresas cujos usuários-cliente veem o dashboard.
+function empresasDashboard(id) {
+    const d = LISTA_DASHBOARDS.find(x => x.id === id)
+    const ligadas = new Set((estadoDashboards.info[id]?.empresas || []).map(e => e.id))
+    const chave = crypto.randomUUID()
+    const idPopup = popup({
+        titulo: `Empresas · ${d.nome}`,
+        elemento: `
+            <div class="dbs-empresas-form" id="dbsEmp-${chave}">
+                <p>Os usuários-cliente destas empresas veem este dashboard. A equipe interna vê sempre.</p>
+                <input type="search" placeholder="Pesquisar empresa…" oninput="filtrarEmpresasDashboard('${chave}', this.value)">
+                <div class="dbs-empresas-lista">
+                    ${estadoDashboards.empresas.map(e => `
+                        <label data-nome="${textoDash(String(e.nome || '').toLowerCase())}">
+                            <input type="checkbox" value="${textoDash(e.id)}" ${ligadas.has(e.id) ? 'checked' : ''}>
+                            ${textoDash(e.nome || e.id)}
+                        </label>`).join('')}
+                </div>
+            </div>`,
+        botoes: [{ id: `dbsSalvar-${chave}`, texto: 'Salvar' }]
+    })
+    document.getElementById(`dbsSalvar-${chave}`).addEventListener('click', async () => {
+        const empresas = [...document.querySelectorAll(`#dbsEmp-${chave} input[type=checkbox]:checked`)].map(c => c.value)
+        overlayAguarde()
+        try {
+            await chamarApiDashboards('/dashboards/empresas', { dashboard: id, empresas })
+            removerPopup(idPopup)
+            await telaDashboards()
+        } catch (err) {
+            popup({ mensagem: err.message })
+        } finally {
+            removerOverlay()
+        }
+    })
+}
+
+function filtrarEmpresasDashboard(chave, termo) {
+    const t = String(termo || '').trim().toLowerCase()
+    for (const l of document.querySelectorAll(`#dbsEmp-${chave} label`)) l.hidden = !!t && !l.dataset.nome.includes(t)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -213,7 +297,7 @@ function desenharDashFluxo() {
                 <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados ainda sem conclusão</span>
             </div>
             ${tileDash('Chamados', numeroDash(geral.total), `<span class="dash-nota">${numeroDash(geral.lojas)} lojas diferentes</span>`)}
-            ${tileDash('Sem o serviço', numeroDash(foraServico), `<span class="dash-nota">${foraServico
+            ${acesso?.permissao === 'cliente' ? '' : tileDash('Sem o serviço', numeroDash(foraServico), `<span class="dash-nota">${foraServico
                 ? 'chamados de contagem de fluxo (tag ou descrição) com outro serviço: corrigir no chamado'
                 : 'todos com o serviço Contagem de fluxo'}</span>`)}
             ${tileDash('Cancelados', numeroDash(geral.cancelados), '<span class="dash-nota">fora das porcentagens</span>')}

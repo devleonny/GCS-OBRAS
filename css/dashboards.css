@@ -427,3 +427,98 @@
     white-space: nowrap;
     overflow: visible;
 }
+
+/* Lista: item + engrenagem do adm (empresas que veem o dashboard, 04/12/2026). */
+.dbs-linha {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.dbs-linha .dbs-item {
+    flex: 1;
+    min-width: 0;
+}
+
+.dbs-engrenagem {
+    flex: none;
+    width: 46px;
+    border: 1px solid var(--dash-borda);
+    border-radius: 10px;
+    background: var(--dash-cartao);
+    color: var(--dash-tinta-2);
+    font-size: 1.3rem;
+    cursor: pointer;
+}
+
+.dbs-engrenagem:hover,
+.dbs-engrenagem:focus-visible {
+    border-color: var(--dash-destaque);
+    color: var(--dash-destaque);
+    outline: none;
+}
+
+.dbs-texto .dbs-empresas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin-top: 2px;
+    font-size: 0.78rem;
+}
+
+.dbs-empresas i {
+    font-style: normal;
+    font-weight: 600;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--dash-superficie);
+    color: var(--dash-tinta);
+}
+
+.dbs-empresas-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 1rem;
+    min-width: min(26rem, 80vw);
+    text-align: left;
+}
+
+.dbs-empresas-form p {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #4f6058;
+}
+
+.dbs-empresas-form input[type=search] {
+    padding: 6px 8px;
+    border: 1px solid #b8c9be;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.dbs-empresas-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.dbs-empresas-lista label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.dbs-empresas-lista label:hover {
+    background: #eef3f0;
+}
+
+.dbs-empresas-lista label[hidden] {
+    display: none;
+}
