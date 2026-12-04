@@ -5,6 +5,8 @@
 // O comprovante fica no pagamento (fin_baixas.comprovante) e a coluna "Comprovante" da lista mostra quem tem.
 // 02/12/2026: cada página procura primeiro a LINHA do extrato (valor + data + conta). A clara já fica com o comprovante
 // ao ler, e ele vai junto para o pagamento casado com a linha (agora ou quando casar). Também na Conciliação.
+// 04/12/2026: aviso de possível pagamento em duplicidade (p.repetidos: mesma pessoa e valor em até 3 dias) e lote do
+// Sispag sem par na conciliação que fecha sozinho quando os comprovantes do dia somam a linha (lotes, no ler/aplicar).
 
 let comprovantesFin = null // { arquivo, paginas: [...], aplicado: bool, origem: 'faturas' | 'conciliacao' }
 
@@ -30,11 +32,11 @@ async function lerComprovantesFin(input, origem = 'faturas') {
         const enviados = await importarAnexos({ input })
         const enviado = Array.isArray(enviados) ? enviados[0] : null
         if (!enviado?.link) throw new Error('Falha ao enviar o PDF.')
-        const [{ paginas }] = await Promise.all([
+        const [{ paginas, lotes }] = await Promise.all([
             apiFin('comprovantes/ler', { link: enviado.link, nome: arquivo.name }),
             carregarOpcoesFin()
         ])
-        comprovantesFin = { arquivo: arquivo.name, paginas, aplicado: false, origem }
+        comprovantesFin = { arquivo: arquivo.name, paginas, aplicado: false, origem, lotes: lotes || [] }
         paginas.forEach(p => {
             p.sel = p.escolha ? p.candidatos.find(c => c.titulo_id === p.escolha.titulo_id && (c.baixa_id || null) === (p.escolha.baixa_id || null) && Boolean(c.baixas) === Boolean(p.escolha.baixas)) || null : null
             p.marcada = Boolean(p.sel)
@@ -44,12 +46,27 @@ async function lerComprovantesFin(input, origem = 'faturas') {
             p.conta_id = p.sel?.conta_id || ''
         })
         desenharComprovantesFin()
+        if (lotes?.length) popup({ titulo: 'Comprovantes', mensagem: textoLotesComprovantesFin(lotes) })
     } catch (err) {
         popup({ mensagem: mensagemErroEst(err) })
     } finally {
         removerOverlay()
         input.value = ''
     }
+}
+
+// Linhas de lote do Sispag que casaram sozinhas (os comprovantes do dia somaram a linha).
+function textoLotesComprovantesFin(lotes) {
+    return `<b>${lotes.length} linha(s) de lote casada(s) na conciliação:</b><br>${lotes.map(l =>
+        `${dataFin(l.data)} · ${escFin(l.descricao || '')} · ${dinheiro(Math.abs(l.valor))} · ${l.pagamentos} pagamento(s)`).join('<br>')}`
+}
+
+// Possível duplicidade: a mesma pessoa recebeu o mesmo valor em até 3 dias, com outro comprovante.
+function avisoRepetidoComprovanteFin(p) {
+    const rs = p.repetidos || []
+    if (!rs.length) return ''
+    const onde = rs.map(r => `${dataFin(r.data)} (${r.pagina ? `pág. ${r.pagina} deste PDF` : r.titulo_id ? `fatura ${r.titulo_id}` : 'linha do extrato'})`)
+    return `Possível pagamento em DUPLICIDADE: mesmo favorecido e valor em ${escFin([...new Set(onde)].join(', '))}. Se for o mesmo pedido, o Itaú pode ter feito os dois.`
 }
 
 const chaveCandidatoFin = c => c ? (c.baixas?.length ? `b${c.baixas.join('-')}` : c.baixa_id ? `b${c.baixa_id}` : `t${c.titulo_id}`) : ''
@@ -84,6 +101,7 @@ function desenharComprovantesFin() {
         ['Em lote do extrato', conta(p => p.lote), 'ok'],
         ['Pagar e anexar', conta(p => p.marcada && p.sel?.acao === 'PAGAR'), 'ok'],
         ['Só anexar (já pagas)', conta(p => p.marcada && p.sel?.acao === 'ANEXAR'), 'ok'],
+        ['Possível duplicidade', conta(p => p.repetidos?.length), 'alerta'],
         ['Sem extrato nem fatura', conta(p => !p.extrato_ok && !p.lote && !p.sel && !p.duplicado && !p.resultado?.ok), 'alerta'],
         ['Já anexados antes', conta(p => p.duplicado), '']
     ]
@@ -99,7 +117,7 @@ function desenharComprovantesFin() {
                 </header>
                 <div class="fin-comp-corpo">
                     <div class="fin-comp-resumo">${resumo.map(([t, n, cls]) => `<div class="fin-comp-cartao ${cls}"><small>${t}</small><b>${n}</b></div>`).join('')}</div>
-                    <small class="fis-dica">Cada página procura primeiro a linha do extrato (mesmo valor, data e conta): a que achou já ficou com o comprovante, e ele vai junto para o pagamento casado com ela (agora ou quando casar na conciliação). Para pagar/anexar na fatura, as claras já vêm marcadas: confira, troque pela lista ou use "Buscar". Transferências em lote (Sispag: uma linha no extrato com o total do dia) acham o pagamento de cada pessoa entre os casados com essa linha. A fatura só é gravada em "Aplicar marcadas".</small>
+                    <small class="fis-dica">Cada página procura primeiro a linha do extrato (mesmo valor, data e conta): a que achou já ficou com o comprovante, e ele vai junto para o pagamento casado com ela (agora ou quando casar na conciliação). Para pagar/anexar na fatura, as claras já vêm marcadas: confira, troque pela lista ou use "Buscar". Transferências em lote (Sispag: uma linha no extrato com o total do dia) acham o pagamento de cada pessoa entre os casados com essa linha; se a linha ainda não tem par, ela casa sozinha quando os comprovantes do dia somam o valor dela. A fatura só é gravada em "Aplicar marcadas".</small>
                     <div class="fin-abas" role="tablist">
                         <button type="button" role="tab" aria-selected="${aba === 'pendentes'}" onclick="abaComprovantesFin('pendentes')">Pendentes (${pendentes})</button>
                         <button type="button" role="tab" aria-selected="${aba === 'resolvidas'}" onclick="abaComprovantesFin('resolvidas')" title="Ligadas ao extrato já resolvido na conciliação, aplicadas ou já anexadas antes: só para conferir">Já resolvidas (${resolvidas})</button>
@@ -134,7 +152,8 @@ function linhaComprovanteFin(p, i) {
         d.agendamento ? 'Comprovante de AGENDAMENTO: o pagamento pode ainda não ter saído.' : '',
         p.duplicado ? (p.duplicado.titulo_id ? `Este comprovante já está no pagamento da fatura ${escFin(p.duplicado.titulo_id)} (${escFin(p.duplicado.nome || '')}).` : `Este comprovante já está na linha do extrato "${escFin(p.duplicado.nome || '')}".`) : '',
         !p.banco && (d.agencia || d.conta) ? `Conta ${escFin(d.agencia || '')}/${escFin(d.conta || '')} não está ligada na Conciliação: escolha a conta corrente.` : '',
-        repetidoComprovanteFin(p) ? 'A mesma fatura está escolhida em outra página.' : ''
+        repetidoComprovanteFin(p) ? 'A mesma fatura está escolhida em outra página.' : '',
+        avisoRepetidoComprovanteFin(p)
     ].filter(Boolean)
     const opcoes = p.candidatos || []
     const sel = p.sel
@@ -334,7 +353,7 @@ async function aplicarComprovantesFin() {
     if (!ok) return
     overlayAguarde()
     try {
-        const { resultados } = await apiFin('comprovantes/aplicar', {
+        const { resultados, lotes } = await apiFin('comprovantes/aplicar', {
             itens: ps.map(p => ({
                 pagina: p.pagina, link: p.link, nome: p.nome, dados: p.dados, acao: p.sel.acao,
                 titulo_id: p.sel.titulo_id, baixa_id: p.sel.baixa_id || null, baixas: p.sel.baixas || null,
@@ -350,7 +369,7 @@ async function aplicarComprovantesFin() {
         desenharComprovantesFin()
         popup({
             titulo: 'Comprovantes',
-            mensagem: `<b>${resultados.length - falhas} página(s) aplicada(s).</b>${falhas ? `<br>${falhas} ficaram de fora: o motivo está na coluna Situação.` : ''}`,
+            mensagem: `<b>${resultados.length - falhas} página(s) aplicada(s).</b>${falhas ? `<br>${falhas} ficaram de fora: o motivo está na coluna Situação.` : ''}${lotes?.length ? `<br><br>${textoLotesComprovantesFin(lotes)}` : ''}`,
             imagem: falhas ? undefined : 'imagens/concluido.png'
         })
     } catch (err) {
