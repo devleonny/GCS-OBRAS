@@ -3,13 +3,13 @@
 // dashboard de chamados (js/dashboard_chamados.js, css/dashboard_chamados.css); o resto em css/dashboards.css.
 //
 // 1º: Boticário · Contagem de fluxo. O servidor (gcs SCRIPTS/dashboards.js) devolve um chamado por linha,
-// já com tipo (franqueada/própria), lotes, faturado e concluído; as % e os filtros são feitos aqui.
+// já com tipo (franqueada/própria), lotes, status atual e concluído; as % e os filtros são feitos aqui.
 
 const LISTA_DASHBOARDS = [
     {
         id: 'boticario-fluxo',
         nome: 'Boticário · Contagem de fluxo',
-        descricao: 'Chamados de câmera de contagem de fluxo: % faturado e % concluído, franqueadas × próprias e os lotes 460, 52 e 60 lojas.',
+        descricao: 'Chamados de câmera de contagem de fluxo: % concluído e situação atual, franqueadas × próprias e os lotes 460, 52 e 60 lojas.',
         abrir: 'telaDashboardBoticarioFluxo'
     }
 ]
@@ -42,21 +42,22 @@ function telaDashboards() {
 // ---------------------------------------------------------------------------------------------
 
 const LOTES_FLUXO = ['460 LOJAS', '52 LOJAS', '60 LOJAS']
+// Situação pelo status atual do chamado (servidor: último status sem os internos/financeiros).
+// Faturado não aparece: todas as instalações são faturadas (pedido do dono, 04/12/2026).
 const SITUACOES_FLUXO = [
-    { nome: 'Concluída e faturada', cor: '#2a78d6' },
-    { nome: 'Faturada, sem conclusão', cor: '#eb6834' },
-    { nome: 'Concluída, sem faturar', cor: '#9ec5f4' },
-    { nome: 'Em andamento', cor: '#c5cfc9' }
+    { nome: 'Concluída', cor: '#2a78d6', teste: a => /^(SOLUCIONADA|ATENDIMENTO REALIZADO|A FATURAR)/.test(a) },
+    { nome: 'Agendada / em execução', cor: '#6da7ec', teste: a => /AGENDA|EQUIPE|RETORNO TÉCNICO|CHECKLIST|INSTALAÇÃO|EM ANDAMENTO|SUPORTE/.test(a) },
+    { nome: 'Aguardando peças', cor: '#f0a33a', teste: a => /PEÇA|REQUISIÇÃO|SEPARAÇÃO|LOGÍSTICA|MATERIAL/.test(a) },
+    { nome: 'Pendência do cliente / orçamento', cor: '#eb6834', teste: a => /PENDÊNCIA DO CLIENTE|AGUARDANDO APROVAÇÃO|ORÇAMENTO/.test(a) },
+    { nome: 'Sem retorno do cliente', cor: '#b42f2f', teste: a => /^SEM RETORNO/.test(a) },
+    { nome: 'Outros em aberto', cor: '#c5cfc9', teste: () => true }
 ]
 const ORIGENS_FLUXO = { servico: 'Serviço "Contagem de fluxo"', tag: 'Tag do lote / contagem de fluxo', descricao: 'Descrição do chamado' }
 
 const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', geradoEm: null, base: null }
 
-const situacaoFluxo = c =>
-    c.faturado && c.concluido ? SITUACOES_FLUXO[0].nome
-        : c.faturado ? SITUACOES_FLUXO[1].nome
-            : c.concluido ? SITUACOES_FLUXO[2].nome
-                : SITUACOES_FLUXO[3].nome
+const situacaoFluxo = c => c.concluido ? SITUACOES_FLUXO[0].nome
+    : SITUACOES_FLUXO.slice(1).find(s => s.teste(c.atual || '')).nome
 
 const pctFluxo = (n, total) => total ? n / total * 100 : 0
 const pctTextoFluxo = (n, total) => total ? `${pctFluxo(n, total).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'
@@ -171,8 +172,6 @@ function resumoFluxo(linhas) {
     const r = {
         total: validos.length,
         cancelados: linhas.length - validos.length,
-        faturados: validos.filter(l => l.faturado).length,
-        parciais: validos.filter(l => !l.faturado && l.faturado_parcial).length,
         concluidos: validos.filter(l => l.concluido).length,
         lojas: new Set(validos.map(l => l.codigo || l.loja)).size,
         situacoes: SITUACOES_FLUXO.map(s => ({ ...s, quantidade: 0 }))
@@ -205,8 +204,8 @@ function desenharDashFluxo() {
         const r = resumoFluxo(linhas.filter(l => l.uf === uf))
         return { nome: uf, quantidade: Math.round(pctFluxo(r.concluidos, r.total)), total: r.total, concluidos: r.concluidos }
     }).sort((a, b) => b.total - a.total)
-    const ultimos = Object.entries(linhas.filter(l => !l.cancelado).reduce((a, l) => {
-        const s = l.ultimo || 'SEM STATUS'
+    const ultimos = Object.entries(linhas.filter(l => !l.cancelado && !l.concluido).reduce((a, l) => {
+        const s = l.atual || 'SEM STATUS'
         a[s] = (a[s] || 0) + 1
         return a
     }, {})).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade).slice(0, 10)
@@ -218,12 +217,12 @@ function desenharDashFluxo() {
             <div class="dash-hero">
                 <span class="dash-rotulo">Concluídas</span>
                 <span class="dash-hero-valor">${pctTextoFluxo(geral.concluidos, geral.total)}</span>
-                <span class="dash-nota">${numeroDash(geral.concluidos)} de ${numeroDash(geral.total)} chamados com SOLUCIONADA / atendimento realizado</span>
+                <span class="dash-nota">${numeroDash(geral.concluidos)} de ${numeroDash(geral.total)} chamados com status atual SOLUCIONADA / atendimento realizado</span>
             </div>
             <div class="dash-hero dbf-hero-fat">
-                <span class="dash-rotulo">Faturadas</span>
-                <span class="dash-hero-valor">${pctTextoFluxo(geral.faturados, geral.total)}</span>
-                <span class="dash-nota">${numeroDash(geral.faturados)} de ${numeroDash(geral.total)} com FATURADO${geral.parciais ? ` · ${numeroDash(geral.parciais)} só parcial` : ''}</span>
+                <span class="dash-rotulo">Em aberto</span>
+                <span class="dash-hero-valor">${pctTextoFluxo(geral.total - geral.concluidos, geral.total)}</span>
+                <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados ainda sem conclusão</span>
             </div>
             ${tileDash('Chamados', numeroDash(geral.total), `<span class="dash-nota">${numeroDash(geral.lojas)} lojas diferentes</span>`)}
             ${tileDash('Fora do serviço', numeroDash(foraServico), `<span class="dash-nota">achados pela tag ou pela descrição (${pctTextoFluxo(foraServico, geral.total)})</span>`)}
@@ -231,7 +230,7 @@ function desenharDashFluxo() {
         </section>
 
         <section class="dash-card">
-            <h3>Faturado × demais situações</h3>
+            <h3>Situação atual dos chamados</h3>
             ${pilhaFluxo(geral)}
         </section>
 
@@ -246,8 +245,8 @@ function desenharDashFluxo() {
         </section>
 
         <section class="dash-card">
-            <h3>Concluídas e faturadas por mês</h3>
-            ${mensalDash(mensalFluxo(linhas), largura, { series: [{ chave: 'concluidas', nome: 'Concluídas' }, { chave: 'faturadas', nome: 'Faturadas' }] })}
+            <h3>Abertos e concluídos por mês</h3>
+            ${mensalDash(mensalFluxo(linhas), largura, { series: [{ chave: 'abertos', nome: 'Abertos' }, { chave: 'concluidas', nome: 'Concluídos' }] })}
         </section>
 
         <section class="dash-linha dash-linha-mapa">
@@ -270,8 +269,8 @@ function desenharDashFluxo() {
                 <p class="dash-nota">Um chamado pode ter mais de uma origem.</p>
             </div>
             <div class="dash-card">
-                <h3>Último status do chamado</h3>
-                ${barrasDash(ultimos, { total: geral.total })}
+                <h3>Status atual dos chamados em aberto</h3>
+                ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
             </div>
         </section>
 
@@ -291,7 +290,8 @@ function desenharDashFluxo() {
 
         <p class="dash-nota">Universo: chamados não excluídos com serviço Contagem de fluxo, ou com a tag CONTAGEM DE FLUXO / 460 - LOJAS /
             52 - LOJAS / 60 LOJAS (no chamado ou no orçamento), ou com "contagem/contador de fluxo" na descrição. O orçamento de
-            referência do lote 460 fica fora. Concluída = SOLUCIONADA, ATENDIMENTO REALIZADO ou A FATURAR; faturada = aba FATURADO.
+            referência do lote 460 fica fora. Concluída = status atual SOLUCIONADA, ATENDIMENTO REALIZADO ou A FATURAR (chamado reaberto volta a contar como aberto);
+            status internos e financeiros (pagamento de parceiro, faturado) não mudam a situação.
             Base de franquias: ${numeroDash(estadoDashFluxo.base?.lojas)} lojas.</p>`
 
     document.getElementById('dbfSituacao').value = estadoDashFluxo.situacao
@@ -300,7 +300,7 @@ function desenharDashFluxo() {
 }
 
 // Barra empilhada das 4 situações, com legenda e % de cada uma.
-function pilhaFluxo(r) {
+function pilhaFluxo(r, semLegenda = false) {
     if (!r.total) return '<p class="dash-vazio">Sem chamados.</p>'
     const partes = r.situacoes.filter(s => s.quantidade)
     return `
@@ -310,11 +310,11 @@ function pilhaFluxo(r) {
                 return `<i style="flex: ${s.quantidade}; background: ${s.cor}" data-dica="${dica}" tabindex="0"></i>`
             }).join('')}
         </div>
-        <div class="dbf-pilha-legenda">
+        ${semLegenda ? '' : `<div class="dbf-pilha-legenda">
             ${r.situacoes.map(s => `
                 <span><i style="background: ${s.cor}"></i>${s.nome}
                     <b>${pctTextoFluxo(s.quantidade, r.total)}</b> <span class="dash-nota">${numeroDash(s.quantidade)}</span></span>`).join('')}
-        </div>`
+        </div>`}`
 }
 
 function medidorFluxo(rotulo, n, total, cor) {
@@ -335,7 +335,7 @@ function cartaoTipoFluxo(titulo, r, regra) {
             <h3>${titulo} <span class="dash-nota">${numeroDash(r.total)} chamados · ${numeroDash(r.lojas)} lojas</span></h3>
             <div class="dbf-medidores">
                 ${medidorFluxo('Concluídas', r.concluidos, r.total, '#2a78d6')}
-                ${medidorFluxo('Faturadas', r.faturados, r.total, '#eb6834')}
+                ${medidorFluxo('Em aberto', r.total - r.concluidos, r.total, '#c5cfc9')}
             </div>
             ${pilhaFluxo(r)}
             <p class="dash-nota">${regra}</p>
@@ -356,7 +356,7 @@ function cartaoLoteFluxo(lote, linhas) {
             <span class="dbf-lote-pct">${pctTextoFluxo(r.concluidos, r.total)}</span>
             <span class="dash-rotulo">concluído · ${pctTextoFluxo(r.concluidos, vagas)} das ${numeroDash(vagas)} lojas</span>
             ${medidorFluxo('Concluídas', r.concluidos, r.total, '#2a78d6')}
-            ${medidorFluxo('Faturadas', r.faturados, r.total, '#eb6834')}
+            ${pilhaFluxo(r, true)}
             <div class="dbf-lote-tipos">
                 <span>Franqueadas <b>${pctTextoFluxo(franq.concluidos, franq.total)}</b> <span class="dash-nota">${numeroDash(franq.concluidos)}/${numeroDash(franq.total)}</span></span>
                 <span>Próprias <b>${pctTextoFluxo(prop.concluidos, prop.total)}</b> <span class="dash-nota">${numeroDash(prop.concluidos)}/${numeroDash(prop.total)}</span></span>
@@ -364,13 +364,13 @@ function cartaoLoteFluxo(lote, linhas) {
         </div>`
 }
 
-// Concluídas e faturadas por mês da 1ª conclusão / 1º FATURADO (últimos 18 meses com movimento).
+// Abertos (data do chamado) e concluídos (data da conclusão atual) por mês, últimos 18 meses com movimento.
 function mensalFluxo(linhas) {
     const meses = {}
     for (const l of linhas) {
         if (l.cancelado) continue
-        if (l.concluido_em) (meses[l.concluido_em.slice(0, 7)] ||= { concluidas: 0, faturadas: 0 }).concluidas++
-        if (l.faturado_em) (meses[l.faturado_em.slice(0, 7)] ||= { concluidas: 0, faturadas: 0 }).faturadas++
+        if (l.aberto_em) (meses[l.aberto_em.slice(0, 7)] ||= { abertos: 0, concluidas: 0 }).abertos++
+        if (l.concluido && l.concluido_em) (meses[l.concluido_em.slice(0, 7)] ||= { abertos: 0, concluidas: 0 }).concluidas++
     }
     const chaves = Object.keys(meses).sort()
     if (!chaves.length) return []
@@ -379,7 +379,7 @@ function mensalFluxo(linhas) {
     const [anoFim, mesFim] = chaves.at(-1).split('-').map(Number)
     while (ano < anoFim || (ano === anoFim && mes <= mesFim)) {
         const chave = `${ano}-${String(mes).padStart(2, '0')}`
-        lista.push({ mes: chave, ...(meses[chave] || { concluidas: 0, faturadas: 0 }) })
+        lista.push({ mes: chave, ...(meses[chave] || { abertos: 0, concluidas: 0 }) })
         if (++mes > 12) { mes = 1; ano++ }
     }
     return lista.slice(-18)
@@ -393,7 +393,7 @@ function desenharListaFluxo() {
         const situacao = l.cancelado ? 'Cancelado' : situacaoFluxo(l)
         if (estadoDashFluxo.situacao && situacao !== estadoDashFluxo.situacao) return false
         if (!termo) return true
-        return [l.chamado, l.loja, l.cidade, l.uf, l.ultimo, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
+        return [l.chamado, l.loja, l.cidade, l.uf, l.atual, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
     })
     const MAX = 300
     const origens = { servico: 'Serviço', tag: 'Tag', descricao: 'Descrição' }
@@ -401,7 +401,7 @@ function desenharListaFluxo() {
     alvo.innerHTML = !linhas.length ? '<p class="dash-vazio">Nenhum chamado.</p>' : `
         <div class="dbf-tabela-rolagem">
             <table class="dash-tabela dbf-tabela">
-                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Achado por</th><th>Status</th><th>Situação</th></tr></thead>
+                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Achado por</th><th>Status atual</th><th>Situação</th></tr></thead>
                 <tbody>${linhas.slice(0, MAX).map(l => {
                     const situacao = l.cancelado ? 'Cancelado' : situacaoFluxo(l)
                     const cor = SITUACOES_FLUXO.find(s => s.nome === situacao)?.cor || '#b42f2f'
@@ -413,7 +413,7 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
                         <td>${l.origem.map(o => origens[o]).join(', ')}</td>
-                        <td class="dbf-status">${textoDash((l.status || []).join(', '))}</td>
+                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(l.atual || '—')}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
                 }).join('')}</tbody>
