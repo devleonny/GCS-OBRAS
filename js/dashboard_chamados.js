@@ -257,8 +257,7 @@ function barrasDash(itens = [], { total, formatar = numeroDash, complemento } = 
         return `
             <div class="dash-barra-linha${/^sem retorno/i.test(nome) ? ' finalizadora' : ''}">
                 <span class="dash-barra-nome" title="${textoDash(nome)}">${textoDash(nome)}</span>
-                <span class="dash-barra-trilho"><i style="width: ${Math.max(quantidade / maximo * 100, 0.5)}%"></i></span>
-                <span class="dash-barra-valor">${formatar(quantidade)}${pct}${extra}</span>
+                <span class="dash-barra-trilho" style="--frac: ${Math.max(quantidade / maximo, 0.005)}"><i></i><span class="dash-barra-valor">${formatar(quantidade)}${pct}${extra}</span></span>
             </div>`
     }).join('')}</div>`
 }

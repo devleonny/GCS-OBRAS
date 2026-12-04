@@ -17,7 +17,7 @@ const VERSOES_CSS = {
     "controle_faturamento": "61291e34",
     "criar_orcamento": "8aa9a4fb",
     "custos": "b093296b",
-    "dashboard_chamados": "a9742f77",
+    "dashboard_chamados": "fdb446cc",
     "dashboards": "309f8f9c",
     "enderecos": "1165f40a",
     "estilo": "90b1437e",
