@@ -214,6 +214,14 @@ function desenharBarraFpa() {
     const podeMexer = (!temPastas || fpa.pode.pastas) && (!temArquivos || fpa.pode.arquivos)
     const dentroDePasta = fpa.atual != null && !fpa.busca
     const b = []
+    // Uma guia/boleto marcado: lançar a fatura a pagar com ela (ou abrir a que já tem o arquivo).
+    const guia = sel.length === 1 && sel[0].tipo === 'a' && ehGuiaFpa(sel[0].item) ? sel[0].item : null
+    if (guia && fpa.pode.faturas) {
+        const f = guia.faturas?.[0]
+        b.push(f
+            ? `<button type="button" onclick="abrirFaturaFpa(${f.id})" title="Esta guia já está anexada numa fatura a pagar">${iconeFin('ver')} Ver fatura (${escFpa(textoSituacaoFpa(f))})</button>`
+            : `<button type="button" class="fpa-destaque" onclick="lancarFaturaFpa(${guia.id})" title="Abre uma fatura a pagar nova com o valor, o vencimento e o código lidos do arquivo, a empresa da pasta e a categoria do imposto">${iconeFin('incluir')} Lançar fatura a pagar</button>`)
+    }
     if (fpa.pode.pastas && !fpa.busca) b.push(`<button type="button" onclick="novaPastaFpa()">${iconeFin('incluir')} Nova pasta</button>`)
     if (fpa.pode.arquivos && dentroDePasta) b.push(`<button type="button" onclick="document.querySelector('[data-fpa-arquivo]').click()" title="Também dá para arrastar os arquivos do computador para cá">${iconeFin('salvar')} Enviar arquivos</button>`)
     if (sel.length || fpa.atual != null)
@@ -266,6 +274,7 @@ function desenharConteudoFpa() {
         return
     }
     alvo.innerHTML = fpa.modo === 'lista' ? listaFpa(itens, comBusca) : gradeFpa(itens, comBusca)
+    setTimeout(lerCodigosFpa, 300)
 }
 
 const chaveItemFpa = ({ tipo, item }) => `${tipo}:${item.id}`
@@ -288,6 +297,7 @@ function gradeFpa(itens, comBusca) {
                 <input type="checkbox" class="fpa-marca" ${marcado ? 'checked' : ''} onclick="event.stopPropagation(); alternarItemFpa('${chaveItemFpa(i)}')" ondblclick="event.stopPropagation()" aria-label="Marcar">
                 <div class="fpa-cartao-icone">${i.tipo === 'p' ? iconePastaFpa(i.item, 64) : iconeArquivoFpa(i.item.nome, 56)}</div>
                 <div class="fpa-cartao-nome">${escFpa(nome)}</div>
+                ${i.tipo === 'a' ? seloFaturaFpa(i.item) : ''}
                 ${local ? `<div class="fpa-cartao-local">${escFpa(local)}</div>` : i.tipo === 'p' ? `<div class="fpa-cartao-local">${escFpa(resumoPastaFpa(i.item))}</div>` : ''}
             </div>`
     }).join('')}</div>`
@@ -302,6 +312,7 @@ function listaFpa(itens, comBusca) {
                 <th>Nome</th>
                 ${comBusca ? '<th>Local</th>' : ''}
                 <th>Tipo</th>
+                <th>Fatura</th>
                 <th class="fpa-num">Tamanho</th>
                 <th>Alterado em</th>
                 <th>Por</th>
@@ -316,6 +327,7 @@ function listaFpa(itens, comBusca) {
                     <td class="fpa-lista-nome" title="${escFpa(a.nome)}"><span>${i.tipo === 'p' ? iconePastaFpa(a, 20) : iconeArquivoFpa(a.nome, 18)}<span class="fpa-txt">${escFpa(a.nome)}</span></span></td>
                     ${comBusca ? `<td class="fpa-lista-local" title="${escFpa(localItemFpa(i))}"><span class="fpa-txt">${escFpa(localItemFpa(i))}</span></td>` : ''}
                     <td>${i.tipo === 'p' ? (a.especial ? 'Tabela do sistema' : 'Pasta') : escFpa(ext ? ext.toUpperCase() : 'Arquivo')}</td>
+                    <td>${i.tipo === 'a' ? seloFaturaFpa(a) : ''}</td>
                     <td class="fpa-num">${i.tipo === 'p' ? escFpa(resumoPastaFpa(a)) : tamanhoFpa(a.tamanho)}</td>
                     <td>${dataHoraFpa(a.atualizado_em || a.criado_em)}</td>
                     <td>${escFpa(a.atualizado_por || a.criado_por || '')}</td>
@@ -653,6 +665,144 @@ function ligarArrastarArquivosFpa() {
             if (!jaLa) executarMoverFpa(itens, d.id)
         }
     })
+}
+
+// ---------------------------------------------------------------- guia → fatura a pagar (04/12/2026, pedido da Lívia)
+// Marcar um PDF (ou foto) de boleto/guia mostra "Lançar fatura a pagar" na barra: abre a fatura nova com o código lido
+// do arquivo (valor, vencimento, linha digitável, favorecido), a empresa da pasta, a categoria do imposto (nome do
+// arquivo ou da pasta) e o arquivo já anexado. A ligação fatura ↔ arquivo é o próprio anexo (mesmo link do /uploads):
+// o servidor devolve no listar as faturas não excluídas com o arquivo, e o selo mostra a situação delas.
+
+const ehGuiaFpa = a => ['pdf', 'png', 'jpg', 'jpeg', 'webp'].includes(extensaoFpa(a?.nome))
+const textoSituacaoFpa = f => (typeof SITUACOES_FIN !== 'undefined' && SITUACOES_FIN[f.situacao]?.texto) || f.situacao || ''
+
+function seloFaturaFpa(a) {
+    const lista = a?.faturas || []
+    if (!lista.length) return ''
+    const f = lista[0]
+    const cor = (typeof SITUACOES_FIN !== 'undefined' && SITUACOES_FIN[f.situacao]?.cor) || '#64748b'
+    const titulo = lista.map(x => `Fatura a ${x.tipo === 'RECEBER' ? 'receber' : 'pagar'} #${x.id} · ${x.app} · ${x.participante_nome || 'sem favorecido'} · vence ${dataFpa(x.vencimento)} · R$ ${Number(x.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} · ${textoSituacaoFpa(x)}`).join('\n')
+    const abre = fpa.pode.faturas ? `onclick="event.stopPropagation(); abrirFaturaFpa(${f.id}, '${f.tipo === 'RECEBER' ? 'RECEBER' : 'PAGAR'}')" ondblclick="event.stopPropagation()"` : ''
+    return `<span class="fpa-selo-fatura ${fpa.pode.faturas ? 'clicavel' : ''}" style="--cor:${cor}" title="${escFpa(titulo)}${fpa.pode.faturas ? '\nClique para abrir' : ''}" ${abre}>
+        Fatura · ${escFpa(textoSituacaoFpa(f))}${lista.length > 1 ? ` +${lista.length - 1}` : ''}</span>`
+}
+
+// Código de barras dos PDFs da pasta aberta, lido aqui no navegador (sem segurar a tela) e gravado no servidor: assim a
+// linha mostra também a fatura lançada por fora com a mesma guia. Cada arquivo é lido uma vez (codigo_lido_em).
+const tentadosCodigoFpa = new Set()
+let lendoCodigosFpa = false
+async function lerCodigosFpa() {
+    if (lendoCodigosFpa || fpa.especial || typeof codigoDoArquivoFin !== 'function') return
+    const fila = itensVisiveisFpa()
+        .filter(i => i.tipo === 'a' && extensaoFpa(i.item.nome) === 'pdf' && !i.item.codigo_lido_em && !tentadosCodigoFpa.has(i.item.id))
+        .map(i => i.item).slice(0, 10)
+    if (!fila.length) return
+    lendoCodigosFpa = true
+    const lidos = []
+    try {
+        const { token } = JSON.parse(localStorage.getItem('acesso') || 'null') || {}
+        for (const a of fila) {
+            tentadosCodigoFpa.add(a.id)
+            try {
+                const r = await fetch(`${api}/uploads/${encodeURIComponent(a.link)}`, { headers: { Authorization: `Bearer ${token}` } })
+                if (!r.ok) continue
+                const codigo = await codigoDoArquivoFin(await r.blob(), a.nome)
+                const l = codigo ? interpretarCodigoFin(codigo) : null
+                // Só boleto/guia (o que vai para Faturas a Pagar); Pix e chave de nota ficam como "sem código".
+                lidos.push({ id: a.id, codigo_barras: l && !l.erro && l.linha ? l.linha : null })
+            } catch { }
+        }
+        if (!lidos.length) return
+        await apiFpa('codigos', { itens: lidos })
+        lidos.forEach(x => { const a = fpa.arquivos.find(y => y.id === x.id); if (a) Object.assign(a, { codigo_barras: x.codigo_barras, codigo_lido_em: new Date().toISOString() }) })
+        // Achou código: recarrega para trazer a fatura que tiver a mesma guia (mantém o que está marcado).
+        if (lidos.some(x => x.codigo_barras) && document.querySelector('.fpa-tela')) {
+            await carregarFpa()
+            desenharConteudoFpa()
+            redesenharSelecaoFpa()
+        }
+    } catch (err) {
+        console.warn('[Fiscal] leitura dos códigos', err)
+    } finally {
+        lendoCodigosFpa = false
+    }
+}
+
+function abrirFaturaFpa(id, tipo = 'PAGAR') {
+    if (typeof formularioFaturaFin !== 'function') return
+    formularioFaturaFin(tipo, String(id))
+}
+
+async function lancarFaturaFpa(id) {
+    const a = fpa.arquivos.find(x => String(x.id) === String(id))
+    if (!a) return
+    if (a.faturas?.length) {
+        const ok = await confirmarPopup({
+            titulo: 'Guia já lançada',
+            mensagem: `Este arquivo já está anexado ${a.faturas.length === 1 ? 'numa fatura' : `em ${a.faturas.length} faturas`} (${a.faturas.map(f => `#${f.id} · ${escFpa(textoSituacaoFpa(f))}`).join(', ')}).<br><br>Lançar outra assim mesmo?`,
+            textoConfirmar: 'Lançar outra'
+        })
+        if (!ok) return
+    }
+    let codigo = null, sug = null, falhaLeitura = ''
+    try {
+        overlayAguarde()
+        const { token } = JSON.parse(localStorage.getItem('acesso') || 'null') || {}
+        const r = await fetch(`${api}/uploads/${encodeURIComponent(a.link)}`, { headers: { Authorization: `Bearer ${token}` } })
+        if (!r.ok) throw new Error('O arquivo não está mais no servidor.')
+        const blob = await r.blob()
+        try {
+            codigo = await codigoDoArquivoFin(blob, a.nome)
+        } catch (err) {
+            falhaLeitura = err?.message || String(err)
+        }
+        const lido = codigo ? interpretarCodigoFin(codigo) : null
+        sug = await apiFpa('sugestao-fatura', { arquivo_id: a.id, codigo_barras: lido?.linha || '' })
+    } catch (err) {
+        removerOverlay()
+        return popup({ mensagem: escFpa(err.message) })
+    }
+    removerOverlay()
+
+    await formularioFaturaFin('PAGAR')
+    const form = document.querySelector('[data-form-fatura]')
+    if (!form || form.dataset.id) return
+
+    // Empresa da pasta (troca também as contas correntes da lista).
+    const empresa = form.querySelector('[name="app"]')
+    if (sug.app && empresa && [...empresa.options].some(o => o.value === sug.app) && empresa.value !== sug.app) {
+        empresa.value = sug.app
+        trocarEmpresaFormFin(empresa)
+    }
+    // O arquivo da pasta vira anexo (o mesmo link: é o que liga a fatura à linha do Fiscal).
+    anexosFormFin.push({ nome: a.nome, link: a.link })
+    desenharAnexosFin()
+    if (sug.categoria) {
+        const linhas = form.querySelector('[data-linhas-categorias]')
+        if (linhas) {
+            linhas.innerHTML = linhaCategoriaFin({ categoria_id: sug.categoria.id, percentual: 100 }, 'PAGAR')
+            somarCategoriasFin()
+        }
+    }
+    const obs = form.querySelector('[name="observacao"]')
+    if (obs && !obs.value.trim()) obs.value = `Guia do Fiscal: ${sug.caminho}`
+    // Valor, vencimento, forma, linha digitável e favorecido pelo código (mesmo caminho do botão Arquivo do leitor).
+    if (codigo) await lerCodigoFin(codigo, 'arquivo')
+    if (sug.favorecido && !form.querySelector('[name="participante_nome"]')?.value.trim())
+        await aplicarCamposLeituraFin([{
+            nome: 'favorecido', rotulo: termoFin('favorecido', 'PAGAR'),
+            valor: { id: sug.favorecido.id || '', nome: sug.favorecido.nome, documento: sug.favorecido.documento || '' }
+        }])
+
+    const pontos = [
+        `Arquivo <b>${escFpa(a.nome)}</b> anexado`,
+        sug.app ? `empresa <b>${escFpa(sug.app)}</b> pela pasta` : '',
+        sug.categoria ? `categoria <b>${escFpa(sug.categoria.nome)}</b> (${escFpa(sug.categoria.por)})` : 'categoria não identificada: escolha na aba <b>Categorias</b>',
+        sug.favorecido ? `favorecido sugerido pela ${escFpa(sug.favorecido.por)}` : '',
+        codigo ? '' : `<b>código do boleto não encontrado no arquivo</b>${falhaLeitura ? ` (${escFpa(falhaLeitura)})` : ''}: preencha valor e vencimento`
+    ].filter(Boolean)
+    form.querySelector('.fin-form-topo')?.insertAdjacentHTML('afterend',
+        `<div class="fis-info">Lançamento pela guia do Fiscal: ${pontos.join('; ')}. Confira e salve.</div>`)
 }
 
 // ---------------------------------------------------------------- ícones e formatos

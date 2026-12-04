@@ -3,6 +3,16 @@
 .fpa-tela .fin-janela { height: calc(100vh - 7rem); min-height: 420px; }
 .fpa-tela .fin-barra button.fpa-perigo { color: #b91c1c; }
 .fpa-tela .fin-barra button.fpa-perigo:hover { background: #fdecec; }
+/* Guia marcada: lançar a fatura a pagar (04/12/2026). */
+.fpa-tela .fin-barra button.fpa-destaque { color: var(--fin-verde); font-weight: 600; }
+.fpa-selo-fatura {
+    display: inline-block; max-width: 100%; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;
+    color: var(--cor); background: color-mix(in srgb, var(--cor) 12%, #fff); border: 1px solid color-mix(in srgb, var(--cor) 35%, #fff);
+}
+.fpa-selo-fatura.clicavel { cursor: pointer; }
+.fpa-selo-fatura.clicavel:hover { background: color-mix(in srgb, var(--cor) 22%, #fff); }
+.fpa-cartao .fpa-selo-fatura { margin-top: 4px; }
 
 .fpa-corpo {
     flex: 1 1 auto;

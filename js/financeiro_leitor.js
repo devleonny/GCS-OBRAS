@@ -591,29 +591,7 @@ async function arquivoCodigoFin(input) {
     overlayAguarde()
     let achado = null
     try {
-        const imagens = []
-        if (/pdf$/i.test(arquivo.type) || /\.pdf$/i.test(arquivo.name)) {
-            const pdfjs = await carregarPdfjsRH()
-            const doc = await pdfjs.getDocument({ data: await arquivo.arrayBuffer() }).promise
-            for (let p = 1; p <= Math.min(doc.numPages, 5) && !achado; p++) {
-                const pagina = await doc.getPage(p)
-                const itens = (await pagina.getTextContent()).items.map(i => i.str)
-                achado = codigoNoTextoFin(itens.join(' ')) || codigoNoTextoFin(itens.join(''))
-                if (!achado && p <= 2) {
-                    const vp = pagina.getViewport({ scale: 2.5 })
-                    const canvas = document.createElement('canvas')
-                    canvas.width = vp.width; canvas.height = vp.height
-                    await pagina.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
-                    imagens.push(canvas)
-                }
-            }
-        } else if (/^image\//.test(arquivo.type)) {
-            imagens.push(await createImageBitmap(arquivo))
-        }
-        for (const img of imagens) {
-            if (achado) break
-            achado = await codigoNaImagemFin(img)
-        }
+        achado = await codigoDoArquivoFin(arquivo)
     } catch (err) {
         removerOverlay()
         input.value = ''
@@ -627,6 +605,36 @@ async function arquivoCodigoFin(input) {
     const ok = await lerCodigoFin(achado, 'arquivo')
     if (ok && document.querySelector('[data-leitor-anexar]')?.checked) await anexarFin(input)
     else input.value = ''
+}
+
+// Código (boleto, Pix ou chave) de um PDF ou imagem (File ou Blob; nome serve para reconhecer o PDF).
+// Também usado pelo menu Fiscal (js/fiscal_pastas.js: lançar fatura a pagar a partir da guia da pasta).
+async function codigoDoArquivoFin(arquivo, nome = arquivo?.name || '') {
+    let achado = null
+    const imagens = []
+    if (/pdf$/i.test(arquivo.type) || /\.pdf$/i.test(nome)) {
+        const pdfjs = await carregarPdfjsRH()
+        const doc = await pdfjs.getDocument({ data: await arquivo.arrayBuffer() }).promise
+        for (let p = 1; p <= Math.min(doc.numPages, 5) && !achado; p++) {
+            const pagina = await doc.getPage(p)
+            const itens = (await pagina.getTextContent()).items.map(i => i.str)
+            achado = codigoNoTextoFin(itens.join(' ')) || codigoNoTextoFin(itens.join(''))
+            if (!achado && p <= 2) {
+                const vp = pagina.getViewport({ scale: 2.5 })
+                const canvas = document.createElement('canvas')
+                canvas.width = vp.width; canvas.height = vp.height
+                await pagina.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
+                imagens.push(canvas)
+            }
+        }
+    } else if (/^image\//.test(arquivo.type)) {
+        imagens.push(await createImageBitmap(arquivo))
+    }
+    for (const img of imagens) {
+        if (achado) break
+        achado = await codigoNaImagemFin(img)
+    }
+    return achado
 }
 
 // Prioridade: boleto (o que se paga) > Pix > chave da nota.
