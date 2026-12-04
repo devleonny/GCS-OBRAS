@@ -384,3 +384,28 @@ thead .escala-nome { z-index: 3; }
 .agenda-table.escala-tabela th.escala-nome { padding: 4px 8px; }
 .agenda-table.escala-tabela thead th.escala-dia { background: #f5f8f6; }
 .agenda-table.escala-tabela thead th.escala-dia.domingo, .agenda-table.escala-tabela thead th.escala-dia.feriado { background: #eceff1; }
+
+/* Agenda → Produtividade (03/12/2026, js/produtividade.js): índice por técnico, sem valores em R$. */
+.prod-box { overflow: auto; }
+.prod-carregando { padding: 24px; color: #6b7a71; text-align: center; }
+.prod-tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+.prod-tabela th { position: sticky; top: 0; z-index: 1; background: #f4f6f5; color: #3f5247; font-weight: 600; padding: 7px 8px; text-align: center; border-bottom: 1px solid #dfe5e1; white-space: nowrap; }
+.prod-tabela th:first-child { text-align: left; }
+.prod-tabela td { padding: 5px 8px; border-bottom: 1px solid #eef1ef; }
+.prod-nome b { display: block; font-size: 12.5px; color: #1f2a24; }
+.prod-nome small { color: #8a8984; font-size: 10.5px; }
+.prod-ind { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 0; }
+.prod-num { text-align: center; color: #52514e; }
+.prod-alto { background: #dff1e5; color: #1f6b38; }
+.prod-medio { background: #f3f8f4; color: #2f4e3a; }
+.prod-baixo { background: #fdf3e1; color: #8a5300; }
+.prod-critico { background: #fde7e7; color: #a11d1d; }
+.prod-sem { background: #f6f6f5; color: #a0a6a2; font-weight: 400; }
+.prod-vazio { color: #c9cfcb; font-weight: 400; }
+.prod-pouca td { opacity: .55; }
+.prod-legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 4px; font-size: 11.5px; color: #52514e; }
+.prod-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.prod-legenda i { width: 16px; height: 12px; border-radius: 3px; border: 1px solid #e1e6e3; }
+.prod-regra { line-height: 1.45; }
+.prod-atualizado { color: #8a8984; font-size: 11px; }
+.agd-painel .campo-pesquisa input[type="search"] { width: 100%; box-sizing: border-box; }

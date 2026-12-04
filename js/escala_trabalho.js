@@ -47,7 +47,7 @@ function molduraAgendaEscala(ativa, { painel, area }) {
                 <header class="fin-janela-topo">
                     <h2>Agenda</h2>
                     <div class="fluxo-chave-empresa" role="group" aria-label="O que ver">
-                        ${opcao('agenda', 'Chamados')}${opcao('escala', 'Escala de trabalho')}
+                        ${opcao('agenda', 'Chamados')}${opcao('escala', 'Escala de trabalho')}${typeof PODE_PRODUTIVIDADE === 'function' && PODE_PRODUTIVIDADE() ? opcao('produtividade', 'Produtividade') : ''}
                     </div>
                 </header>
                 <div class="fin-corpo${painelAgendaAberto ? '' : ' recolhido'}" data-corpo-agenda>
@@ -73,7 +73,7 @@ function alternarPainelAgenda() {
 }
 
 function trocarAbaAgenda(aba) {
-    return aba === 'escala' ? telaEscalaTrabalho() : telaAgenda()
+    return aba === 'escala' ? telaEscalaTrabalho() : aba === 'produtividade' ? telaProdutividade() : telaAgenda()
 }
 
 async function telaEscalaTrabalho() {
