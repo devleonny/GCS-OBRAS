@@ -2,7 +2,7 @@ const autE = ['adm', 'gerente', 'diretoria']
 
 // Correções que encerram o atendimento: verdes na tela e fora de agenda/atrasados.
 // A FATURAR (24/11/2026): lançado sozinho depois da SOLUCIONADA quando o pedido tem saldo; conta como solucionado.
-const statusSolucionados = ['SOLUCIONADA', 'SOLUCIONADA - ASSISTÊNCIA TÉCNICA', 'SOLUCIONADA - INFRA', 'FATURADO', 'A FATURAR']
+const statusSolucionados = ['SOLUCIONADA', 'SOLUCIONADA - ASSISTÊNCIA TÉCNICA', 'SOLUCIONADA - INFRA', 'FATURADO', 'A FATURAR', 'EM GARANTIA']
 // SEM RETORNO DO CLIENTE (01/12/2026): finalizadora, em vermelho, como o CANCELADO.
 const statusEncerradosVermelhos = ['CANCELADO', 'SEM RETORNO DO CLIENTE', 'PAGAMENTO DE PARCEIRO REPROVADO']
 const statusTerminados = [...statusSolucionados, 'CANCELADO', 'SEM RETORNO DO CLIENTE']
@@ -3019,14 +3019,15 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
         )
     ).join('')
 
-    // Status da correção: lista fechada pesquisável. A FATURAR não aparece: só o sistema lança (o servidor
-    // recusa à mão). Garantia encerrada: só os status administrativos (fora_garantia = S).
+    // Status da correção: lista fechada pesquisável. A FATURAR e EM GARANTIA não aparecem: só o sistema lança (o
+    // servidor recusa à mão; EM GARANTIA vem do ⋮ do cartão em A faturar no Fluxo de Serviços). Garantia encerrada: só os status administrativos (fora_garantia = S).
     const foraGarantia = garantia?.situacao === 'encerrada'
     const fonteStatus = foraGarantia ? 'statusCorrecaoForaGarantia' : 'statusCorrecao'
     fontesEscolha[fonteStatus] = {
         base: 'correcoes',
         filtros: {
             nome: { op: '!=', value: 'A FATURAR' },
+            id: { op: '!=', value: 'stGarant' },
             ...(foraGarantia ? { fora_garantia: { op: '=', value: 'S' } } : {})
         },
         campos: ['nome'],

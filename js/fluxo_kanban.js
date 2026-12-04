@@ -923,6 +923,8 @@ function abrirMenuItemFluxo(evento, id) {
         // Fluxo de Serviços: NFS-e em preparação e o recebimento das parcelas (19/11/2026, a pedido).
         c.etapa === 'preparacao' ? ['Editar NFS-e', `abrirNfseFluxo(itemFluxo('${id}')).catch(err => { removerOverlay(); popup({ mensagem: mensagemErroEst(err) }) })`] : null,
         podeReceberFluxo(c) ? ['Registrar recebimento', `abrirRecebimentoFluxo('${id}')`] : null,
+        // A faturar do Fluxo de Serviços: serviço feito em garantia (04/12/2026, a pedido).
+        QUADROS_FLUXO[estadoFluxo.quadro]?.servico && c.etapa === 'concluido' && !c.espelho ? ['Em garantia', `garantiaItemFluxo('${id}')`] : null,
         nota && c.emissao_status !== 'OK' ? ['Espelho', `espelhoNotaItemFluxo('${escaparAtributo(nota)}')`] : null,
         nota && c.emissao_status === 'OK' ? ['DANFE', `baixarArquivoFiscal('${escaparAtributo(nota)}', 'danfe')`] : null,
         nota && c.emissao_status === 'OK' ? ['XML', `baixarArquivoFiscal('${escaparAtributo(nota)}', 'xml')`] : null,
@@ -1035,6 +1037,30 @@ function localCartaoFluxo(c) {
     if (c.entrega_cidade && norm(c.entrega_cidade) !== norm(c.cidade))
         return `<small class="fluxo-cartao-entrega" title="Endereço de entrega da nota: ${escaparAtributo(`${c.entrega_cidade}${c.entrega_uf ? `/${c.entrega_uf}` : ''}`)}">Entrega em ${escaparAtributo(c.entrega_cidade)}</small>`
     return c.cidade ? `<small>${escaparAtributo(c.cidade)}</small>` : ''
+}
+
+// Em garantia (gcs /fluxo-itens/garantia): o serviço em A faturar não será faturado. Dá baixa no saldo do pedido, tira
+// o cartão do quadro e lança EM GARANTIA no chamado. Observação opcional (vai na baixa e na correção).
+async function garantiaItemFluxo(id) {
+    const c = itemFluxo(id)
+    if (!c) return
+    const saldo = Number(c.pedido_saldo) > 0 ? ` A baixa no saldo do pedido é de <b>${reaisFluxo(c.pedido_saldo)}</b>.` : ''
+    const motivo = await pedirTextoPopup({
+        titulo: 'Em garantia',
+        mensagem: `Marcar ${escaparAtributo(nomeItemFluxo(c))} como feito em garantia? O cartão sai do quadro, não será faturado e o chamado ${escaparAtributo(c.contrato || '')} ganha o status EM GARANTIA.${saldo}<br><small>Observação (opcional):</small>`,
+        textoConfirmar: 'Marcar em garantia', maximo: 400
+    })
+    if (motivo == null) return
+    try {
+        overlayAguarde()
+        const r = await apiModuloFiscal('fluxo-itens/garantia', { id: c.id, motivo })
+        removerOverlay()
+        await carregarFluxo()
+        popup({ mensagem: `Em garantia${r?.chamado ? `: lançado no chamado ${escaparAtributo(r.chamado)}` : ''}.` })
+    } catch (err) {
+        removerOverlay()
+        popup({ mensagem: mensagemErroEst(err) })
+    }
 }
 
 // Comentário auxiliar do cartão (gcs /fluxo-itens/comentario). Vazio apaga.
