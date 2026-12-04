@@ -41,7 +41,7 @@ const VERSOES_CSS = {
     "ocorrencias": "6382c411",
     "orcamento": "cd96084b",
     "os": "423f800a",
-    "pagamentos": "0a3f1696",
+    "pagamentos": "ee8913fb",
     "pdf": "e66db2e0",
     "planos_diarios": "af2b8af7",
     "popup": "4388b652",
