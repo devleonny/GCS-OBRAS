@@ -394,6 +394,7 @@ function desenharFluxoCaixa() {
         estadoCx.graficos = graficosInvestimentosCx(d)
         carregarEntreEmpresasCx()
         carregarDistribuicaoCx()
+        carregarParametrosCx()
     } else estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze)]
 }
 
@@ -504,6 +505,8 @@ function abaCx(aba) {
 function htmlAnalisesCx(d, semSaldo) {
     return `
         ${blocoInvestimentosCx(d, semSaldo) || ''}
+        ${secaoCx('Gasto × produção', 'Cada categoria de despesa contra o parâmetro dela: as variáveis acompanham o faturamento, as fixas a média.')}
+        <section class="cx-bloco" data-cx-parametros><div class="cx-carregando">Calculando os parâmetros…</div></section>
         ${secaoCx('Entre empresas', 'Uma empresa do grupo bancando a outra.')}
         <div data-cx-leitura-entre></div>
         <section class="cx-bloco" data-cx-entre>
@@ -514,6 +517,43 @@ function htmlAnalisesCx(d, semSaldo) {
             ${secaoCx('Distribuição dos custos', 'Faturas a pagar do período, pagas e em aberto, pelo vencimento, mais os reembolsos pedidos.')}
             <div class="cx-carregando">Calculando a distribuição…</div>
         </div>`
+}
+
+// ---------------- Gasto × produção (03/12/2026; gcs financeiro_alertas.js → parametrosCategorias, rota fluxo/parametros).
+// Produção = faturamento pelas notas emitidas (venda + serviço). Variável: esperado = % típico do faturamento (mediana
+// dos 6 meses fechados anteriores) × faturamento do mês; mês em andamento usa a média de faturamento dos 3 últimos
+// meses. Fixa: média dos 6 meses. Impostos e empréstimos ficam fora. Acima de 30% e R$ 5 mil vira alerta na bandeja.
+async function carregarParametrosCx() {
+    const el = document.querySelector('[data-cx-parametros]')
+    if (!el) return
+    try {
+        const p = await apiFin('fluxo/parametros')
+        const mes = ym => mesCx(ym)
+        const sit = x => !(x.esperado > 0) ? ['', '—'] : x.gasto > x.esperado * 1.3 && x.gasto - x.esperado > 5000 ? ['perigo', 'Acima'] : x.gasto > x.esperado * 1.1 ? ['alerta', 'Atenção'] : ['ok', 'Dentro']
+        const linha = c => {
+            const [sf, tf] = sit(c.fechado), [sa, ta] = sit(c.atual)
+            return `<tr>
+                <td>${escFin(c.codigo)} ${escFin(c.nome)}<small class="cx-tempo">${c.tipo === 'VARIAVEL' ? 'variável' : 'fixa'}</small></td>
+                <td class="fis-num">${c.tipo === 'VARIAVEL' ? `${String(c.pct_faturamento).replace('.', ',')}% do fat.` : `média ${dinheiro(c.media_6m)}`}</td>
+                <td class="fis-num">${dinheiro(c.fechado.gasto)}</td><td class="fis-num">${dinheiro(c.fechado.esperado)}</td>
+                <td>${sf ? `<span class="cx-selo cx-selo-${sf}">${tf}</span>` : tf}</td>
+                <td class="fis-num">${dinheiro(c.atual.gasto)}</td><td class="fis-num">${dinheiro(c.atual.esperado)}</td>
+                <td>${sa ? `<span class="cx-selo cx-selo-${sa}">${ta}</span>` : ta}</td>
+            </tr>`
+        }
+        const fatFechado = p.faturamento[p.fechado] || 0
+        el.innerHTML = `
+            <div class="cx-bloco-topo"><h3>Parâmetro por categoria</h3>
+                <small>Faturamento de ${escFin(mes(p.fechado))}: ${dinheiro(fatFechado)} (notas de venda e serviço). ${escFin(mes(p.atual))} usa a média dos 3 últimos meses como projeção. Impostos e empréstimos ficam fora. "Acima" = mais de 30% e R$ 5 mil acima do esperado: vira alerta na bandeja.</small></div>
+            <div class="fis-tabela-rolagem"><table class="fis-tabela">
+                <thead><tr><th>Categoria</th><th class="fis-num">Parâmetro</th>
+                    <th class="fis-num">${escFin(mes(p.fechado))}</th><th class="fis-num">Esperado</th><th></th>
+                    <th class="fis-num">${escFin(mes(p.atual))} (lançado)</th><th class="fis-num">Esperado</th><th></th></tr></thead>
+                <tbody>${p.categorias.filter(c => c.fechado.gasto || c.atual.gasto).map(linha).join('')}</tbody>
+            </table></div>`
+    } catch (err) {
+        el.innerHTML = `<div class="fis-vazio">Não deu para calcular os parâmetros: ${escFin(err?.message || '')}</div>`
+    }
 }
 
 // ---------------- últimos 12 meses (03/12/2026): entradas × saídas realizadas, do servidor (d.mensal: baixas fora
