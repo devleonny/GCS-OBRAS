@@ -442,3 +442,49 @@ li.cx-leitura-ok { color: var(--cx-tinta-2); }
 .cx-dfc-resultado th, .cx-dfc-resultado td { font-weight: 700; border-top: 2px solid #c9d4cd; }
 .cx-dfc-prov th, .cx-dfc-prov td { color: #6250d6; }
 .cx-dfc-dif th, .cx-dfc-dif td { font-style: italic; }
+
+/* ---------- Bandeja da direita (03/12/2026): alertas financeiros + leituras do sistema ----------
+   Mesma moldura recolhível do layout financeiro (.fin-corpo/.fin-lateral/.fin-painel em css/financeiro.css),
+   presa no alto enquanto a página rola. */
+.cx-com-bandeja { align-items: flex-start; }
+.cx-principal { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.cx-lateral { position: sticky; top: 10px; align-self: flex-start; }
+.cx-bandeja { width: 340px; max-height: calc(100vh - 120px); overflow-y: auto; gap: 10px; background: #fff; }
+.fin-corpo.recolhido .cx-bandeja { overflow: hidden; }
+.fin-corpo.recolhido .cx-bandeja-conteudo { display: none; }
+.cx-bandeja-cabeca { flex-direction: row; align-items: center; gap: 10px; }
+.cx-bandeja-icone { position: relative; display: inline-flex; color: #a15c00; }
+.cx-bandeja-icone .fin-icone { width: 22px; height: 22px; }
+.cx-bandeja-icone i { position: absolute; top: -7px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: #c62828; color: #fff; font-size: 10px; font-style: normal; font-weight: 700; line-height: 16px; text-align: center; }
+.cx-bandeja-conteudo { display: flex; flex-direction: column; gap: 14px; }
+.cx-bandeja-secao { display: flex; flex-direction: column; gap: 8px; }
+.cx-bandeja-titulo, .cx-bandeja-rotulo { color: #6b7a71; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+.cx-bandeja-rotulo { display: block; margin-bottom: 4px; }
+.cx-bandeja-filtros { display: flex; gap: 4px; flex-wrap: wrap; }
+.cx-chip-alerta { border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 8px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.cx-chip-alerta.ativo { background: #2f7d4f; border-color: #2f7d4f; color: #fff; }
+.cx-alerta-todos { align-self: flex-start; padding: 0; border: 0; background: none; color: #2f6b45; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.cx-alerta { display: flex; flex-direction: column; gap: 4px; padding: 9px 11px; border: 1px solid var(--cx-borda); border-left: 4px solid #d48806;
+  border-radius: 8px; background: #fffdf6; font-size: 12.5px; line-height: 1.4; }
+.cx-alerta-alerta { border-left-color: #c62828; background: #fffafa; }
+.cx-alerta.lido { background: #fafbfa; border-left-color: #c9d2cc; opacity: .85; }
+.cx-alerta b { font-size: 13px; color: #1f2a24; }
+.cx-alerta p { margin: 0; color: #43574a; }
+.cx-alerta-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cx-alerta-topo small { color: #8a8984; font-size: 11px; }
+.cx-alerta-nivel { font-size: 10.5px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: #fdf0d5; color: #8a5300; }
+.cx-alerta-alerta .cx-alerta-nivel { background: #fde7e7; color: #a11d1d; }
+.cx-alerta.lido .cx-alerta-nivel { background: #eef1ef; color: #6b7a71; }
+.cx-alerta-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.cx-alerta-acoes button { border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer; }
+.cx-alerta-acoes button:hover { background: #eef6f0; }
+.cx-alerta-acoes .cx-alerta-ler { border-color: transparent; background: none; text-decoration: underline; padding-inline: 2px; }
+.cx-bandeja-vazio { padding: 10px; border: 1px dashed #c9d6ce; border-radius: 8px; color: #6b7a71; font-size: 12.5px; text-align: center; }
+.cx-bandeja-nota { color: #8a8984; font-size: 11px; }
+/* Leituras na bandeja estreita: nível em cima do texto. */
+.cx-bandeja .cx-leitura { padding: 8px 10px; }
+.cx-bandeja .cx-leitura-topo { flex-wrap: wrap; gap: 4px 8px; }
+.cx-bandeja .cx-leitura li { grid-template-columns: 1fr; gap: 3px; font-size: 12.5px; }
+.cx-bandeja .cx-leitura-nivel { justify-self: start; }
+@media (max-width: 900px) { .cx-bandeja { width: 100%; max-height: 70vh; } .cx-lateral { position: static; } }

@@ -21,7 +21,9 @@ const CORES_CX = {
     positivo: 'rgba(31, 122, 58, 0.12)', negativo: 'rgba(198, 40, 40, 0.20)',
     texto: '#52514e', grade: '#ecebe7', zero: '#52514e'
 }
-const estadoCx = { apps: null, modo: 'PERIODO', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [], aba: 'FLUXO', dfcModo: 'REAL', dfcAbertos: new Set() }
+const estadoCx = { apps: null, modo: 'PERIODO', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [], aba: 'FLUXO', dfcModo: 'REAL', dfcAbertos: new Set(),
+    // Bandeja da direita (03/12/2026): alertas financeiros (adm/fin/diretoria) e as leituras do sistema.
+    alertas: null, alertasFiltro: 'NOVOS', leituras: '', bandeja: localStorage.getItem('cx_bandeja') !== 'fechada' }
 const MESES_CX = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS_CX = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const ROTULO_ATRASO_CX = { NAO: 'Não entram', 30: 'Só os de até 30 dias', TODOS: 'Todos' }
@@ -87,9 +89,18 @@ async function telaFluxoCaixa() {
                 </div>
                 <div class="cx-filtros" data-cx-filtros></div>
             </header>
-            <div data-cx-corpo><div class="cx-carregando">Calculando o fluxo…</div></div>
+            <div class="fin-corpo cx-com-bandeja${estadoCx.bandeja ? '' : ' recolhido'}" data-cx-bandeja-corpo>
+                <div class="cx-principal" data-cx-corpo><div class="cx-carregando">Calculando o fluxo…</div></div>
+                <div class="fin-lateral cx-lateral">
+                    <button type="button" class="fin-recolher" onclick="alternarBandejaCx()" aria-expanded="${estadoCx.bandeja}"
+                        title="${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} alertas e leituras">${iconeFin('seta')}</button>
+                    <aside class="fin-painel cx-bandeja" data-cx-bandeja aria-label="Alertas e leituras"></aside>
+                </div>
+            </div>
         </div>`
     desenharFiltrosCx()
+    desenharBandejaCx()
+    carregarAlertasCx()
     await carregarFluxoCaixa()
 }
 
@@ -213,6 +224,13 @@ function desenharFluxoCaixa() {
     const semSaldo = !d.tem_saldo
     const doze = dozeMesesCx(d)
     const analises = estadoCx.aba === 'ANALISES'
+    // Leituras do sistema vão para a bandeja da direita, junto dos alertas (03/12/2026).
+    estadoCx.leituras = [
+        ['Caixa', leituraCaixaCx(d, r)],
+        ['Saldo e movimento', leituraSaldoCx(d, r, meses)],
+        ['Daqui para frente', leituraFrenteCx(d)]
+    ].filter(([, h]) => h).map(([t, h]) => `<div class="cx-bandeja-leitura"><span class="cx-bandeja-rotulo">${t}</span>${h}</div>`).join('')
+    desenharBandejaCx()
 
     corpo.innerHTML = `
         ${avisosCx(d)}
@@ -223,7 +241,6 @@ function desenharFluxoCaixa() {
         </div>
         ${analises ? htmlAnalisesCx(d, semSaldo) : `
         ${secaoCx('Caixa', 'Temos, tivemos e teremos dinheiro em conta?')}
-        ${leituraCaixaCx(d, r)}
         <section class="cx-respostas" aria-label="Respostas rápidas">
             ${respostaCx({
                 titulo: 'Temos caixa hoje?', valor: semSaldo ? null : d.saldo_hoje,
@@ -259,7 +276,6 @@ function desenharFluxoCaixa() {
         ${blocoDfcCx(d)}
 
         ${secaoCx('Saldo e movimento', 'Dia a dia e semana a semana no período escolhido.')}
-        ${leituraSaldoCx(d, r, meses)}
         <section class="cx-bloco">
             <div class="cx-bloco-topo">
                 <h3>Saldo dia a dia</h3>
@@ -281,7 +297,6 @@ function desenharFluxoCaixa() {
         </section>` : ''}
 
         ${secaoCx('Daqui para frente', 'Sempre a partir de hoje: quanto dá para gastar, o que vence e o que está atrasado.')}
-        ${leituraFrenteCx(d)}
         <section class="cx-bloco cx-daqui">
             <div class="cx-bloco-topo"><h3>Quanto dá para gastar</h3><small>Sempre a partir de hoje, para planejar (não muda com o período).</small></div>
             <div class="cx-respostas">
@@ -316,7 +331,7 @@ function desenharFluxoCaixa() {
         </section>
 
         ${(d.serie_frente || []).length ? `
-        <section class="cx-bloco">
+        <section class="cx-bloco" data-cx-semanas>
             <div class="cx-bloco-topo"><h3>Próximas 13 semanas</h3><small>Sempre a partir de hoje, pelo que está lançado (faturas em aberto e reembolsos pedidos). A semana em vermelho é onde falta dinheiro: é ali que um pagamento novo precisa ser adiado, parcelado ou coberto por uma entrada.</small></div>
             ${tabelaSemanasCx(agruparCx({ ...d, serie: d.serie_frente }, segundaCx), k.reserva)}
         </section>` : ''}
@@ -380,6 +395,103 @@ function desenharFluxoCaixa() {
         carregarEntreEmpresasCx()
         carregarDistribuicaoCx()
     } else estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze)]
+}
+
+// ---------------- Bandeja da direita (03/12/2026): alertas financeiros + leituras do sistema
+// Alertas = avisos do sino da fonte fin_alertas (gcs SCRIPTS/financeiro_alertas.js, uma rodada por hora), só para
+// adm, fin e diretoria: ler aqui marca lido no sino também. Leituras = os textos "Leitura do sistema" do painel.
+const NIVEL_ALERTA_CX = { alerta: 'Alerta', atencao: 'Atenção' }
+
+function alternarBandejaCx() {
+    const corpo = document.querySelector('[data-cx-bandeja-corpo]')
+    if (!corpo) return
+    estadoCx.bandeja = corpo.classList.contains('recolhido')
+    localStorage.setItem('cx_bandeja', estadoCx.bandeja ? 'aberta' : 'fechada')
+    corpo.classList.toggle('recolhido', !estadoCx.bandeja)
+    const botao = corpo.querySelector('.fin-recolher')
+    botao?.setAttribute('aria-expanded', String(estadoCx.bandeja))
+    if (botao) botao.title = `${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} alertas e leituras`
+    estadoCx.graficos.forEach(g => g?.resize?.())
+}
+
+async function carregarAlertasCx() {
+    try {
+        const r = await apiFin('alertas')
+        estadoCx.alertas = r.pode ? r.alertas || [] : null
+    } catch { estadoCx.alertas = null }
+    desenharBandejaCx()
+}
+
+function desenharBandejaCx() {
+    const el = document.querySelector('[data-cx-bandeja]')
+    if (!el) return
+    const lista = estadoCx.alertas
+    const novos = lista ? lista.filter(a => !a.lida_em).length : 0
+    const filtro = estadoCx.alertasFiltro
+    const vistos = !lista ? [] : lista.filter(a => filtro === 'TODOS' || (filtro === 'NOVOS' ? !a.lida_em : a.lida_em))
+    const chip = (id, texto) => `<button type="button" class="cx-chip-alerta ${filtro === id ? 'ativo' : ''}" onclick="filtrarAlertasCx('${id}')">${texto}</button>`
+    const dataCurta = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+    const cartao = a => {
+        const ac = a.acao || {}
+        const abrir = ac.abrir || {}
+        const botaoAbrir = abrir.fatura ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir fatura</button>`
+            : abrir.pagamento ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir pedido</button>`
+            : abrir.mes ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver o mês</button>`
+            : abrir.fluxo ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver semanas</button>` : ''
+        return `
+            <article class="cx-alerta cx-alerta-${escFin(ac.nivel || 'atencao')} ${a.lida_em ? 'lido' : 'novo'}">
+                <div class="cx-alerta-topo"><span class="cx-alerta-nivel">${NIVEL_ALERTA_CX[ac.nivel] || 'Atenção'}</span>
+                    <small>${a.lida_em ? 'lido' : 'novo'} · ${dataCurta(a.criado_em)}</small></div>
+                <b>${escFin(a.titulo)}</b>
+                <p>${escFin(a.corpo || '')}</p>
+                <div class="cx-alerta-acoes">${botaoAbrir}
+                    <button type="button" class="cx-alerta-ler" onclick="marcarAlertaCx(${a.id}, ${a.lida_em ? 'false' : 'true'})">${a.lida_em ? 'Marcar como novo' : 'Marcar como lido'}</button></div>
+            </article>`
+    }
+    el.innerHTML = `
+        <div class="fin-painel-cabeca cx-bandeja-cabeca" title="Alertas e leituras">
+            <span class="cx-bandeja-icone">${iconeFin('alerta')}${novos ? `<i>${novos}</i>` : ''}</span>
+            <div class="fin-painel-texto"><b>Alertas e leituras</b><small>${lista ? `${novos} ${novos === 1 ? 'alerta novo' : 'alertas novos'}` : 'O que o sistema notou no caixa'}</small></div>
+        </div>
+        <div class="cx-bandeja-conteudo">
+            ${lista ? `
+            <section class="cx-bandeja-secao">
+                <div class="cx-bandeja-filtros">${chip('NOVOS', `Novos (${novos})`)}${chip('LIDOS', `Lidos (${lista.length - novos})`)}${chip('TODOS', 'Todos')}</div>
+                ${novos ? '<button type="button" class="cx-alerta-todos" onclick="marcarAlertaCx(null, true)">Marcar todos como lidos</button>' : ''}
+                ${vistos.length ? vistos.map(cartao).join('') : `<div class="cx-bandeja-vazio">${filtro === 'NOVOS' ? 'Nenhum alerta novo.' : 'Nada aqui.'}</div>`}
+                <small class="cx-bandeja-nota">Alertas só para adm, financeiro e diretoria. Somem sozinhos quando deixam de valer; também chegam pelo sino.</small>
+            </section>` : ''}
+            ${estadoCx.leituras ? `<section class="cx-bandeja-secao"><span class="cx-bandeja-titulo">Leitura do sistema</span>${estadoCx.leituras}</section>` : ''}
+        </div>`
+}
+
+function filtrarAlertasCx(f) { estadoCx.alertasFiltro = f; desenharBandejaCx() }
+
+async function marcarAlertaCx(id, lida) {
+    const agora = new Date().toISOString()
+    for (const a of estadoCx.alertas || []) if (id === null || a.id === id) a.lida_em = lida ? (a.lida_em || agora) : null
+    desenharBandejaCx()
+    try { await apiFin('alertas/lidas', id === null ? { todas: true, lida } : { ids: [id], lida }) } catch { }
+    if (typeof atualizarContadorNotificacoes === 'function') atualizarContadorNotificacoes()
+}
+
+async function abrirAlertaCx(id) {
+    const a = (estadoCx.alertas || []).find(x => x.id === id)
+    if (!a) return
+    if (!a.lida_em) marcarAlertaCx(id, true)
+    const abrir = a.acao?.abrir || {}
+    if (abrir.fatura) return abrirFaturaFin(abrir.fatura)
+    if (abrir.pagamento) return abrirDetalhesPagamentos(abrir.pagamento)
+    if (abrir.mes) {
+        Object.assign(estadoCx, { modo: 'MES', mes: abrir.mes, aba: 'FLUXO' })
+        desenharFiltrosCx()
+        await carregarFluxoCaixa()
+        return document.querySelector('.cx-dfc-acoes')?.closest('section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+    if (abrir.fluxo) {
+        if (estadoCx.aba !== 'FLUXO') abaCx('FLUXO')
+        return document.querySelector('[data-cx-semanas]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
 }
 
 // Abas (03/12/2026): o fluxo de caixa em si × análises que não são caixa (investimentos, entre empresas, distribuição).

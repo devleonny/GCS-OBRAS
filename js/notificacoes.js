@@ -322,6 +322,13 @@ async function abrirAcaoNotificacao(acao, titulo = '') {
             Object.assign(estadoFluxo, { busca: acao.busca || '', periodo: 0, empresa: '', soRecorrentes: false })
             return await telaFluxoServicos()
         }
+        // Alerta financeiro (gcs financeiro_alertas.js, fonte fin_alertas): Fluxo de Caixa com a bandeja de alertas aberta.
+        if (tipo === 'fin_alerta') {
+            removerTodosPopups()
+            localStorage.setItem('cx_bandeja', 'aberta')
+            if (typeof estadoCx !== 'undefined') Object.assign(estadoCx, { bandeja: true, alertasFiltro: 'TODOS' })
+            return await telaFluxoCaixa()
+        }
         // Aviso manual com mensagem formatada (editor): abre a mensagem completa.
         if (tipo === 'aviso') return abrirAvisoNotificacao(acao, titulo)
         // Push de aviso formatado traz só o id (limite de tamanho do push): busca na caixa e abre.
