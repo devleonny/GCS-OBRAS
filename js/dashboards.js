@@ -263,9 +263,8 @@ function desenharDashFluxo() {
             <div class="dbf-lista-topo">
                 <h3>Chamados</h3>
                 <select id="dbfSituacao" onchange="estadoDashFluxo.situacao = this.value; desenharListaFluxo()">
-                    <option value="">Todas as situações</option>
-                    ${SITUACOES_FLUXO.map(s => `<option>${s.nome}</option>`).join('')}
-                    <option>Cancelado</option>
+                    <option value="">Todos os status</option>
+                    ${opcoesStatusFluxo(linhas)}
                 </select>
                 <input type="search" id="dbfBusca" placeholder="Pesquisar chamado, loja, cidade…" value="${textoDash(estadoDashFluxo.busca)}"
                     oninput="estadoDashFluxo.busca = this.value; desenharListaFluxo()">
@@ -396,13 +395,26 @@ function mensalFluxo(linhas) {
     return lista.slice(-18)
 }
 
+// Status atual de um chamado como aparece na lista (sem atendimento: FATURADO se concluído pelo faturamento, senão Não iniciado).
+const statusFluxo = l => l.atual || (l.concluido ? 'FATURADO' : 'Não iniciado')
+
+// Filtro da lista pelo status atual específico (04/12/2026, a pedido; antes era pela situação agrupada).
+// Opções = status presentes, do mais comum ao menos comum, com a quantidade.
+function opcoesStatusFluxo(linhas) {
+    const cont = {}
+    for (const l of linhas) cont[statusFluxo(l)] = (cont[statusFluxo(l)] || 0) + 1
+    const atual = estadoDashFluxo.situacao
+    if (atual && !cont[atual]) cont[atual] = 0
+    return Object.entries(cont).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([s, n]) => `<option value="${textoDash(s)}">${textoDash(s)} (${numeroDash(n)})</option>`).join('')
+}
+
 function desenharListaFluxo() {
     const alvo = document.getElementById('dbfLista')
     if (!alvo) return
     const termo = String(estadoDashFluxo.busca || '').trim().toLowerCase()
     const linhas = linhasFluxo().filter(l => {
-        const situacao = l.cancelado ? 'Cancelado' : situacaoFluxo(l)
-        if (estadoDashFluxo.situacao && situacao !== estadoDashFluxo.situacao) return false
+        if (estadoDashFluxo.situacao && statusFluxo(l) !== estadoDashFluxo.situacao) return false
         if (!termo) return true
         return [l.chamado, l.loja, l.cidade, l.uf, l.atual, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
     })
@@ -422,7 +434,7 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.cidade || '')}</td>
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
-                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(l.atual || (l.concluido ? 'FATURADO' : 'Não iniciado'))}</td>
+                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(statusFluxo(l))}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
                 }).join('')}</tbody>
