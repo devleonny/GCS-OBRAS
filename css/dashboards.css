@@ -334,3 +334,10 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
 }
+
+/* Situação atual dividindo a linha com "Por que estão em aberto": legenda em lista, uma situação por linha. */
+.dash-linha .dbf-pilha-legenda {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+}

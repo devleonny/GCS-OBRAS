@@ -18,7 +18,7 @@ const VERSOES_CSS = {
     "criar_orcamento": "8aa9a4fb",
     "custos": "b093296b",
     "dashboard_chamados": "fdb446cc",
-    "dashboards": "309f8f9c",
+    "dashboards": "49c1eac4",
     "enderecos": "1165f40a",
     "estilo": "90b1437e",
     "estoque": "ff848a67",

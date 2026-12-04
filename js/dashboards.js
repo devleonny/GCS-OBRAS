@@ -219,16 +219,17 @@ function desenharDashFluxo() {
             ${tileDash('Cancelados', numeroDash(geral.cancelados), '<span class="dash-nota">fora das porcentagens</span>')}
         </section>
 
-        <section class="dash-card">
-            <h3>Situação atual dos chamados</h3>
-            ${pilhaFluxo(geral)}
-        </section>
-
-        <section class="dash-card">
-            <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
-            ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
-            <p class="dash-nota">Status atual de cada chamado em aberto, sem os status internos (pagamento de parceiro, faturado, orçamento criado
-                automático e pendências internas). "Sem status de execução" = o chamado só tem status internos, nenhum de atendimento.</p>
+        <section class="dash-linha">
+            <div class="dash-card">
+                <h3>Situação atual dos chamados</h3>
+                ${pilhaFluxo(geral)}
+            </div>
+            <div class="dash-card">
+                <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
+                ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
+                <p class="dash-nota">Status atual de cada chamado em aberto, sem os status internos (pagamento de parceiro, faturado, orçamento criado
+                    automático e pendências internas). "Sem status de execução" = o chamado só tem status internos, nenhum de atendimento.</p>
+            </div>
         </section>
 
         <section class="dash-linha">
