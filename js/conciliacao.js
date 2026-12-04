@@ -126,6 +126,9 @@ function desenharContasConc(todas) {
     const diaUtil = ![0, 6].includes(new Date(`${hojeFin()}T12:00:00`).getDay())
     const semHoje = diaUtil ? contas.filter(c => !c.importou_hoje) : []
     const pendentes = contas.reduce((a, c) => a + c.pendentes + c.so_gcs, 0)
+    // Comprovantes de todas as contas no período aberto de cada uma (04/12/2026).
+    const compFeitos = contas.reduce((a, c) => a + (c.comp_feitos || 0), 0)
+    const compTotal = contas.reduce((a, c) => a + (c.comp_total || 0), 0)
     // Conta com dígito: 961211 → 96121-1.
     const contaDv = v => String(v || '').length > 1 ? `${String(v).slice(0, -1)}-${String(v).slice(-1)}` : String(v || '')
     const cartao = c => {
@@ -182,6 +185,7 @@ function desenharContasConc(todas) {
                     <div class="cc-barra" title="Linhas do extrato desde ${dataFin(c.inicio)}: casadas / fora do Financeiro / pendentes (só no GCS não entra no %)"><span style="width:${pct(c.casadas)}%"></span><span class="cc-barra-ign" style="width:${pct(c.ignoradas)}%"></span></div>
                     <small>resolvido desde ${dataFin(c.inicio)}</small>
                 </div>
+                ${barraComprovantesFin(c.comp_feitos || 0, c.comp_total || 0, `${c.comp_feitos || 0} de ${c.comp_total || 0} pagamentos de faturas a pagar com comprovante desde ${dataFin(c.inicio)} (mesma conta da barra dentro do mês).`)}
                 <div class="cc-chips">
                     <span class="cc-chip cc-chip-casada">Casadas ${c.casadas}</span>
                     <span class="cc-chip cc-chip-sempar">Pendentes ${c.pendentes}</span>
@@ -193,6 +197,7 @@ function desenharContasConc(todas) {
     }
     const painel = `
         ${cabecaPainelConc(String(contas.length), `${contas.length} conta${contas.length === 1 ? '' : 's'} do banco`, `<small>${pendentes} pendência${pendentes === 1 ? '' : 's'} no período aberto</small>`)}
+        ${barraComprovantesFin(compFeitos, compTotal, `Geral: ${compFeitos} de ${compTotal} pagamentos de faturas a pagar com comprovante, somando todas as contas no período aberto de cada uma. Recebimentos, transferências, tarifas, IOF, juros, aplicações, renegociação, seguros Itaú, débito automático e fora do Financeiro não contam.`)}
         ${acaoPainelConc('baixar', 'Importar OFX', 'importarOfxConc()')}
         ${acaoPainelConc('relogio', todas ? 'Só as últimas importações' : 'Todas as importações', `telaContasConc(${!todas})`)}
         ${acaoPainelConc('raio', 'Regras automáticas', 'telaRegrasConc()')}
