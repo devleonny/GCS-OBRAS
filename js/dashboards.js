@@ -53,7 +53,7 @@ const SITUACOES_FLUXO = [
     { nome: 'Outros em aberto', cor: '#c5cfc9', teste: () => true }
 ]
 
-const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', geradoEm: null, base: null }
+const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', listaTipo: '', geradoEm: null, base: null }
 
 const situacaoFluxo = c => c.concluido ? SITUACOES_FLUXO[0].nome
     : SITUACOES_FLUXO.slice(1).find(s => s.teste(c.atual || '')).nome
@@ -262,6 +262,11 @@ function desenharDashFluxo() {
         <section class="dash-card">
             <div class="dbf-lista-topo">
                 <h3>Chamados</h3>
+                <select id="dbfListaTipo" onchange="estadoDashFluxo.listaTipo = this.value; desenharListaFluxo()">
+                    <option value="">Franqueadas e próprias</option>
+                    <option value="Franqueada">Franqueadas</option>
+                    <option value="Própria">Próprias</option>
+                </select>
                 <select id="dbfSituacao" onchange="estadoDashFluxo.situacao = this.value; desenharListaFluxo()">
                     <option value="">Todos os status</option>
                     ${opcoesStatusFluxo(linhas)}
@@ -274,6 +279,7 @@ function desenharDashFluxo() {
     // Nota de universo/regras removida do rodapé a pedido (04/12/2026); as regras estão no topo de SCRIPTS/dashboards.js.
 
     document.getElementById('dbfSituacao').value = estadoDashFluxo.situacao
+    document.getElementById('dbfListaTipo').value = estadoDashFluxo.listaTipo || ''
     desenharListaFluxo()
     ligarTooltipsDash(conteudo)
 }
@@ -413,8 +419,16 @@ function desenharListaFluxo() {
     const alvo = document.getElementById('dbfLista')
     if (!alvo) return
     const termo = String(estadoDashFluxo.busca || '').trim().toLowerCase()
+    // Opções de status com as quantidades do tipo escolhido na lista.
+    const sel = document.getElementById('dbfSituacao')
+    if (sel) {
+        sel.innerHTML = '<option value="">Todos os status</option>'
+            + opcoesStatusFluxo(linhasFluxo().filter(l => !estadoDashFluxo.listaTipo || l.tipo === estadoDashFluxo.listaTipo))
+        sel.value = estadoDashFluxo.situacao
+    }
     const linhas = linhasFluxo().filter(l => {
         if (estadoDashFluxo.situacao && statusFluxo(l) !== estadoDashFluxo.situacao) return false
+        if (estadoDashFluxo.listaTipo && l.tipo !== estadoDashFluxo.listaTipo) return false
         if (!termo) return true
         return [l.chamado, l.loja, l.cidade, l.uf, l.atual, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
     })
@@ -434,13 +448,26 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.cidade || '')}</td>
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
-                        <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(statusFluxo(l))}</td>
+                        <td class="dbf-status" ${dicaHistoricoFluxo(l)}>${textoDash(statusFluxo(l))}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
                 }).join('')}</tbody>
             </table>
         </div>
         <p class="dash-nota">${linhas.length > MAX ? `Mostrando ${MAX} de ${numeroDash(linhas.length)}; pesquise para achar os demais.` : `${numeroDash(linhas.length)} chamados.`}</p>`
+    ligarTooltipsDash(alvo)
+}
+
+// Dica do status na lista: últimas correções de atendimento (o servidor já tira as internas/financeiras).
+function dicaHistoricoFluxo(l) {
+    const h = l.historico || []
+    if (!h.length) return ''
+    const ultimas = h.slice(-8)
+    const texto = [
+        ...(h.length > ultimas.length ? [`… ${h.length - ultimas.length} anteriores`] : []),
+        ...ultimas.map(c => `${c.d} · ${c.s}${c.u ? ` · ${c.u}` : ''}${c.t ? `\n   ${c.t}` : ''}`)
+    ].join('\n')
+    return `data-dica="${textoDash(texto)}" data-dica-larga tabindex="0"`
 }
 
 // PDF (A4 deitado) pelo /pdf do servidor, com os filtros aplicados. Vai tudo, menos a lista de
