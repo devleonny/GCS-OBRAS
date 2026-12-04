@@ -662,7 +662,7 @@ async function formularioEnvioLogistica(id = null, inicial = null) {
         // Modo de envio ao abrir: etiqueta emitida, já tem rastreio, sem rastreio (editar) ou a escolher (novo).
         const etiquetaAtiva = d.etiqueta && !d.etiqueta.cancelada_em
         const modoInicial = etiquetaAtiva ? 'etiqueta' : d.rastreio ? 'rastreio' : id ? 'sem' : ''
-        const passo = (n, titulo, dica) => `<legend><span class="log-num">${n}</span> ${titulo}${dica ? ` <small>— ${dica}</small>` : ''}</legend>`
+        const passo = (n, titulo, dica) => `<legend><span class="log-passo-num">${n}</span> ${titulo}${dica ? ` <small>— ${dica}</small>` : ''}</legend>`
 
         // Uma linha só do formulário padrão (borda e fundo do popup), com o layout em blocos dentro.
         const elemento = `
