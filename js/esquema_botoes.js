@@ -158,6 +158,14 @@ const esquemaBotoes = {
             funcao: 'telaPlanosDiarios'
         },
         {
+            // Lista de dashboards (js/dashboards.js, 04/12/2026); 1º: Boticário · Contagem de fluxo.
+            nome: 'Dashboards',
+            acesso: 'dashboards.ver',
+            img: 'dashboard',
+            especial: true,
+            funcao: 'telaDashboards'
+        },
+        {
             nome: 'Início',
             funcao: 'telaInicialGCS',
             img: 'home'

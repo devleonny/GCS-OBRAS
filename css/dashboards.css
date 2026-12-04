@@ -1,0 +1,298 @@
+/* Dashboards (js/dashboards.js): lista de painéis e o de Boticário · Contagem de fluxo.
+   O resto (cartões, barras, mapa, colunas) vem de css/dashboard_chamados.css. */
+
+.dbs-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 760px;
+}
+
+.dbs-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--dash-cartao);
+    border: 1px solid var(--dash-borda);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px #1020191a;
+    color: var(--dash-tinta);
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+}
+
+.dbs-item:hover,
+.dbs-item:focus-visible {
+    border-color: var(--dash-destaque);
+    outline: none;
+}
+
+.dbs-numero {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--dash-destaque);
+    color: #fff;
+    font-weight: 700;
+}
+
+.dbs-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.dbs-texto span {
+    color: var(--dash-tinta-2);
+    font-size: 0.85rem;
+}
+
+.dbs-seta {
+    font-size: 1.6rem;
+    color: var(--dash-apagado);
+}
+
+.dbs-voltar,
+.dbs-atualizar {
+    border: 1px solid var(--dash-base);
+    background: var(--dash-superficie);
+    color: var(--dash-tinta-2);
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.dbs-voltar {
+    margin-bottom: 6px;
+}
+
+.dbs-atualizar {
+    align-self: flex-end;
+    padding: 6px 12px;
+}
+
+.dbs-voltar:hover,
+.dbs-atualizar:hover {
+    border-color: var(--dash-destaque);
+    color: var(--dash-destaque);
+}
+
+/* KPIs: dois destaques (% concluídas e % faturadas) e três números menores. */
+.dbf-kpis {
+    grid-template-columns: repeat(2, minmax(200px, 1.3fr)) repeat(3, minmax(140px, 1fr));
+}
+
+.dbf-hero-fat {
+    border-left-color: var(--dash-serie-2);
+}
+
+/* Barra empilhada das situações. */
+.dbf-pilha {
+    display: flex;
+    height: 22px;
+    border-radius: 6px;
+    overflow: hidden;
+    gap: 2px;
+    background: var(--dash-superficie);
+}
+
+.dbf-pilha i {
+    min-width: 3px;
+}
+
+.dbf-pilha-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: var(--dash-tinta-2);
+}
+
+.dbf-pilha-legenda > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dbf-pilha-legenda i,
+.dbf-situacao i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+    flex: none;
+}
+
+.dbf-pilha-legenda b {
+    color: var(--dash-tinta);
+}
+
+/* Medidores (% concluídas / faturadas). */
+.dbf-medidores {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+}
+
+.dbf-medidor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.dbf-medidor-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--dash-tinta-2);
+    font-size: 0.85rem;
+}
+
+.dbf-medidor-topo b {
+    color: var(--dash-tinta);
+    font-size: 1.35rem;
+}
+
+.dbf-medidor-trilho {
+    display: block;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--dash-trilho);
+    overflow: hidden;
+}
+
+.dbf-medidor-trilho i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+}
+
+.dbf-tipo.apagado {
+    opacity: 0.45;
+}
+
+.dbf-tipo h3 .dash-nota {
+    font-weight: 400;
+    margin-left: 6px;
+}
+
+/* Lotes 460 / 52 / 60 lojas. */
+.dbf-lotes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dbf-lote {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    background: var(--dash-superficie);
+    border: 1px solid var(--dash-borda);
+    border-radius: 8px;
+}
+
+.dbf-lote-topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.dbf-lote-pct {
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.dbf-lote-tipos {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.85rem;
+    color: var(--dash-tinta-2);
+    border-top: 1px solid var(--dash-grade);
+    padding-top: 8px;
+}
+
+.dbf-lote-tipos b {
+    color: var(--dash-tinta);
+}
+
+/* Lista de chamados. */
+.dbf-lista-topo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.dbf-lista-topo h3 {
+    margin: 0 auto 0 0;
+}
+
+.dbf-lista-topo select,
+.dbf-lista-topo input {
+    border: 1px solid var(--dash-base);
+    border-radius: 6px;
+    padding: 5px 8px;
+    background: var(--dash-superficie);
+    color: var(--dash-tinta);
+    font: inherit;
+    font-size: 0.85rem;
+}
+
+.dbf-lista-topo input {
+    min-width: 240px;
+}
+
+.dbf-tabela-rolagem {
+    max-height: 520px;
+    overflow: auto;
+}
+
+.dbf-tabela th {
+    position: sticky;
+    top: 0;
+    background: var(--dash-cartao);
+}
+
+.dbf-tabela td {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dbf-tabela td.dbf-status {
+    white-space: normal;
+    font-size: 0.8rem;
+    color: var(--dash-tinta-2);
+}
+
+.dbf-situacao {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+@media (max-width: 900px) {
+    .dbf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dbf-lotes { grid-template-columns: minmax(0, 1fr); }
+    .dbf-medidores { grid-template-columns: minmax(0, 1fr); }
+}
