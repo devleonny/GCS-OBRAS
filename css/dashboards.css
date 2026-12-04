@@ -341,3 +341,38 @@
     gap: 8px;
     margin-top: 14px;
 }
+
+/* Rosca da situação atual: SVG à esquerda, legenda em lista à direita (quebra para baixo em cartão estreito). */
+.dbf-rosca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px 28px;
+}
+
+.dbf-rosca-svg {
+    width: 190px;
+    height: 190px;
+    flex: none;
+}
+
+.dbf-rosca-svg circle {
+    outline: none;
+}
+
+.dbf-rosca-valor {
+    font-size: 19px;
+    font-weight: 700;
+    fill: var(--dash-tinta);
+}
+
+.dbf-rosca-rotulo {
+    font-size: 8.5px;
+    fill: var(--dash-tinta-2);
+}
+
+.dbf-rosca .dbf-pilha-legenda {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 0;
+}

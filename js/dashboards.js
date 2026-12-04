@@ -222,7 +222,7 @@ function desenharDashFluxo() {
         <section class="dash-linha">
             <div class="dash-card">
                 <h3>Situação atual dos chamados</h3>
-                ${pilhaFluxo(geral)}
+                ${roscaFluxo(geral)}
             </div>
             <div class="dash-card">
                 <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
@@ -285,6 +285,38 @@ function desenharDashFluxo() {
 }
 
 // Barra empilhada das 4 situações, com legenda e % de cada uma.
+// Rosca das situações (04/12/2026, a pedido: no lugar da barra empilhada no cartão geral). SVG, para sair no PDF.
+// Centro = % concluída; legenda em lista ao lado, na ordem das situações.
+function roscaFluxo(r) {
+    if (!r.total) return '<p class="dash-vazio">Sem chamados.</p>'
+    const raio = 48, circ = 2 * Math.PI * raio
+    const partes = r.situacoes.filter(s => s.quantidade)
+    const folga = partes.length > 1 ? 1.2 : 0
+    let inicio = 0
+    const arcos = partes.map(s => {
+        const tam = s.quantidade / r.total * circ
+        const dica = textoDash(`${s.nome} · ${numeroDash(s.quantidade)} (${pctTextoFluxo(s.quantidade, r.total)})`)
+        const arco = `<circle cx="60" cy="60" r="${raio}" fill="none" stroke="${s.cor}" stroke-width="20"
+            stroke-dasharray="${Math.max(tam - folga, 0.6)} ${circ}" stroke-dashoffset="${-inicio}"
+            tabindex="0" role="img" aria-label="${dica}" data-dica="${dica}"></circle>`
+        inicio += tam
+        return arco
+    }).join('')
+    return `
+        <div class="dbf-rosca">
+            <svg viewBox="0 0 120 120" class="dbf-rosca-svg">
+                <g transform="rotate(-90 60 60)">${arcos}</g>
+                <text x="60" y="60" text-anchor="middle" class="dbf-rosca-valor">${pctTextoFluxo(r.concluidos, r.total)}</text>
+                <text x="60" y="74" text-anchor="middle" class="dbf-rosca-rotulo">concluídas</text>
+            </svg>
+            <div class="dbf-pilha-legenda">
+                ${r.situacoes.map(s => `
+                    <span><i style="background: ${s.cor}"></i>${s.nome}
+                        <b>${pctTextoFluxo(s.quantidade, r.total)}</b> <span class="dash-nota">${numeroDash(s.quantidade)}</span></span>`).join('')}
+            </div>
+        </div>`
+}
+
 function pilhaFluxo(r, semLegenda = false) {
     if (!r.total) return '<p class="dash-vazio">Sem chamados.</p>'
     const partes = r.situacoes.filter(s => s.quantidade)
