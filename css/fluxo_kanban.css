@@ -736,3 +736,45 @@
 .fluxo-so-recorrentes:hover { background: #e8f6f3; }
 .fluxo-so-recorrentes.ativo { border-style: solid; border-color: #0f766e; background: #0f766e; color: #fff; }
 .fluxo-so-recorrentes:focus-visible { outline: 2px solid #0f766e; outline-offset: 1px; }
+
+/* Chamado do cartão: o mouse em cima abre a dica com as correções (dicaChamadoFluxo). Visual da .tooltip-chamado
+   (css/estilo.css), com classes próprias: independente da dica do dashboard Boticário. */
+.fluxo-cartao-chamado {
+    cursor: help;
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+}
+
+.tooltip-chamado.fluxo-dica-chamado {
+    max-width: 440px;
+    max-height: calc(100vh - 16px);
+    overflow: hidden;
+}
+
+.fluxo-dica-chamado .fluxo-dica-correcao {
+    margin-bottom: 7px;
+}
+
+.fluxo-dica-chamado .fluxo-dica-topo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fluxo-dica-chamado .fluxo-dica-topo small {
+    margin-left: 0;
+}
+
+/* O selo do tipo é um span: sem o corte de linhas que .tooltip-chamado-linha span aplica às descrições. */
+.fluxo-dica-chamado .fluxo-dica-topo span {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.fluxo-dica-chamado .fluxo-dica-correcao > span {
+    -webkit-line-clamp: 3;
+    color: #33443b;
+}

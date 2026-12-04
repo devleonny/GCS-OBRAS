@@ -408,6 +408,86 @@ function contextoCartaoFluxo(quadro, c) {
 }
 
 // O campo "pedido" às vezes guarda texto ("Aprovado Via E-mail", "Sem Pedido"): "Pedido" só antes de número.
+// Chamado do cartão (contrato = id do chamado): passar o mouse SÓ nele abre a dica com as correções.
+function chamadoCartaoFluxo(contrato) {
+    const id = escaparAtributo(contrato)
+    return `<span class="fluxo-cartao-chamado" data-chamado="${id}"
+        onmouseenter="dicaChamadoFluxo(this)" onmouseleave="removerTooltipChamadoTecnicos()">${id}</span>`
+}
+
+// Dica do chamado no cartão (04/12/2026, a pedido): mesmo cartão visual da lista do dashboard Boticário
+// (.tooltip-chamado), mas com TODAS as correções do chamado, internas inclusive. Propositalmente separada da
+// dicaHistoricoFluxo do dashboard (js/dashboards.js): lá o histórico vem filtrado do servidor para o cliente;
+// aqui lê o chamado local (dados_ocorrencias). Não unir as duas.
+const correcoesChamadoFluxo = new Map()
+async function dicaChamadoFluxo(elemento) {
+    const id = elemento.dataset.chamado
+    removerTooltipChamadoTecnicos()
+    if (!id) return
+    const tooltip = document.createElement('div')
+    tooltip.className = 'tooltip-chamado fluxo-dica-chamado'
+    tooltip.innerHTML = '<img class="tooltip-chamado-loading" src="gifs/loading-gcs.png" alt="Carregando">'
+    document.body.appendChild(tooltip)
+    posicionarTooltipChamado(tooltip, elemento)
+    tooltip.vigia = setInterval(() => { if (!elemento.isConnected) removerTooltipChamadoTecnicos() }, 300)
+
+    if (!correcoesChamadoFluxo.has(id)) {
+        correcoesChamadoFluxo.set(id, (async () => {
+            const oc = await recuperarDado('dados_ocorrencias', id)
+            if (!oc) return null
+            const cliente = oc.unidade ? await recuperarDado('clientes', oc.unidade) || {} : oc.snapshots?.cliente || {}
+            const lista = Object.values(oc.correcoes || {}).filter(c => c && typeof c === 'object')
+                .sort((a, b) => toTimestamp(b.data) - toTimestamp(a.data))
+            const tipos = new Map()
+            for (const c of lista) {
+                if (c.tipoCorrecaoNome || !c.tipoCorrecao || tipos.has(c.tipoCorrecao)) continue
+                tipos.set(c.tipoCorrecao, (await recuperarDado('correcoes', c.tipoCorrecao) || {}).nome || '')
+            }
+            // Descrição da correção é HTML: aqui vira texto (DOMParser não executa nada).
+            const textoHtml = html => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent.trim()
+            return {
+                cliente,
+                correcoes: lista.map(c => ({
+                    s: c.tipoCorrecaoNome || tipos.get(c.tipoCorrecao) || '',
+                    d: c.data || '',
+                    u: [c.usuario, ...[c.executor].flat()].filter((v, i, a) => v && a.indexOf(v) === i).join(', '),
+                    t: textoHtml(c.descricao)
+                }))
+            }
+        })().catch(erro => { correcoesChamadoFluxo.delete(id); throw erro }))
+        // Guarda só 1 minuto: correção nova aparece na próxima passada do mouse.
+        setTimeout(() => correcoesChamadoFluxo.delete(id), 60000)
+    }
+    let r
+    try { r = await correcoesChamadoFluxo.get(id) } catch { r = undefined }
+    if (!tooltip.isConnected) return
+
+    const texto = v => escaparAtributo(String(v ?? '').trim())
+    if (!r) {
+        tooltip.innerHTML = `<div class="tooltip-chamado-titulo">Chamado ${texto(id)}</div>
+            <div class="tooltip-chamado-vazio">${r === null ? 'Chamado não encontrado.' : 'Não foi possível carregar o chamado.'}</div>`
+        return posicionarTooltipChamado(tooltip, elemento)
+    }
+    const { cliente, correcoes } = r
+    const MAX = 12
+    const selo = s => s ? formatacaoTipoCorrecao(texto(s)) : '<b>Sem tipo</b>'
+    tooltip.innerHTML = `
+        <div class="tooltip-chamado-titulo">Chamado ${texto(id)}</div>
+        <div class="tooltip-chamado-bloco">
+            <div class="tooltip-chamado-linha"><b>Local</b><span>${texto(cliente.nome) || '—'}</span></div>
+            ${cliente.cidade || cliente.estado ? `<div class="tooltip-chamado-linha"><b>Cidade</b><span>${texto([cliente.cidade, cliente.estado].filter(Boolean).join(' / '))}</span></div>` : ''}
+        </div>
+        <div class="tooltip-chamado-bloco">
+            <div class="tooltip-chamado-linha"><b>${correcoes.length ? `Correções${correcoes.length > MAX ? ` (últimas ${MAX} de ${correcoes.length})` : ` (${correcoes.length})`}` : 'Correções'}</b></div>
+            ${correcoes.slice(0, MAX).map(c => `
+                <div class="tooltip-chamado-linha fluxo-dica-correcao">
+                    <div class="fluxo-dica-topo">${selo(c.s)}<small>${texto(c.d)}${c.u ? ` · ${texto(c.u)}` : ''}</small></div>
+                    ${c.t ? `<span>${texto(c.t)}</span>` : ''}
+                </div>`).join('') || '<div class="tooltip-chamado-vazio">Nenhuma correção registrada.</div>'}
+        </div>`
+    posicionarTooltipChamado(tooltip, elemento)
+}
+
 function pedidoCartaoFluxo(numero) {
     const texto = String(numero || '').trim()
     if (!texto) return ''
@@ -441,6 +521,7 @@ const itemFluxo = id => estadoFluxo.linhas.find(c => c.id === id)
 let arrasteFluxo = null
 
 function iniciarArrasteFluxo(evento, id) {
+    removerTooltipChamadoTecnicos()
     arrasteFluxo = id
     evento.dataTransfer.effectAllowed = 'move'
     evento.dataTransfer.setData('text/plain', id)
@@ -1024,7 +1105,7 @@ function cartaoItemFluxo(c, parado, tempo) {
     const abrir = `onclick="${acao}" onkeydown="if (event.key === 'Enter') ${acao}"`
     return `
         <article class="fluxo-cartao fluxo-item ${estado} ${parado ? 'parado' : ''} ${c.orcamento_id ? 'clicavel' : ''}" data-id="${id}" ${c.espelho ? 'data-espelho="1"' : ''} tabindex="0" ${dica} ${arrastavel} ${abrir}>
-            <span class="fluxo-cartao-linha"><span>${escaparAtributo(c.contrato || c.departamento || 'Sem orçamento')}${pedidoCartaoFluxo(c.numero_pedido)}</span>
+            <span class="fluxo-cartao-linha"><span>${c.contrato ? chamadoCartaoFluxo(c.contrato) : escaparAtributo(c.departamento || 'Sem orçamento')}${pedidoCartaoFluxo(c.numero_pedido)}</span>
                 <span class="fluxo-cartao-cantos">${tempo}<button type="button" class="fluxo-menu-btn" title="Mais opções" aria-label="Mais opções"
                     onclick="abrirMenuItemFluxo(event, '${id}')">⋮</button></span></span>
             <b class="fluxo-cartao-nome">${escaparAtributo(c.cliente || 'Cliente não informado')}</b>
@@ -1083,7 +1164,7 @@ function cartaoFluxo(quadro, c, parado) {
         : ''
     return `
         <button type="button" class="fluxo-cartao ${corNota} ${parado ? 'parado' : ''}" data-id="${escaparAtributo(c.orcamento_id)}" onclick="abrirEsquema(this.dataset.id)">
-            <span class="fluxo-cartao-linha"><span>${escaparAtributo(c.contrato || '')}${pedidoCartaoFluxo(c.numero_pedido)}</span>${tempo}</span>
+            <span class="fluxo-cartao-linha"><span>${c.contrato ? chamadoCartaoFluxo(c.contrato) : ''}${pedidoCartaoFluxo(c.numero_pedido)}</span>${tempo}</span>
             <b class="fluxo-cartao-nome">${escaparAtributo(c.cliente || 'Cliente não informado')}</b>
             ${c.cidade ? `<small>${escaparAtributo(c.cidade)}</small>` : ''}
             <small class="fluxo-cartao-contexto">${escaparAtributo(contextoCartaoFluxo(quadro, c))}</small>
