@@ -23,7 +23,7 @@ const CORES_CX = {
 }
 const estadoCx = { apps: null, modo: 'PERIODO', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [], aba: 'FLUXO', dfcModo: 'REAL', dfcAbertos: new Set(),
     // Bandeja da direita (03/12/2026): alertas financeiros (adm/fin/diretoria) e as leituras do sistema.
-    alertas: null, alertasFiltro: 'NOVOS', leituras: '', bandeja: localStorage.getItem('cx_bandeja') !== 'fechada' }
+    alertas: null, alertasFiltro: 'NOVOS', leituras: '', leiturasExtras: {}, bandeja: localStorage.getItem('cx_bandeja') !== 'fechada' }
 const MESES_CX = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS_CX = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const ROTULO_ATRASO_CX = { NAO: 'Não entram', 30: 'Só os de até 30 dias', TODOS: 'Todos' }
@@ -171,6 +171,8 @@ async function carregarFluxoCaixa() {
     overlayAguarde()
     const { de, ate } = periodoCx()
     try {
+        // Leituras das Análises são do período/empresas: limpa, a aba Análises refaz.
+        estadoCx.leiturasExtras = {}
         estadoCx.dados = await apiFin('fluxo', { apps: estadoCx.apps, de, ate })
         desenharFluxoCaixa()
     } catch (err) {
@@ -439,7 +441,8 @@ function desenharBandejaCx() {
             : abrir.pagamento ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir pedido</button>`
             : abrir.mes ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver o mês</button>`
             : abrir.fluxo ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver semanas</button>`
-            : abrir.custos ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Painel de custos</button>` : ''
+            : abrir.custos ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Painel de custos</button>`
+            : abrir.combustivel ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Divisão do combustível</button>` : ''
         return `
             <article class="cx-alerta cx-alerta-${escFin(ac.nivel || 'atencao')} ${a.lida_em ? 'lido' : 'novo'}">
                 <div class="cx-alerta-topo"><span class="cx-alerta-nivel">${NIVEL_ALERTA_CX[ac.nivel] || 'Atenção'}</span>
@@ -463,11 +466,20 @@ function desenharBandejaCx() {
                 ${vistos.length ? vistos.map(cartao).join('') : `<div class="cx-bandeja-vazio">${filtro === 'NOVOS' ? 'Nenhum alerta novo.' : 'Nada aqui.'}</div>`}
                 <small class="cx-bandeja-nota">Alertas só para adm, financeiro e diretoria. Somem sozinhos quando deixam de valer; também chegam pelo sino.</small>
             </section>` : ''}
-            ${estadoCx.leituras ? `<section class="cx-bandeja-secao"><span class="cx-bandeja-titulo">Leitura do sistema</span>${estadoCx.leituras}</section>` : ''}
+            ${estadoCx.leituras || Object.keys(estadoCx.leiturasExtras).length ? `<section class="cx-bandeja-secao"><span class="cx-bandeja-titulo">Leitura do sistema</span>${estadoCx.leituras}${Object.entries(estadoCx.leiturasExtras).map(([t, h]) => `<div class="cx-bandeja-leitura"><span class="cx-bandeja-rotulo">${t} <small>(Análises)</small></span>${h}</div>`).join('')}</section>` : ''}
         </div>`
 }
 
 function filtrarAlertasCx(f) { estadoCx.alertasFiltro = f; desenharBandejaCx() }
+
+// Leituras da aba Análises (entre empresas, distribuição, pessoal, estados): vão para a bandeja junto das outras.
+// Devolve '' para o lugar de origem; a bandeja redesenha depois que o bloco terminou de desenhar.
+function leituraExtraCx(titulo, html) {
+    if (html) estadoCx.leiturasExtras[titulo] = html
+    else delete estadoCx.leiturasExtras[titulo]
+    setTimeout(desenharBandejaCx, 0)
+    return ''
+}
 
 async function marcarAlertaCx(id, lida) {
     const agora = new Date().toISOString()
@@ -485,6 +497,7 @@ async function abrirAlertaCx(id) {
     if (abrir.fatura) return abrirFaturaFin(abrir.fatura)
     if (abrir.pagamento) return abrirDetalhesPagamentos(abrir.pagamento)
     if (abrir.custos) return painelCustos(abrir.custos)
+    if (abrir.combustivel) return telaDivisaoCombustivel()
     if (abrir.mes) {
         Object.assign(estadoCx, { modo: 'MES', mes: abrir.mes, aba: 'FLUXO' })
         desenharFiltrosCx()
@@ -893,7 +906,8 @@ function desenharEntreEmpresasCx() {
     if (!caixa || !estadoCx.entre) return
     const { pares, fim } = paresEntreEmpresasCx()
     const leitura = document.querySelector('[data-cx-leitura-entre]')
-    if (leitura) leitura.innerHTML = leituraEntreCx(pares, fim)
+    if (leitura) leitura.innerHTML = ''
+    leituraExtraCx('Entre empresas', leituraEntreCx(pares, fim))
     if (!pares.length) { caixa.innerHTML = '<div class="fis-vazio">Nenhuma empresa usou dinheiro da outra neste período.</div>'; return }
     caixa.innerHTML = `
         <div class="fis-tabela-rolagem">
@@ -1560,7 +1574,7 @@ function desenharDistribuicaoCx() {
     const vazio = !x.categorias.length
     alvo.innerHTML = `
         ${secaoCx('Distribuição dos custos', 'Faturas a pagar do período, pagas e em aberto, pelo vencimento, mais os reembolsos pedidos.')}
-        ${vazio ? '' : leituraDistribuicaoCx(x)}
+        ${leituraExtraCx('Distribuição dos custos', vazio ? '' : leituraDistribuicaoCx(x))}
         ${vazio ? '<div class="fis-vazio">Nenhuma fatura a pagar com vencimento no período.</div>' : `
         <div class="cx-faixa-periodo">Total ${dinheiro(x.total)} · já pago ${dinheiro(x.pago)} · em aberto ${dinheiro(x.total - x.pago)}</div>
         <div class="cx-duas">
@@ -1575,7 +1589,7 @@ function desenharDistribuicaoCx() {
         </div>`}
 
         ${secaoCx('Pessoal por setor', 'Salários, refeição e transporte das pessoas, pelo setor da ficha do RH.')}
-        ${x.setores.length ? leituraPessoalCx(x) : ''}
+        ${leituraExtraCx('Pessoal por setor', x.setores.length ? leituraPessoalCx(x) : '')}
         ${!x.setores.length ? '<div class="fis-vazio">Nenhuma despesa com pessoal no período.</div>' : `
         <div class="cx-duas">
             <section class="cx-bloco">
@@ -1605,7 +1619,7 @@ function desenharDistribuicaoCx() {
         </section>` : ''}`}
 
         ${secaoCx('Custos por estado', 'Pelo estado do cliente do orçamento (ORC) de cada departamento.')}
-        ${leituraEstadosCx(x)}
+        ${leituraExtraCx('Custos por estado', leituraEstadosCx(x))}
         <div class="cx-duas cx-duas-mapa">
             <section class="cx-bloco">
                 <div class="cx-bloco-topo"><h3>Mapa</h3><small>${x.estados.length} estados${x.sem_estado ? ` · ${dinheiro(x.sem_estado)} sem estado (setores, sem departamento ou cliente sem UF)` : ''}.</small></div>
