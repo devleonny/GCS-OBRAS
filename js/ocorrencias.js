@@ -641,7 +641,7 @@ async function confirmarAprovarPagamentoPaceiro(idOcorrencia, idCorrecaoLpuParce
                 elemento: `<input data-modalidade="1" name="modalidade" type="radio">`
             },
             {
-                texto: '(10 de cada mês) Pagamento de Parceiro',
+                texto: '(dia 10; aprovado após o dia 5 vai p/ o mês seguinte) Pagamento de Parceiro',
                 elemento: `<input data-modalidade="2" name="modalidade" type="radio">`
             },
             {

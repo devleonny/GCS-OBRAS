@@ -1513,8 +1513,10 @@ function dataRegras(data, atraso) {
         dataFinal.setDate(dataFinal.getDate() + 7)
     }
 
+    // Pagamento de Parceiro: aprovado até o dia 5 → dia 10 do mesmo mês; depois do dia 5 → dia 10 do mês seguinte.
     if (atraso === 2) {
-        dataFinal = new Date(agora.getFullYear(), agora.getMonth() + 1, 10)
+        const mes = agora.getDate() <= 5 ? agora.getMonth() : agora.getMonth() + 1
+        dataFinal = new Date(agora.getFullYear(), mes, 10)
     }
 
     if (data) {
