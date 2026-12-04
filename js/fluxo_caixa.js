@@ -315,6 +315,12 @@ function desenharFluxoCaixa() {
             </div>
         </section>
 
+        ${(d.serie_frente || []).length ? `
+        <section class="cx-bloco">
+            <div class="cx-bloco-topo"><h3>Próximas 13 semanas</h3><small>Sempre a partir de hoje, pelo que está lançado (faturas em aberto e reembolsos pedidos). A semana em vermelho é onde falta dinheiro: é ali que um pagamento novo precisa ser adiado, parcelado ou coberto por uma entrada.</small></div>
+            ${tabelaSemanasCx(agruparCx({ ...d, serie: d.serie_frente }, segundaCx), k.reserva)}
+        </section>` : ''}
+
         <div class="cx-duas">
             <section class="cx-bloco">
                 <div class="cx-bloco-topo"><h3>Maiores contas a pagar (14 dias)</h3></div>

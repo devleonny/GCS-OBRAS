@@ -596,6 +596,8 @@ async function abrirDetalhesPagamentos(id) {
 
         // Pago no cartão de crédito: não passa por aprovação, então o balão de Aprovar/Reprovar não aparece.
         const pagoNoCartao = parametroPagamento(pagamento).forma === 'CARTAO'
+        // Impacto no caixa do grupo (03/12/2026): só adm, diretoria e fin, e só enquanto há o que decidir.
+        const verImpacto = !pagoNoCartao && ['adm', 'diretoria', 'fin'].includes(permissao) && !/pago|reprov|exclu/i.test(String(pagamento.status || ''))
         const acumulado = `
 
             ${pagoNoCartao ? `
@@ -611,6 +613,8 @@ async function abrirDetalhesPagamentos(id) {
                 </div>
 
                 <textarea id="justificativa" placeholder="Descreva o motivo da aprovação ou reprovação"></textarea>
+
+                ${verImpacto ? `<div class="pag-impacto" data-impacto-caixa="${escaparAtributo(id)}"><span class="pag-impacto-carregando">Calculando o impacto no caixa…</span></div>` : ''}
 
             </div>`}
 
@@ -667,17 +671,63 @@ async function abrirDetalhesPagamentos(id) {
         if (telaDetalhes) {
             removerOverlay()
             telaDetalhes.innerHTML = acumulado
+            if (verImpacto) carregarImpactoCaixaPag(id)
             return mostrarBotoesChamadoPagamento(telaDetalhes)
         }
 
         popup({ elemento: `<div class="tela-detalhes">${acumulado}</div>`, titulo: 'Detalhes do Pagamento', botoes: acoesRodape })
         mostrarBotoesChamadoPagamento(document.querySelector('.tela-detalhes'))
+        if (verImpacto) carregarImpactoCaixaPag(id)
 
     } catch (err) {
         console.error(err)
         popup({ mensagem: 'Falha ao abrir detalhes do pagamento: Fale com o suporte.' })
     }
 
+}
+
+// ---------- Impacto no caixa (03/12/2026) ----------
+// No cabeçalho da aprovação, para adm, diretoria e fin: pagando na data pedida, o caixa do grupo continua acima da
+// reserva mínima nos próximos dias? Mesma projeção do Fluxo de Caixa (servidor: financeiro/fluxo/impacto). Não
+// cabendo, sugere a primeira data em que caberia ou em quantas parcelas; para mudar a data ou negociar, quem aprova
+// reprova com a justificativa e quem pediu ajusta.
+async function carregarImpactoCaixaPag(id) {
+    const alvo = () => document.querySelector(`[data-impacto-caixa="${CSS.escape(id)}"]`)
+    let r
+    try {
+        r = await apiFin('fluxo/impacto', { id })
+    } catch (err) {
+        const el = alvo()
+        if (el) el.innerHTML = `<span class="pag-impacto-carregando">Não deu para calcular o impacto no caixa${err?.message ? `: ${escaparAtributo(err.message)}` : ''}.</span>`
+        return
+    }
+    const el = alvo()
+    if (!el) return
+    const dia = iso => String(iso || '').slice(0, 10).split('-').reverse().slice(0, 2).join('/')
+    const fluxo = pode('financeiro.fluxo_caixa') ? ` <button type="button" class="pag-impacto-link" onclick="removerPopup(); telaFluxoCaixa()">Ver Fluxo de Caixa</button>` : ''
+    if (r.sem_saldo) {
+        el.innerHTML = `<span class="pag-impacto-carregando">Impacto no caixa: falta o saldo das contas conferido com o extrato para calcular.${fluxo}</span>`
+        return
+    }
+    const reserva = r.reserva > 0 ? ` (reserva mínima ${dinheiro(r.reserva)})` : ''
+    const quando = r.pedido === r.hoje ? 'hoje' : `em ${dia(r.pedido)}`
+    let titulo, texto, classe
+    if (r.com.cabe) {
+        classe = 'ok'
+        titulo = 'Cabe no caixa'
+        texto = `Pagando ${quando}, o menor saldo previsto do grupo até ${dia(r.janela_ate)} fica em <b>${dinheiro(r.com.valor)}</b> (${dia(r.com.dia)})${reserva}.`
+    } else {
+        classe = 'perigo'
+        titulo = `Não cabe ${quando}`
+        texto = `O caixa do grupo fica em <b>${dinheiro(r.com.valor)}</b> em ${dia(r.com.dia)}${reserva}.`
+        if (!r.sem.cabe) texto += ` Mesmo sem este pagamento ele já fica em ${dinheiro(r.sem.valor)} (${dia(r.sem.dia)}).`
+        if (r.sugestao) texto += ` <b>Caberia a partir de ${dia(r.sugestao.dia)}</b> (menor saldo ${dinheiro(r.sugestao.menor.valor)}).`
+        else if (r.parcelas) texto += ` <b>Caberia em ${r.parcelas.n} parcelas mensais de ${dinheiro(r.parcelas.valor)}</b>.`
+        else if (r.sem.cabe) texto += ' Nem adiando cabe nos próximos dias: precisa de nova entrada ou negociar.'
+        texto += ' Para mudar a data ou negociar, reprove com a justificativa.'
+    }
+    el.className = `pag-impacto pag-impacto-${classe}`
+    el.innerHTML = `<b class="pag-impacto-titulo">${classe === 'ok' ? '✓' : '⚠'} ${titulo}</b><span>${texto}${fluxo}</span>`
 }
 
 // ---------- Chamado do departamento (ORC_xxx / Gxxx) direto no pagamento ----------
