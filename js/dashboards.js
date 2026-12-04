@@ -193,7 +193,7 @@ function desenharDashFluxo() {
         return { nome: uf, quantidade: Math.round(pctFluxo(r.concluidos, r.total)), total: r.total, concluidos: r.concluidos }
     }).sort((a, b) => b.total - a.total)
     const ultimos = Object.entries(linhas.filter(l => !l.cancelado && !l.concluido).reduce((a, l) => {
-        const s = l.atual || 'Não iniciado'
+        const s = l.atual || 'NÃO INICIADO'
         a[s] = (a[s] || 0) + 1
         return a
     }, {})).map(([nome, quantidade]) => ({ nome, quantidade })).sort((a, b) => b.quantidade - a.quantidade)
@@ -228,7 +228,7 @@ function desenharDashFluxo() {
                 <h3>Por que estão em aberto <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados · % sobre os em aberto</span></h3>
                 ${barrasDash(ultimos, { total: geral.total - geral.concluidos })}
                 <p class="dash-nota">Status atual de cada chamado em aberto, sem os status internos (pagamento de parceiro, faturado, orçamento criado
-                    automático e pendências internas). "Não iniciado" = chamado ainda sem nenhum status de atendimento e sem faturamento.</p>
+                    automático e pendências internas). "NÃO INICIADO" = chamado ainda sem nenhum status de atendimento e sem faturamento.</p>
             </div>
         </section>
 
@@ -402,7 +402,7 @@ function mensalFluxo(linhas) {
 }
 
 // Status atual de um chamado como aparece na lista (sem atendimento: FATURADO se concluído pelo faturamento, senão Não iniciado).
-const statusFluxo = l => l.atual || (l.concluido ? 'FATURADO' : 'Não iniciado')
+const statusFluxo = l => l.atual || (l.concluido ? 'FATURADO' : 'NÃO INICIADO')
 
 // Filtro da lista pelo status atual específico (04/12/2026, a pedido; antes era pela situação agrupada).
 // Opções = status presentes, do mais comum ao menos comum, com a quantidade.
