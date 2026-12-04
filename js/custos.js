@@ -42,6 +42,7 @@ async function painelCustos(contrato) {
             custo_pessoal,
             pessoal_por_mes,
             margem,
+            projecao,
             cidade,
             cliente
         } = await buscarPainelCustos(contrato)
@@ -132,6 +133,8 @@ async function painelCustos(contrato) {
                     </div>
                 </section>
 
+                ${cartaoProjecaoCustos(projecao, orcamento)}
+
                 </div>
 
                 <div class="painel-custos-tabelas"></div>
@@ -150,6 +153,32 @@ async function painelCustos(contrato) {
         popup({ mensagem: err.message || 'Falha ao abrir custos: Fale com o suporte.' })
     }
 
+}
+
+// Projeção de término (03/12/2026; gcs SCRIPTS/projecao_obra.js): dias-técnico estimados pelos itens de serviço,
+// com base em obras parecidas já concluídas desde 01/06/2026, contra os já registrados no chamado.
+function cartaoProjecaoCustos(p, orcamento) {
+    if (!p) return ''
+    const pct = Math.min(p.pct, 150)
+    const num = v => String(v).replace('.', ',')
+    const dia = iso => iso ? iso.split('-').reverse().slice(0, 2).join('/') : '—'
+    const sit = {
+        CONCLUIDA: ['ok', 'Concluída'], ANDAMENTO: ['ok', 'Dentro do previsto'],
+        NO_LIMITE: ['alerta', 'Passou do previsto'], ACIMA: ['estourado', 'Bem acima do previsto']
+    }[p.situacao] || ['', '']
+    return `
+        <section class="pc-card pc-projecao pc-${sit[0]}">
+            <div class="pc-projecao-topo">
+                <span class="pc-rotulo">Projeção de término</span>
+                <span class="pc-chip-percentual">${sit[1]}</span>
+            </div>
+            <div class="pc-barra pc-barra-projecao" title="${p.realizado} de ${num(p.estimado)} dias-técnico estimados">
+                <div style="width: ${pct / 1.5}%"></div><i style="left: ${100 / 1.5}%"></i>
+            </div>
+            <small><b>${p.realizado}</b> de <b>${num(p.estimado)}</b> dias-técnico estimados (${p.pct}%)${p.tecnicos ? ` · ${p.tecnicos} técnico(s), ${dia(p.inicio)} a ${dia(p.ultimo)}` : ''}</small>
+            ${!p.concluido && p.realizado > 0 ? `<small>Custo projetado ao terminar: <b>${dinheiro(p.custo_projetado)}</b>${p.margem_projetada !== null && orcamento ? ` · margem projetada <b>${num(p.margem_projetada)}%</b>` : ''}</small>` : ''}
+            <small class="pc-sigilo">Estimativa pelos itens de serviço do orçamento, com base em ${p.base_obras} obras concluídas desde 01/06/2026 (${p.cobertura}% do valor com histórico do próprio serviço; o resto pela média). Recalibra sozinha a cada obra concluída.</small>
+        </section>`
 }
 
 function abaPainelCustos(botao, aba, contrato) {

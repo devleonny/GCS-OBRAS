@@ -438,7 +438,8 @@ function desenharBandejaCx() {
         const botaoAbrir = abrir.fatura ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir fatura</button>`
             : abrir.pagamento ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir pedido</button>`
             : abrir.mes ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver o mês</button>`
-            : abrir.fluxo ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver semanas</button>` : ''
+            : abrir.fluxo ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver semanas</button>`
+            : abrir.custos ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Painel de custos</button>` : ''
         return `
             <article class="cx-alerta cx-alerta-${escFin(ac.nivel || 'atencao')} ${a.lida_em ? 'lido' : 'novo'}">
                 <div class="cx-alerta-topo"><span class="cx-alerta-nivel">${NIVEL_ALERTA_CX[ac.nivel] || 'Atenção'}</span>
@@ -483,6 +484,7 @@ async function abrirAlertaCx(id) {
     const abrir = a.acao?.abrir || {}
     if (abrir.fatura) return abrirFaturaFin(abrir.fatura)
     if (abrir.pagamento) return abrirDetalhesPagamentos(abrir.pagamento)
+    if (abrir.custos) return painelCustos(abrir.custos)
     if (abrir.mes) {
         Object.assign(estadoCx, { modo: 'MES', mes: abrir.mes, aba: 'FLUXO' })
         desenharFiltrosCx()

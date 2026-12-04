@@ -1062,3 +1062,8 @@
     font-size: 13px;
 }
 .pc-card .pc-sigilo { margin-top: 4px; font-size: 10.5px; font-style: italic; opacity: .7; }
+
+/* Projeção de término (03/12/2026): linha inteira embaixo do medidor e dos indicadores. */
+.pc-resumo > .pc-projecao { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; }
+.pc-projecao-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pc-barra-projecao { height: 10px; }
