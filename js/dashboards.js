@@ -52,7 +52,6 @@ const SITUACOES_FLUXO = [
     { nome: 'Sem retorno do cliente', cor: '#b42f2f', teste: a => /^SEM RETORNO/.test(a) },
     { nome: 'Outros em aberto', cor: '#c5cfc9', teste: () => true }
 ]
-const ORIGENS_FLUXO = { servico: 'Serviço "Contagem de fluxo"', tag: 'Tag do lote / contagem de fluxo', descricao: 'Descrição do chamado' }
 
 const estadoDashFluxo = { linhas: null, tipo: '', origem: '', uf: '', ano: '', busca: '', situacao: '', geradoEm: null, base: null }
 
@@ -77,13 +76,6 @@ async function telaDashboardBoticarioFluxo() {
                             <option value="">Franqueadas e próprias</option>
                             <option value="Franqueada">Só franqueadas</option>
                             <option value="Própria">Só próprias</option>
-                        </select>
-                    </label>
-                    <label class="dash-filtro"><span>Achado por</span>
-                        <select id="dbfOrigem" onchange="filtrarDashFluxo()">
-                            <option value="">Tudo</option>
-                            <option value="servico">Serviço Contagem de fluxo</option>
-                            <option value="fora">Fora do serviço (tag/descrição)</option>
                         </select>
                     </label>
                     <label class="dash-filtro"><span>Estado</span><select id="dbfUf" onchange="filtrarDashFluxo()"></select></label>
@@ -143,14 +135,12 @@ function montarFiltrosFluxo() {
     ano.innerHTML = `<option value="">Qualquer ano</option>` + anos.map(a => `<option>${a}</option>`).join('')
 
     document.getElementById('dbfTipo').value = estadoDashFluxo.tipo
-    document.getElementById('dbfOrigem').value = estadoDashFluxo.origem
     uf.value = estadoDashFluxo.uf
     ano.value = estadoDashFluxo.ano
 }
 
 function filtrarDashFluxo() {
     estadoDashFluxo.tipo = document.getElementById('dbfTipo').value
-    estadoDashFluxo.origem = document.getElementById('dbfOrigem').value
     estadoDashFluxo.uf = document.getElementById('dbfUf').value
     estadoDashFluxo.ano = document.getElementById('dbfAno').value
     desenharDashFluxo()
@@ -161,9 +151,7 @@ function linhasFluxo({ comTipo = true } = {}) {
     return (estadoDashFluxo.linhas || []).filter(l =>
         (!comTipo || !estadoDashFluxo.tipo || l.tipo === estadoDashFluxo.tipo)
         && (!estadoDashFluxo.uf || l.uf === estadoDashFluxo.uf)
-        && (!estadoDashFluxo.ano || (l.aberto_em || '').startsWith(estadoDashFluxo.ano))
-        && (!estadoDashFluxo.origem
-            || (estadoDashFluxo.origem === 'servico' ? l.origem.includes('servico') : !l.origem.includes('servico'))))
+        && (!estadoDashFluxo.ano || (l.aberto_em || '').startsWith(estadoDashFluxo.ano)))
 }
 
 // Números de um grupo de chamados (cancelados ficam fora das %).
@@ -225,7 +213,9 @@ function desenharDashFluxo() {
                 <span class="dash-nota">${numeroDash(geral.total - geral.concluidos)} chamados ainda sem conclusão</span>
             </div>
             ${tileDash('Chamados', numeroDash(geral.total), `<span class="dash-nota">${numeroDash(geral.lojas)} lojas diferentes</span>`)}
-            ${tileDash('Fora do serviço', numeroDash(foraServico), `<span class="dash-nota">achados pela tag ou pela descrição (${pctTextoFluxo(foraServico, geral.total)})</span>`)}
+            ${tileDash('Sem o serviço', numeroDash(foraServico), `<span class="dash-nota">${foraServico
+                ? 'chamados de contagem de fluxo (tag ou descrição) com outro serviço: corrigir no chamado'
+                : 'todos com o serviço Contagem de fluxo'}</span>`)}
             ${tileDash('Cancelados', numeroDash(geral.cancelados), '<span class="dash-nota">fora das porcentagens</span>')}
         </section>
 
@@ -267,13 +257,6 @@ function desenharDashFluxo() {
             </div>
         </section>
 
-        <section class="dash-card">
-            <h3>Como foram achados</h3>
-            ${barrasDash(Object.entries(ORIGENS_FLUXO).map(([chave, nome]) => ({
-                nome, quantidade: linhas.filter(l => !l.cancelado && l.origem.includes(chave)).length
-            })), { total: geral.total })}
-            <p class="dash-nota">Um chamado pode ter mais de uma origem.</p>
-        </section>
 
         <section class="dash-card">
             <div class="dbf-lista-topo">
@@ -396,12 +379,11 @@ function desenharListaFluxo() {
         return [l.chamado, l.loja, l.cidade, l.uf, l.atual, ...(l.lotes || [])].some(v => String(v || '').toLowerCase().includes(termo))
     })
     const MAX = 300
-    const origens = { servico: 'Serviço', tag: 'Tag', descricao: 'Descrição' }
 
     alvo.innerHTML = !linhas.length ? '<p class="dash-vazio">Nenhum chamado.</p>' : `
         <div class="dbf-tabela-rolagem">
             <table class="dash-tabela dbf-tabela">
-                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Achado por</th><th>Status atual</th><th>Situação</th></tr></thead>
+                <thead><tr><th>Chamado</th><th>Loja</th><th>Cidade</th><th>Tipo</th><th>Lote</th><th>Status atual</th><th>Situação</th></tr></thead>
                 <tbody>${linhas.slice(0, MAX).map(l => {
                     const situacao = l.cancelado ? 'Cancelado' : situacaoFluxo(l)
                     const cor = SITUACOES_FLUXO.find(s => s.nome === situacao)?.cor || '#b42f2f'
@@ -412,7 +394,6 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.cidade || '')}</td>
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
-                        <td>${l.origem.map(o => origens[o]).join(', ')}</td>
                         <td class="dbf-status" title="${textoDash((l.status || []).join(', '))}">${textoDash(l.atual || '—')}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
@@ -434,7 +415,6 @@ async function baixarPdfDashFluxo() {
 
     const filtros = [
         estadoDashFluxo.tipo ? `Só ${estadoDashFluxo.tipo.toLowerCase()}s` : 'Franqueadas e próprias',
-        estadoDashFluxo.origem === 'servico' ? 'Serviço Contagem de fluxo' : estadoDashFluxo.origem === 'fora' ? 'Fora do serviço' : '',
         estadoDashFluxo.uf ? `Estado ${estadoDashFluxo.uf}` : '',
         estadoDashFluxo.ano ? `Abertos em ${estadoDashFluxo.ano}` : ''
     ].filter(Boolean).join(' · ')
