@@ -342,17 +342,25 @@
     margin-top: 14px;
 }
 
-/* Rosca da situação atual: SVG à esquerda, legenda em lista à direita (quebra para baixo em cartão estreito). */
+/* Rosca da situação atual: ocupa o cartão inteiro (a altura vem do vizinho "Por que estão em aberto"),
+   rosca grande e legenda em lista, centradas. Quebra para baixo em cartão estreito. */
+.dash-card:has(> .dbf-rosca) > .dbf-rosca {
+    flex: 1;
+}
+
 .dbf-rosca {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 18px 28px;
+    justify-content: center;
+    gap: 24px 48px;
+    padding: 12px 0;
 }
 
 .dbf-rosca-svg {
-    width: 190px;
-    height: 190px;
+    width: clamp(200px, 26vw, 320px);
+    height: auto;
+    aspect-ratio: 1;
     flex: none;
 }
 
@@ -373,6 +381,12 @@
 
 .dbf-rosca .dbf-pilha-legenda {
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
     margin-top: 0;
+    font-size: 1rem;
+}
+
+.dbf-rosca .dbf-pilha-legenda i {
+    width: 13px;
+    height: 13px;
 }
