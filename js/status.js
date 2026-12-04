@@ -153,7 +153,8 @@ function marcarStatusPedido() {
     }
 
     const linhaOc = document.getElementById('linha-oc-pedido')?.closest('.linha-padrao')
-    if (linhaOc && !pendente) linhaOc.style.display = retorno.includes('número') ? '' : 'none'
+    // O anexo aparece no "com número" (a OC) e no "por e-mail" (a aprovação do cliente, obrigatória desde 03/12/2026).
+    if (linhaOc && !pendente) linhaOc.style.display = retorno.includes('número') || /e-?mail/i.test(retorno) ? '' : 'none'
 
 }
 
