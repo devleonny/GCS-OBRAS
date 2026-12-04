@@ -576,54 +576,6 @@ async function abrirAtalhos(id) {
 
 }
 
-async function confirmarProspeccao(id) {
-
-    const botoes = [
-        { texto: 'Confirmar', fechar: true, img: 'concluido', funcao: `iniciarChamadoProspeccao('${id}')` }
-    ]
-
-    popup({ botoes, imagem: 'imagens/prospeccao.png', mensagem: 'Criar uma prospecção?', removerAnteriores: true, modal: true })
-
-}
-
-async function iniciarChamadoProspeccao(id) {
-
-    overlayAguarde()
-
-    const { dados_orcam } = await recuperarDado('dados_orcamentos', id) || {}
-    const { omie_cliente, contrato } = dados_orcam || {}
-
-    const existente = await chamadoDoOrcamento(contrato)
-    if (existente?.vinculadoA && existente.excluido == null)
-        return popup({ mensagem: `Este orçamento é vinculado ao chamado ${escaparAtributo(existente.vinculadoA)}: o fluxo dele anda na aba ${escaparAtributo(contrato)} desse chamado.` })
-    if (existente?.excluido != null) {
-        popup({ mensagem: `O chamado ${escaparAtributo(contrato)} deste orçamento foi excluído. Restaure o chamado antes de continuar.` })
-        return
-    }
-
-    const novo = {
-        id: contrato,
-        unidade: omie_cliente,
-        sistema: '17', // SERVIÇO DE INFRA
-        prioridade: 'v2ttQ', // Serviço de INFRA
-        tipo: 'wgVdc', // Prospecção
-        descricao: `Chamado de Prospecção do ${contrato}`,
-        data_registro: dataServidor().toLocaleString('pt-BR'),
-        usuario: acesso.usuario,
-    }
-
-    await enviar(`dados_ocorrencias/${contrato}`, novo)
-
-    controles.ocorrencias ??= {}
-    controles.ocorrencias.filtros ??= {}
-    controles.ocorrencias.filtros = {
-        'chamados': { op: 'includes', value: contrato }
-    }
-
-    await telaOcorrencias()
-
-}
-
 async function vincularOrcamento(contratoSlave) {
 
     // Um "Vincular orçamentos" por vez: confirmarVinculo lê [name="orcamento"] da página e a lista
@@ -854,7 +806,6 @@ async function checklistChamado(id, chamadoConsultado = undefined) {
             `
         : `
         <button onclick="auxAberturaChamado('${id}')">Abrir Chamado</button>
-        <button onclick="confirmarProspeccao('${id}')">Chamado Prospecção</button>
     `
 
     const local = [...document.querySelectorAll('.status-check-ocorrencias')].pop()
