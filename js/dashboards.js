@@ -271,13 +271,8 @@ function desenharDashFluxo() {
                     oninput="estadoDashFluxo.busca = this.value; desenharListaFluxo()">
             </div>
             <div id="dbfLista"></div>
-        </section>
-
-        <p class="dash-nota">Universo: chamados não excluídos com serviço Contagem de fluxo, ou com a tag CONTAGEM DE FLUXO / 460 - LOJAS /
-            52 - LOJAS / 60 LOJAS (no chamado ou no orçamento), ou com "contagem/contador de fluxo" na descrição. O orçamento de
-            referência do lote 460 fica fora. Concluída = status atual SOLUCIONADA, ATENDIMENTO REALIZADO ou A FATURAR (chamado reaberto volta a contar como aberto);
-            status internos e financeiros (pagamento de parceiro, faturado) não mudam a situação.
-            Base de franquias: ${numeroDash(estadoDashFluxo.base?.lojas)} lojas.</p>`
+        </section>`
+    // Nota de universo/regras removida do rodapé a pedido (04/12/2026); as regras estão no topo de SCRIPTS/dashboards.js.
 
     document.getElementById('dbfSituacao').value = estadoDashFluxo.situacao
     desenharListaFluxo()
