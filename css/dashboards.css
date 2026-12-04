@@ -390,3 +390,39 @@
     width: 13px;
     height: 13px;
 }
+
+/* Dica do status na lista: cartão .tooltip-chamado (css/estilo.css), um pouco mais largo, correções com selo e data. */
+.tooltip-chamado.dbf-dica {
+    max-width: 420px;
+}
+
+.dbf-dica .dbf-dica-correcao {
+    margin-bottom: 7px;
+}
+
+.dbf-dica .dbf-dica-topo {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dbf-dica .dbf-dica-topo small {
+    margin-left: 0;
+}
+
+.dbf-dica .dbf-dica-correcao span {
+    -webkit-line-clamp: 3;
+    color: #33443b;
+}
+
+.dbf-tabela td.dbf-status {
+    cursor: help;
+}
+
+/* O selo do status é um span: sem o corte de linhas que .tooltip-chamado-linha span aplica às descrições. */
+.dbf-dica .dbf-dica-topo span {
+    display: inline-block;
+    white-space: nowrap;
+    overflow: visible;
+}

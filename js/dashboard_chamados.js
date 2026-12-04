@@ -386,7 +386,6 @@ function ligarTooltipsDash(raiz) {
 
     const mostrar = (alvo, x, y) => {
         dica.textContent = alvo.dataset.dica
-        dica.classList.toggle('larga', 'dicaLarga' in alvo.dataset)
         dica.hidden = false
         const { width, height } = dica.getBoundingClientRect()
         dica.style.left = `${Math.min(window.innerWidth - width - 8, x + 14)}px`

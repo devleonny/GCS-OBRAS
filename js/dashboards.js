@@ -448,26 +448,48 @@ function desenharListaFluxo() {
                         <td>${textoDash(l.cidade || '')}</td>
                         <td>${textoDash(l.tipo)}${l.na_base ? '' : ' <span class="dash-nota" title="Fora da base de franquias: tipo pelo nome">pelo nome</span>'}</td>
                         <td>${textoDash((l.lotes || []).join(', '))}</td>
-                        <td class="dbf-status" ${dicaHistoricoFluxo(l)}>${textoDash(statusFluxo(l))}</td>
+                        <td class="dbf-status" data-chamado="${textoDash(l.chamado)}" tabindex="0"
+                            onmouseenter="dicaHistoricoFluxo(this)" onfocus="dicaHistoricoFluxo(this)"
+                            onmouseleave="removerTooltipChamadoTecnicos()" onblur="removerTooltipChamadoTecnicos()">${textoDash(statusFluxo(l))}</td>
                         <td><span class="dbf-situacao"><i style="background: ${cor}"></i>${situacao}</span></td>
                     </tr>`
                 }).join('')}</tbody>
             </table>
         </div>
         <p class="dash-nota">${linhas.length > MAX ? `Mostrando ${MAX} de ${numeroDash(linhas.length)}; pesquise para achar os demais.` : `${numeroDash(linhas.length)} chamados.`}</p>`
-    ligarTooltipsDash(alvo)
 }
 
-// Dica do status na lista: últimas correções de atendimento (o servidor já tira as internas/financeiras).
-function dicaHistoricoFluxo(l) {
+// Dica do status na lista (04/12/2026): mesmo cartão do resumo de chamado do popup dos técnicos (.tooltip-chamado,
+// js/tecnicos.js), com as últimas correções de atendimento. O servidor já tira as internas/financeiras.
+function dicaHistoricoFluxo(celula) {
+    removerTooltipChamadoTecnicos()
+    const l = (estadoDashFluxo.linhas || []).find(x => x.chamado === celula.dataset.chamado)
+    if (!l) return
     const h = l.historico || []
-    if (!h.length) return ''
-    const ultimas = h.slice(-8)
-    const texto = [
-        ...(h.length > ultimas.length ? [`… ${h.length - ultimas.length} anteriores`] : []),
-        ...ultimas.map(c => `${c.d} · ${c.s}${c.u ? ` · ${c.u}` : ''}${c.t ? `\n   ${c.t}` : ''}`)
-    ].join('\n')
-    return `data-dica="${textoDash(texto)}" data-dica-larga tabindex="0"`
+    const ultimas = h.slice(-6).reverse()
+    const selo = s => typeof formatacaoTipoCorrecao === 'function' ? formatacaoTipoCorrecao(textoDash(s)) : `<b>${textoDash(s)}</b>`
+    const correcoes = ultimas.map(c => `
+        <div class="tooltip-chamado-linha dbf-dica-correcao">
+            <div class="dbf-dica-topo">${selo(c.s)}<small>${textoDash(c.d)}${c.u ? ` · ${textoDash(c.u)}` : ''}</small></div>
+            ${c.t ? `<span>${textoDash(c.t)}</span>` : ''}
+        </div>`).join('')
+
+    const tooltip = document.createElement('div')
+    tooltip.className = 'tooltip-chamado dbf-dica'
+    tooltip.innerHTML = `
+        <div class="tooltip-chamado-titulo">Chamado ${textoDash(l.chamado)}</div>
+        <div class="tooltip-chamado-bloco">
+            <div class="tooltip-chamado-linha"><b>Local</b><span>${textoDash(l.loja || '—')}</span></div>
+            ${l.cidade || l.uf ? `<div class="tooltip-chamado-linha"><b>Cidade</b><span>${textoDash([l.cidade, l.uf].filter(Boolean).join(' / '))}</span></div>` : ''}
+        </div>
+        <div class="tooltip-chamado-bloco">
+            <div class="tooltip-chamado-linha"><b>${h.length ? `Últimas correções${h.length > ultimas.length ? ` (${ultimas.length} de ${h.length})` : ''}` : 'Correções'}</b></div>
+            ${correcoes || '<div class="tooltip-chamado-vazio">Nenhuma correção de atendimento.</div>'}
+        </div>`
+    document.body.appendChild(tooltip)
+    posicionarTooltipChamado(tooltip, celula)
+    // A lista pode ser redesenhada com o mouse em cima: a dica some junto.
+    tooltip.vigia = setInterval(() => { if (!celula.isConnected) removerTooltipChamadoTecnicos() }, 300)
 }
 
 // PDF (A4 deitado) pelo /pdf do servidor, com os filtros aplicados. Vai tudo, menos a lista de
