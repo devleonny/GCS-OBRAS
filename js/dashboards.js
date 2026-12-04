@@ -88,6 +88,7 @@ async function telaDashboardBoticarioFluxo() {
                     <label class="dash-filtro"><span>Estado</span><select id="dbfUf" onchange="filtrarDashFluxo()"></select></label>
                     <label class="dash-filtro"><span>Aberto em</span><select id="dbfAno" onchange="filtrarDashFluxo()"></select></label>
                     <button type="button" class="dbs-atualizar" onclick="carregarDashFluxo(true)" title="Ler de novo do banco">Atualizar</button>
+                    <button type="button" class="dbs-atualizar" onclick="baixarPdfDashFluxo()" title="Baixar este dashboard em PDF, com os filtros aplicados">Baixar PDF</button>
                 </div>
             </div>
             <div id="dbfConteudo" class="dash-conteudo">
@@ -419,4 +420,37 @@ function desenharListaFluxo() {
             </table>
         </div>
         <p class="dash-nota">${linhas.length > MAX ? `Mostrando ${MAX} de ${numeroDash(linhas.length)}; pesquise para achar os demais.` : `${numeroDash(linhas.length)} chamados.`}</p>`
+}
+
+// PDF (A4 deitado) pelo /pdf do servidor, com os filtros aplicados. Vai tudo, menos a lista de
+// chamados, os botões e as tabelas escondidas em "Ver em tabela".
+async function baixarPdfDashFluxo() {
+    const conteudo = document.getElementById('dbfConteudo')
+    if (!conteudo || !estadoDashFluxo.linhas) return popup({ mensagem: 'Espere o dashboard carregar.' })
+
+    const copia = conteudo.cloneNode(true)
+    copia.querySelector('#dbfLista')?.closest('.dash-card')?.remove()
+    copia.querySelectorAll('details, button, select, input').forEach(e => e.remove())
+
+    const filtros = [
+        estadoDashFluxo.tipo ? `Só ${estadoDashFluxo.tipo.toLowerCase()}s` : 'Franqueadas e próprias',
+        estadoDashFluxo.origem === 'servico' ? 'Serviço Contagem de fluxo' : estadoDashFluxo.origem === 'fora' ? 'Fora do serviço' : '',
+        estadoDashFluxo.uf ? `Estado ${estadoDashFluxo.uf}` : '',
+        estadoDashFluxo.ano ? `Abertos em ${estadoDashFluxo.ano}` : ''
+    ].filter(Boolean).join(' · ')
+
+    const html = `
+        <div class="dash dbf-pdf">
+            <div class="dash-topo">
+                <div>
+                    <h2 class="dash-titulo">Boticário · Contagem de fluxo</h2>
+                    <p class="dash-subtitulo">${textoDash(document.getElementById('dbfSubtitulo')?.textContent || '')}</p>
+                    <p class="dash-subtitulo">${textoDash(filtros)}</p>
+                </div>
+            </div>
+            <div class="dash-conteudo">${copia.innerHTML}</div>
+        </div>`
+
+    const dia = new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-')
+    await pdf({ html, orientacao: 'landscape', estilos: ['dashboard_chamados', 'dashboards'], nome: `Dashboard Boticario Contagem de fluxo ${dia}` })
 }
