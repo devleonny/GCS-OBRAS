@@ -422,7 +422,8 @@
 
 /* O selo do status é um span: sem o corte de linhas que .tooltip-chamado-linha span aplica às descrições. */
 .dbf-dica .dbf-dica-topo span {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     white-space: nowrap;
     overflow: visible;
 }
