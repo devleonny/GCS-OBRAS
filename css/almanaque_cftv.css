@@ -47,7 +47,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: 18px 10px 12px 18px;
+    padding: 18px 6px 12px 18px;
     border-right: 1px solid var(--alm-borda);
     background: var(--alm-cartao);
 }
@@ -61,7 +61,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding-right: 4px;
     scrollbar-width: thin;
 }
 
@@ -99,6 +98,7 @@
 .alm .alm-indice button.alm-cap-botao {
     all: unset;
     display: flex;
+    width: 100%;   /* <button> fica da largura do texto; o destaque vai até a borda da coluna */
     gap: 8px;
     align-items: baseline;
     padding: 7px 10px;
@@ -115,6 +115,7 @@
 .alm-cap-num { flex: none; width: 20px; font-size: 12px; color: var(--alm-apagado); text-align: right; font-variant-numeric: tabular-nums; }
 
 .alm-resultados { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+#almCapitulos { display: flex; flex-direction: column; gap: 2px; }
 .alm-resultados small { color: var(--alm-apagado); padding: 0 10px; }
 
 /* ---------- Conteúdo ---------- */
