@@ -68,7 +68,6 @@ function montarJanelaLogistica() {
                 <header class="fin-janela-topo">
                     <h2>Controle Logístico</h2>
                     <div class="fluxo-chave-empresa" role="group" aria-label="O que ver" data-seletor-log></div>
-                    <div class="fin-barra" data-barra-log></div>
                 </header>
                 <div class="fin-corpo${aberto ? '' : ' recolhido'}" data-corpo-log>
                     <div class="fin-tabela-area log-area" data-area-log></div>
@@ -86,7 +85,7 @@ function montarJanelaLogistica() {
 function janelaLogistica() {
     if (!document.querySelector('.log-tela [data-area-log]')) montarJanelaLogistica()
     const q = s => document.querySelector(s)
-    return { area: q('[data-area-log]'), painel: q('[data-painel-log]'), barra: q('[data-barra-log]'), seletor: q('[data-seletor-log]') }
+    return { area: q('[data-area-log]'), painel: q('[data-painel-log]'), seletor: q('[data-seletor-log]') }
 }
 
 function desenharSeletorLog() {
@@ -147,22 +146,22 @@ function colunasLogistica(aba) {
     }
 }
 
-function barraEnviosLog() {
+// Ações da janela, na bandeja (05/12/2026: saíram do cabeçalho, que ficou só com o título e o seletor).
+function acoesEnviosLog() {
     return `
-        <button type="button" onclick="formularioEnvioLogistica()">${iconeFin('incluir')} Novo envio</button>
-        <button type="button" onclick="painelNotasSemEnvio()" title="NFs de venda e remessa recentes ainda sem envio">${iconeFin('alerta')} NFs sem envio <b class="log-selo" data-pendentes-log${estadoLogistica.pendentes ? '' : ' hidden'}>${estadoLogistica.pendentes || ''}</b></button>
-        <button type="button" onclick="painelRequisicoesSemEnvio()" title="Requisições paradas sem envio ligado">${iconeFin('ver')} Requisições sem envio</button>
-        <button type="button" onclick="atualizarRastreiosLogistica()" title="Consulta agora nos Correios os envios ainda não entregues">${iconeFin('repetir')} Atualizar rastreios</button>
-        <button type="button" onclick="baixarExcelLogistica()" title="Mesmo layout da planilha, com os filtros aplicados">${iconeFin('excel')} Excel</button>`
+        <button type="button" class="fin-acao" onclick="formularioEnvioLogistica()" title="Novo envio">${iconeFin('incluir')}<span>Novo envio</span></button>
+        <button type="button" class="fin-acao" onclick="painelNotasSemEnvio()" title="NFs de venda e remessa recentes ainda sem envio">${iconeFin('alerta')}<span>NFs sem envio</span><b class="log-selo" data-pendentes-log${estadoLogistica.pendentes ? '' : ' hidden'}>${estadoLogistica.pendentes || ''}</b></button>
+        <button type="button" class="fin-acao" onclick="painelRequisicoesSemEnvio()" title="Requisições paradas sem envio ligado">${iconeFin('ver')}<span>Requisições sem envio</span></button>
+        <button type="button" class="fin-acao" onclick="atualizarRastreiosLogistica()" title="Consulta agora nos Correios os envios ainda não entregues">${iconeFin('repetir')}<span>Atualizar rastreios</span></button>
+        <button type="button" class="fin-acao" onclick="baixarExcelLogistica()" title="Mesmo layout da planilha, com os filtros aplicados">${iconeFin('excel')}<span>Baixar Excel</span></button>`
 }
 
 async function abrirAbaLogistica(aba) {
     if (!ABAS_LOGISTICA[aba]) return
     estadoLogistica.aba = aba
     estadoLogistica.totaisEnvios = null
-    const { area, barra, painel } = janelaLogistica()
+    const { area, painel } = janelaLogistica()
     desenharSeletorLog()
-    barra.innerHTML = barraEnviosLog()
     painel.innerHTML = painelEnviosLog()
 
     try {
@@ -251,6 +250,8 @@ function painelEnviosLog(t = estadoLogistica.totaisEnvios) {
             </button>`).join('')
         : ''
     return `
+        ${acoesEnviosLog()}
+        <hr>
         <div class="fin-painel-cabeca" title="Totais com os filtros da tabela">
             <span class="fin-avatar">R$</span>
             <div class="fin-painel-texto"><b>Totais do filtro</b><small>${t ? `${(t.qtd || 0).toLocaleString('pt-BR')} envio(s)` : 'Calculando…'}</small></div>
@@ -259,10 +260,7 @@ function painelEnviosLog(t = estadoLogistica.totaisEnvios) {
             <div class="cf-info"><small>Custo do frete</small><b>${v(t?.frete)}</b></div>
             <div class="cf-info"><small>Valor das notas</small><b>${v(t?.valor)}</b></div>
             ${situacoes ? `<div class="cf-info"><small>Por situação</small><div class="log-painel-sits">${situacoes}</div></div>` : ''}
-        </div>
-        <hr>
-        <button type="button" class="fin-acao" onclick="formularioEnvioLogistica()">${iconeFin('incluir')}<span>Novo envio</span></button>
-        <button type="button" class="fin-acao" onclick="baixarExcelLogistica()">${iconeFin('excel')}<span>Baixar Excel</span></button>`
+        </div>`
 }
 
 async function totaisEnviosLog() {

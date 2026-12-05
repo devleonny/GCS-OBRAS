@@ -1232,13 +1232,19 @@ textarea.log-input {
 
 /* ---------- janela no layout financeiro (30/11/2026; js/logistica.js montarJanelaLogistica) */
 
-.log-tela .fin-barra { margin-left: auto; justify-content: flex-end; }
-.log-tela .fin-barra button:disabled { color: #aab5ae; cursor: not-allowed; background: none; }
 .log-area { padding: 8px 12px 12px; min-height: 0; }
 .log-tela .log-num { text-align: right; font-variant-numeric: tabular-nums; }
 .log-tela .log-centro { text-align: center; }
-.log-tela .fin-barra .log-selo { display: inline-block; min-width: 18px; margin-left: 2px; padding: 0 5px; font-size: 11px; color: #fff; text-align: center; background: #d97706; border-radius: 999px; }
-.log-tela .fin-barra .log-selo[hidden] { display: none; }
+
+/* Ações na bandeja (05/12/2026). A bandeja rola sozinha: a página fica parada. */
+.log-bandeja .fin-acao { position: relative; }
+.log-bandeja .log-selo { display: inline-block; min-width: 18px; margin-left: auto; padding: 0 5px; font-size: 11px; line-height: 18px; color: #fff; text-align: center; background: #d97706; border-radius: 999px; }
+.log-bandeja .log-selo[hidden] { display: none; }
+.fin-corpo.recolhido .log-bandeja .log-selo { position: absolute; top: 0; right: -2px; min-width: 14px; padding: 0 3px; font-size: 9px; line-height: 14px; }
+@media (min-width: 801px) {
+    .log-tela .log-bandeja { height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .log-tela .log-bandeja > * { flex-shrink: 0; }
+}
 
 /* Bandeja dos envios: totais e situações. Recolhida, só o ícone. */
 .log-painel-extra { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
