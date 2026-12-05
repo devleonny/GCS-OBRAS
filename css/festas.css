@@ -432,13 +432,12 @@
    em cima das pendências (direita). Em pé ou estreita, empilha: saudação e pendências primeiro, árvore no fim. */
 .planoFundo:has(> .inicio-natal) { align-items: stretch; }
 .inicio-natal { display: flex; align-items: stretch; gap: 1rem; width: 100%; min-width: 0; }
-/* Árvore com 580 px enquanto couber; só encolhe quando a coluna da direita (saudação e pendências) chega ao mínimo de
-   420 px, ou seja, quando o menu aberto ou a janela menor espremem a tela. O SVG e os presentes dentro dele escalam.
-   Com a coluna da árvore em 540 px ou menos, o cenário empilha (@container arvore-inicio, mais abaixo). */
-.inicio-natal-arvore { flex: 0 1 580px; min-width: 0; display: flex; }
-.inicio-natal-arvore > .arvore-natal-coluna { display: flex; flex-basis: auto; width: 100%; }
-.inicio-natal-arvore .arvore-natal { flex: 1; min-width: 0; }
-.inicio-natal-resto { flex: 1 1 auto; min-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+/* Tela deitada: o cenário tem largura fixa (580 px, .arvore-natal-coluna) e nunca quebra; quem espreme é a coluna da
+   direita, e as pendências rolam dentro dela (para o lado no .b-painel, para baixo em cada bloco). Em pé, empilha. */
+.inicio-natal-arvore { flex: 0 0 auto; display: flex; }
+.inicio-natal-arvore > .arvore-natal-coluna { display: flex; }
+.inicio-natal-arvore .arvore-natal { flex: 1; }
+.inicio-natal-resto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 /* Saudação na coluna da direita: logo, texto e "Ver pendências de" quebram linha em vez de espremer o texto. */
 .inicio-natal-resto .inicio-saudacao { flex-wrap: wrap; width: 100%; box-sizing: border-box; }
 .inicio-natal-resto .inicio-saudacao > span:not(.logo-gcs-natal) { flex: 1 1 14rem; min-width: 0; }
@@ -446,8 +445,7 @@
 .inicio-natal-resto .inicio-ver-como .ce-campo { max-width: 100%; }
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
     .inicio-natal { flex-direction: column; }
-    .inicio-natal-arvore { order: 2; flex: none; }   /* em coluna, o flex-basis viraria altura */
-    .inicio-natal-resto { min-width: 0; }
+    .inicio-natal-arvore { order: 2; }
     .inicio-natal-arvore > .arvore-natal-coluna { width: 100%; }
 }
 .arvore-natal {
@@ -568,13 +566,6 @@
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
     .arvore-natal { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'varal' 'cena' 'info'; }
 }
-/* Tela inicial com a coluna da árvore estreita (notebook, janela menor): o mesmo cenário empilhado do celular,
-   árvore em cima e contagem/avisos/botões embaixo, em vez de espremer a árvore ao lado da lateral de 190 px. */
-.inicio-natal-arvore { container: arvore-inicio / inline-size; }
-@container arvore-inicio (max-width: 540px) {
-    .arvore-natal { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'varal' 'cena' 'info'; }
-    .arvore-natal > .arvore-natal-rodape { align-self: auto; margin-bottom: 0; }
-}
 
 /* Bilhete: papel em duas metades; dobrado, a de cima fica virada sobre a de baixo (só aparece o verso com o lacre).
    Abrir: vai para o meio, cresce e desdobra; fechar: dobra e volta para o canto. */
@@ -593,10 +584,6 @@
 }
 .bilhete-natal.aberto { left: calc(8px + (100% - 216px) / 2); top: 100%; transform: translate(-50%, -50%) scale(2.05); transition-delay: 0s; cursor: default; }
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
-    .varal-bilhete-caixa { right: -8px; }
-    .bilhete-natal.aberto { left: 50%; }
-}
-@container arvore-inicio (max-width: 540px) {   /* empilhado na tela inicial (ver .inicio-natal-arvore acima) */
     .varal-bilhete-caixa { right: -8px; }
     .bilhete-natal.aberto { left: 50%; }
 }
