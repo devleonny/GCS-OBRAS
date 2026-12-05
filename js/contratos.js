@@ -415,36 +415,19 @@ async function gerenciarContrato(id) {
             data_vencimento
         } = id ? await recuperarDado('contratos', id) || {} : {}
 
-        const { nome } = id ? await recuperarDado('clientes', cliente) || {} : {}
+        const { nome } = cliente ? await recuperarDado('clientes', cliente) || {} : {}
 
         const divAnexos = Object
             .entries(anexos || {})
             .map(([idAnexo, anexo]) => criarAnexoVisual(anexo.nome, anexo.link))
             .join('')
 
-        controlesCxOpcoes.cliente = {
-            base: 'clientes',
-            retornar: ['nome'],
-            colunas: {
-                'Nome': { chave: 'nome' },
-                'CNPJ / CPF': { chave: 'cnpj' },
-                'Endereço': { chave: 'endereco' },
-                'Estado': { chave: 'estado' },
-                'Cidade': { chave: 'cidade' }
-            }
-        }
-
         const linhas = [
             {
                 texto: 'Cliente',
-                elemento: `
-                <span ${cliente ? `id="${cliente}"` : ''}
-                    class="opcoes"
-                    name="cliente"
-                    onclick="cxOpcoes('cliente')">
-                        ${nome || 'Selecionar'}
-                </span>
-            `
+                // Mesmo campo da Unidade de Manutenção da ocorrência (js/campos_gcs.js): pesquisa por nome, CNPJ,
+                // endereço, bairro ou cidade; só vale cliente da lista.
+                elemento: campoEscolhaHtml({ fonte: 'unidades', name: 'cliente', valor: cliente || '', rotulo: nome || '', placeholder: 'Nome, CNPJ, endereço, cidade…' })
             },
             {
                 texto: 'Data de Vencimento',
@@ -456,12 +439,8 @@ async function gerenciarContrato(id) {
             },
             {
                 texto: 'Anexos',
-                elemento: `
-                <div style="${vertical}; gap: 1rem;">
-                    <input id="anexos" type="file">
-                    <div class="local-anexos">${divAnexos || ''}</div>
-                </div>
-                `
+                // Arrastar e soltar ou clicar para escolher, vários de uma vez (mesma área da ocorrência).
+                elemento: zonaAnexosHtml({ existentes: divAnexos })
             },
             {
                 texto: 'Observação',
@@ -499,7 +478,7 @@ async function salvarContrato(id = null) {
 
         overlayAguarde()
 
-        const cliente = document.querySelector('[name="cliente"]')?.id
+        const cliente = lerEscolha(document.querySelector('[name="cliente"]'))
 
         if (!cliente)
             return popup({ mensagem: 'Não deixe o campo cliente em branco' })
@@ -510,7 +489,7 @@ async function salvarContrato(id = null) {
 
         id = id || crypto.randomUUID()
 
-        const input = document.getElementById('anexos')
+        const input = document.querySelector('[data-ce-anexos] input[type="file"]')
         const novosAnexos = await anexosOcorrencias(input)
 
         const contrato = {
@@ -519,7 +498,7 @@ async function salvarContrato(id = null) {
                 ...novosAnexos
             },
             usuario: usuario || acesso.usuario,
-            cliente: obVal('cliente'),
+            cliente,
             data_vencimento: obVal('data_vencimento'),
             valor_total: Number(obVal('valor_total')),
             observacao: document.querySelector('.editor-conteudo')?.innerHTML || null
