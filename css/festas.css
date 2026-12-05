@@ -566,6 +566,13 @@
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
     .arvore-natal { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'varal' 'cena' 'info'; }
 }
+/* Tela inicial com a coluna da árvore estreita (notebook, janela menor): o mesmo cenário empilhado do celular,
+   árvore em cima e contagem/avisos/botões embaixo, em vez de espremer a árvore ao lado da lateral de 190 px. */
+.inicio-natal-arvore { container: arvore-inicio / inline-size; }
+@container arvore-inicio (max-width: 540px) {
+    .arvore-natal { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'varal' 'cena' 'info'; }
+    .arvore-natal > .arvore-natal-rodape { align-self: auto; margin-bottom: 0; }
+}
 
 /* Bilhete: papel em duas metades; dobrado, a de cima fica virada sobre a de baixo (só aparece o verso com o lacre).
    Abrir: vai para o meio, cresce e desdobra; fechar: dobra e volta para o canto. */
@@ -584,6 +591,10 @@
 }
 .bilhete-natal.aberto { left: calc(8px + (100% - 216px) / 2); top: 100%; transform: translate(-50%, -50%) scale(2.05); transition-delay: 0s; cursor: default; }
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
+    .varal-bilhete-caixa { right: -8px; }
+    .bilhete-natal.aberto { left: 50%; }
+}
+@container arvore-inicio (max-width: 540px) {   /* empilhado na tela inicial (ver .inicio-natal-arvore acima) */
     .varal-bilhete-caixa { right: -8px; }
     .bilhete-natal.aberto { left: 50%; }
 }
