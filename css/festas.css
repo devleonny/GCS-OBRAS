@@ -438,11 +438,9 @@
 .inicio-natal-arvore > .arvore-natal-coluna { display: flex; }
 .inicio-natal-arvore .arvore-natal { flex: 1; }
 .inicio-natal-resto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-/* Saudação na coluna da direita: logo, texto e "Ver pendências de" quebram linha em vez de espremer o texto. */
+/* Saudação na coluna da direita: logo e texto quebram linha em vez de espremer o texto. */
 .inicio-natal-resto .inicio-saudacao { flex-wrap: wrap; width: 100%; box-sizing: border-box; }
 .inicio-natal-resto .inicio-saudacao > span:not(.logo-gcs-natal) { flex: 1 1 14rem; min-width: 0; }
-.inicio-natal-resto .inicio-ver-como { max-width: 100%; box-sizing: border-box; }
-.inicio-natal-resto .inicio-ver-como .ce-campo { max-width: 100%; }
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
     .inicio-natal { flex-direction: column; }
     .inicio-natal-arvore { order: 2; }

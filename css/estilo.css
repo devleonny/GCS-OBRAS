@@ -425,26 +425,61 @@ html {
 }
 
 /* Tela inicial, só adm: "Ver pendências de" outra pessoa (js/central_chamados.js, trocarVerComoInicial). */
-.inicio-ver-como {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    padding: 0.5rem 0.75rem;
+/* 05/12/2026: engrenagem no canto de cima, à direita, que abre o popup (abrirVerComoInicial). */
+.planoFundo:has(> .inicio-ver-como-botao) {
+    position: relative;
+}
+
+.inicio-ver-como-botao {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid #ffffff33;
     border-radius: 8px;
     background: #ffffff1f;
     color: #fff;
-    font-size: 0.85rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
 }
 
-.inicio-ver-como.ativo {
-    background: #e9a23b3d;
-    outline: 1px solid #e9a23b;
+.inicio-ver-como-botao:hover,
+.inicio-ver-como-botao:focus-visible {
+    background: #ffffff38;
+    outline: none;
 }
 
-.inicio-ver-como .ce-campo {
-    width: 16rem;
-    max-width: 70vw;
+/* Vendo as pendências de outra pessoa. */
+.inicio-ver-como-botao.ativo {
+    background: #e9a23b;
+    border-color: #e9a23b;
+}
+
+.inicio-ver-como-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: min(22rem, 80vw);
+    padding: 1rem;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.inicio-ver-como-popup .ce-campo {
+    width: 100%;
+}
+
+.inicio-ver-como-voltar {
+    align-self: flex-start;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #e9a23b;
+    border-radius: 999px;
+    background: #e9a23b26;
+    cursor: pointer;
 }
 
 .contornoInterno {

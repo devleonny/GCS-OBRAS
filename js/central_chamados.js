@@ -245,11 +245,12 @@ async function criarElementosIniciais() {
             ? `Logo abaixo veja alguns atalhos para ocorrências que precisam de atenção:`
             : 'Não existem pendências para você!'
 
-    const barraVerComo = acesso?.permissao !== 'adm' ? '' : `
-        <div class="inicio-ver-como${como ? ' ativo' : ''}">
-            <span>Ver pendências de</span>
-            ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'trocarVerComoInicial' })}
-        </div>`
+    // Engrenagem no canto de cima, à direita (05/12/2026): abre o popup do "Ver pendências de" (abrirVerComoInicial).
+    // Laranja enquanto se vê as pendências de outra pessoa.
+    const botaoVerComo = acesso?.permissao !== 'adm' ? '' : `
+        <button type="button" class="inicio-ver-como-botao${como ? ' ativo' : ''}" onclick="abrirVerComoInicial()"
+            title="${como ? `Vendo as pendências de ${escaparAtributo(como)}` : 'Ver pendências de outra pessoa'}"
+            aria-label="Ver pendências de outra pessoa">⚙</button>`
 
     // Painel vazio (sem pendências nem jogo): sem a faixa clara, só a saudação no centro (03/12/2026).
     const conteudoPainel = `${blocos || (como ? '' : jogo)}`
@@ -263,14 +264,13 @@ async function criarElementosIniciais() {
             <span style="padding: 1rem; font-size: 1rem; color: white;">
                 <b>${saudacao}</b>,<br> ${mensagem}
             </span>
-            ${barraVerComo}
         </div>
 
         ${conteudoPainel.trim() ? `<div class="b-painel">${conteudoPainel}</div>` : ''}`
 
-    pFundo.innerHTML = arvore
+    pFundo.innerHTML = botaoVerComo + (arvore
         ? `<div class="inicio-natal"><div class="inicio-natal-arvore">${arvore}</div><div class="inicio-natal-resto">${conteudoInicio}</div></div>`
-        : conteudoInicio
+        : conteudoInicio)
 
     ajustarAlturaPendencias()
     if (!como && typeof carregarArvoreNatal === 'function') carregarArvoreNatal()
@@ -290,6 +290,24 @@ async function criarElementosIniciais() {
 // "Ver como" da tela inicial (só adm): login escolhido no campo, ou null para voltar às próprias pendências.
 // Fica só na memória da aba: recarregar a página volta para as do adm.
 let verComoInicial = null
+
+// Popup da engrenagem: escolher a pessoa fecha o popup e recarrega a tela inicial com as pendências dela.
+function abrirVerComoInicial() {
+    const como = verComoInicial
+    const elemento = `
+        <div class="inicio-ver-como-popup">
+            <span>Ver as pendências da tela inicial como esta pessoa vê (só para ver):</span>
+            ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'escolherVerComoInicial' })}
+            ${como ? `<button type="button" class="inicio-ver-como-voltar" onclick="escolherVerComoInicial(null)">Voltar às minhas pendências</button>` : ''}
+        </div>`
+    popup({ elemento, titulo: 'Ver pendências de' })
+}
+
+async function escolherVerComoInicial(campo) {
+    const janela = document.querySelector('.inicio-ver-como-popup')?.closest('.popup')
+    if (janela) removerPopup(janela.id)
+    await trocarVerComoInicial(campo)
+}
 
 async function trocarVerComoInicial(campo) {
     const escolhido = campo ? lerEscolha(campo) || null : null
