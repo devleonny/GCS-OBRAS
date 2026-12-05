@@ -375,7 +375,7 @@ async function salvarLimitePadraoGece(campo) {
         if (campo.value === '') throw new Error('Informe o limite padrão.')
         await apiAcessos('limiteGece', { valor: campo.value })
         estadoAcessos.limiteGecePadrao = Number(campo.value)
-        popup({ mensagem: 'Limite padrão do Gecê salvo' })
+        popup({ mensagem: 'Limite padrão do Gecê salvo', tempo: 3, imagem: 'imagens/concluido.png' })
         if (estadoAcessos.selecionado && !estadoAcessos.alterado) desenharEditorAcessos()
     } catch (e) {
         campo.value = estadoAcessos.limiteGecePadrao
@@ -531,7 +531,7 @@ async function salvarEditorAcessos() {
         removerOverlay()
         desenharListaAcessos()
         desenharEditorAcessos()
-        popup({ mensagem: 'Acessos salvos. Quem estiver conectado recebe a mudança na hora.', tempo: 3 })
+        popup({ mensagem: 'Acessos salvos. Quem estiver conectado recebe a mudança na hora.', tempo: 3, imagem: 'imagens/concluido.png' })
     } catch (erro) {
         removerOverlay()
         popup({ mensagem: erro.message })
