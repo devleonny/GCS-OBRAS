@@ -1,9 +1,9 @@
 /* Central de Acessos (js/acessos.js): fundo branco do layout financeiro (.fin-tela), sem bandeja. */
-.ac-tela { font-family: Inter, Arial, sans-serif; }
+.ac-pagina { font-family: Inter, Arial, sans-serif; }
 /* Sem rolagem na tela: título, abas e pesquisas ficam parados; rolam só a lista, a árvore e o histórico. */
-.tela:has(> .ac-tela) { overflow: hidden; }
-.ac-tela { height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.ac-tela .fin-janela { flex: 1 1 auto; min-height: 0; }
+.tela:has(> .ac-pagina) { overflow: hidden; }
+.ac-pagina { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.ac-pagina .fin-janela { flex: 1 1 auto; min-height: 0; }
 .ac-quadro {
     background: #fff;
     padding: 0;

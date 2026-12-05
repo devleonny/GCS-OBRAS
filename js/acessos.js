@@ -111,7 +111,7 @@ async function telaCentralAcessos() {
 function desenharCentralAcessos() {
     const abas = [['usuarios', 'Usuários'], ['perfis', 'Perfis'], ['historico', 'Histórico']]
     tela.innerHTML = `
-        <div class="fis-pagina fin-tela ac-tela">
+        <div class="fis-pagina fin-tela ac-pagina">
             <section class="fin-janela">
             <header class="fin-janela-topo"><h2>Central de Acessos</h2></header>
             <div class="ac-quadro">
