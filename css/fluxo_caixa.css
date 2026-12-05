@@ -480,6 +480,32 @@ li.cx-leitura-ok { color: var(--cx-tinta-2); }
 .cx-alerta-acoes button { border: 1px solid #c9d8ce; background: #fff; color: #294e35; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer; }
 .cx-alerta-acoes button:hover { background: #eef6f0; }
 .cx-alerta-acoes .cx-alerta-ler { border-color: transparent; background: none; text-decoration: underline; padding-inline: 2px; }
+/* Linha do tempo da bandeja (05/12/2026): um nó por mês, resumo do mês e linhas curtas que abrem o detalhe. */
+.cx-chip-alerta small { opacity: .7; font-size: 11px; }
+.cx-tempo { position: relative; display: flex; flex-direction: column; gap: 14px; padding-left: 16px; }
+.cx-tempo::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: #dfe7e2; }
+.cx-tempo-periodo { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.cx-tempo-no { position: absolute; left: -16px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #d48806; box-shadow: 0 0 0 3px #fff; }
+.cx-tempo-alerta .cx-tempo-no { background: #c62828; }
+.cx-tempo-cabeca { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cx-tempo-cabeca b { font-size: 13.5px; color: #1f2a24; }
+.cx-tempo-cabeca small { color: #6b7a71; font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
+.cx-tempo-cabeca i { margin-left: auto; font-style: normal; font-size: 11px; color: #fff; background: #2f7d4f; border-radius: 8px; padding: 0 6px; }
+.cx-tempo-resumo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.cx-tempo-resumo li { font-size: 12px; color: #6e4a00; background: #fff6e3; border-radius: 6px; padding: 3px 8px; }
+.cx-tempo-resumo li.cx-tempo-resumo-alerta { color: #8f1c1c; background: #fdecec; }
+.cx-sinais { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cx-sinal { border-left: 3px solid #e3b25b; border-radius: 4px; background: #fff; }
+.cx-sinal-alerta { border-left-color: #d9534f; }
+.cx-sinal.lido { border-left-color: #d3dbd6; }
+.cx-sinal-linha { display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 4px 8px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.cx-sinal-linha:hover, .cx-sinal.aberto .cx-sinal-linha { background: #f4f8f5; }
+.cx-sinal-tipo { font-size: 10.5px; color: #7b8a81; text-transform: uppercase; letter-spacing: .3px; }
+.cx-sinal-texto { font-size: 12.5px; color: #1f2a24; }
+.cx-sinal.novo .cx-sinal-texto { font-weight: 600; }
+.cx-sinal.lido .cx-sinal-texto { color: #55655b; }
+.cx-sinal-detalhe { padding: 2px 8px 8px; }
+.cx-sinal-detalhe p { margin: 0 0 6px; color: #43574a; font-size: 12px; }
 .cx-bandeja-vazio { padding: 10px; border: 1px dashed #c9d6ce; border-radius: 8px; color: #6b7a71; font-size: 12.5px; text-align: center; }
 .cx-bandeja-nota { color: #8a8984; font-size: 11px; }
 /* Leituras na bandeja estreita: nível em cima do texto. */

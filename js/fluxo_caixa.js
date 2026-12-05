@@ -23,7 +23,7 @@ const CORES_CX = {
 }
 const estadoCx = { apps: null, modo: 'PERIODO', mes: '', de: '', ate: '', empresas: [], dados: null, graficos: [], aba: 'FLUXO', dfcModo: 'REAL', dfcAbertos: new Set(),
     // Bandeja da direita (03/12/2026): alertas financeiros (adm/fin/diretoria) e as leituras do sistema.
-    alertas: null, alertasFiltro: 'NOVOS', leituras: '', leiturasExtras: {}, bandeja: localStorage.getItem('cx_bandeja') !== 'fechada' }
+    alertas: null, alertasFiltro: 'TODOS', alertaAberto: new Set(), leituras: '', leiturasExtras: {}, bandeja: localStorage.getItem('cx_bandeja') !== 'fechada' }
 const MESES_CX = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const MESES_LONGOS_CX = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const ROTULO_ATRASO_CX = { NAO: 'Não entram', 30: 'Só os de até 30 dias', TODOS: 'Todos' }
@@ -93,8 +93,8 @@ async function telaFluxoCaixa() {
                 <div class="cx-principal" data-cx-corpo><div class="cx-carregando">Calculando o fluxo…</div></div>
                 <div class="fin-lateral cx-lateral">
                     <button type="button" class="fin-recolher" onclick="alternarBandejaCx()" aria-expanded="${estadoCx.bandeja}"
-                        title="${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} alertas e leituras">${iconeFin('seta')}</button>
-                    <aside class="fin-painel cx-bandeja" data-cx-bandeja aria-label="Alertas e leituras"></aside>
+                        title="${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} a linha do tempo">${iconeFin('seta')}</button>
+                    <aside class="fin-painel cx-bandeja" data-cx-bandeja aria-label="Linha do tempo e leituras"></aside>
                 </div>
             </div>
         </div>`
@@ -413,7 +413,7 @@ function alternarBandejaCx() {
     corpo.classList.toggle('recolhido', !estadoCx.bandeja)
     const botao = corpo.querySelector('.fin-recolher')
     botao?.setAttribute('aria-expanded', String(estadoCx.bandeja))
-    if (botao) botao.title = `${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} alertas e leituras`
+    if (botao) botao.title = `${estadoCx.bandeja ? 'Recolher' : 'Mostrar'} a linha do tempo`
     estadoCx.graficos.forEach(g => g?.resize?.())
 }
 
@@ -425,52 +425,111 @@ async function carregarAlertasCx() {
     desenharBandejaCx()
 }
 
+// Linha do tempo (05/12/2026, a pedido): os sinais agrupados pelo mês a que pertencem (acao.periodo), do futuro
+// (caixa das próximas semanas) para trás. Cada mês tem um resumo próprio (gastos acima do parâmetro, a receber
+// parado, caixa, obras, veículos) e as linhas curtas; clicar numa linha abre o detalhe com as ações.
+const TIPOS_SINAL_CX = {
+    caixa: { nome: 'Caixa', grupo: 'CAIXA', ordem: 0 },
+    receber: { nome: 'A receber parado', grupo: 'RECEBER', ordem: 1 },
+    categoria: { nome: 'Gastos acima do parâmetro', grupo: 'GASTOS', ordem: 2 },
+    obra: { nome: 'Obras acima do previsto', grupo: 'OBRAS', ordem: 3 },
+    veiculo: { nome: 'Veículos sem chamado', grupo: 'VEICULOS', ordem: 4 },
+    duplicado: { nome: 'Pagamento repetido?', grupo: 'OUTROS', ordem: 5 },
+    reembolso: { nome: 'Reembolso sem obra', grupo: 'OUTROS', ordem: 6 }
+}
+const FILTROS_SINAL_CX = [['TODOS', 'Tudo'], ['CAIXA', 'Caixa'], ['GASTOS', 'Gastos'], ['RECEBER', 'A receber'], ['OBRAS', 'Obras'], ['VEICULOS', 'Veículos'], ['OUTROS', 'Outros']]
+
+function resumoPeriodoCx(itens) {
+    const por = {}
+    for (const a of itens) (por[a.acao?.regra] = por[a.acao?.regra] || []).push(a)
+    const soma = (l, f) => l.reduce((t, a) => t + (Number(f(a)) || 0), 0)
+    const partes = []
+    if (por.caixa) partes.push(['alerta', `Caixa abaixo da reserva em ${por.caixa.length} ${por.caixa.length === 1 ? 'semana' : 'semanas'} · pior ${curtoCx(Math.min(...por.caixa.map(a => Number(a.acao.valor) || 0)))}`])
+    if (por.receber) partes.push([por.receber.some(a => a.acao.nivel === 'alerta') ? 'alerta' : 'atencao', `${curtoCx(soma(por.receber, a => a.acao.valor))} a receber parado (${por.receber.length})`])
+    if (por.categoria) partes.push([por.categoria.some(a => a.acao.nivel === 'alerta') ? 'alerta' : 'atencao', `${por.categoria.length} ${por.categoria.length === 1 ? 'gasto' : 'gastos'} acima do parâmetro · ${curtoCx(soma(por.categoria, a => a.acao.valor))} a mais`])
+    if (por.obra) partes.push([por.obra.some(a => a.acao.nivel === 'alerta') ? 'alerta' : 'atencao', `${por.obra.length} ${por.obra.length === 1 ? 'obra' : 'obras'} passando do previsto`])
+    if (por.veiculo) partes.push(['atencao', `${por.veiculo.length} ${por.veiculo.length === 1 ? 'veículo' : 'veículos'} rodando sem chamado`])
+    if (por.duplicado) partes.push(['atencao', `${por.duplicado.length} ${por.duplicado.length === 1 ? 'pagamento' : 'pagamentos'} possivelmente repetido${por.duplicado.length === 1 ? '' : 's'}`])
+    if (por.reembolso) partes.push(['atencao', `${por.reembolso.length} reembolso${por.reembolso.length === 1 ? '' : 's'} sem obra`])
+    return partes
+}
+
 function desenharBandejaCx() {
     const el = document.querySelector('[data-cx-bandeja]')
     if (!el) return
     const lista = estadoCx.alertas
     const novos = lista ? lista.filter(a => !a.lida_em).length : 0
-    const filtro = estadoCx.alertasFiltro
-    const vistos = !lista ? [] : lista.filter(a => filtro === 'TODOS' || (filtro === 'NOVOS' ? !a.lida_em : a.lida_em))
-    const chip = (id, texto) => `<button type="button" class="cx-chip-alerta ${filtro === id ? 'ativo' : ''}" onclick="filtrarAlertasCx('${id}')">${texto}</button>`
-    const dataCurta = iso => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-    const cartao = a => {
+    const filtro = estadoCx.alertasFiltro in Object.fromEntries(FILTROS_SINAL_CX) ? estadoCx.alertasFiltro : 'TODOS'
+    const grupo = a => TIPOS_SINAL_CX[a.acao?.regra]?.grupo || 'OUTROS'
+    const vistos = !lista ? [] : lista.filter(a => filtro === 'TODOS' || grupo(a) === filtro)
+    const contar = g => !lista ? 0 : g === 'TODOS' ? lista.length : lista.filter(a => grupo(a) === g).length
+    const chip = ([id, texto]) => { const n = contar(id); return n || id === 'TODOS' ? `<button type="button" class="cx-chip-alerta ${filtro === id ? 'ativo' : ''}" onclick="filtrarAlertasCx('${id}')">${texto} <small>${n}</small></button>` : '' }
+    const atual = hojeCx().slice(0, 7)
+    const periodoDe = a => /^\d{4}-\d{2}$/.test(a.acao?.periodo || '') ? a.acao.periodo : String(a.criado_em || '').slice(0, 7) || atual
+    const meses = new Map()
+    for (const a of vistos) { const p = periodoDe(a); if (!meses.has(p)) meses.set(p, []); meses.get(p).push(a) }
+    const ordemItem = (a, b) => (TIPOS_SINAL_CX[a.acao?.regra]?.ordem ?? 9) - (TIPOS_SINAL_CX[b.acao?.regra]?.ordem ?? 9)
+        || (a.acao?.nivel === 'alerta' ? 0 : 1) - (b.acao?.nivel === 'alerta' ? 0 : 1) || Math.abs(Number(b.acao?.valor) || 0) - Math.abs(Number(a.acao?.valor) || 0)
+    const nomeMes = ym => { const t = new Date(`${ym}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', '/'); return t.charAt(0).toUpperCase() + t.slice(1) }
+    const botaoAbrir = a => {
+        const abrir = a.acao?.abrir || {}
+        const t = abrir.fatura ? 'Abrir fatura' : abrir.pagamento ? 'Abrir pedido' : abrir.mes ? 'Ver o mês' : abrir.fluxo ? 'Ver semanas'
+            : abrir.custos ? 'Painel de custos' : abrir.combustivel ? 'Divisão do combustível' : ''
+        return t ? `<button type="button" onclick="abrirAlertaCx(${a.id})">${t}</button>` : ''
+    }
+    const linha = a => {
         const ac = a.acao || {}
-        const abrir = ac.abrir || {}
-        const botaoAbrir = abrir.fatura ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir fatura</button>`
-            : abrir.pagamento ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Abrir pedido</button>`
-            : abrir.mes ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver o mês</button>`
-            : abrir.fluxo ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Ver semanas</button>`
-            : abrir.custos ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Painel de custos</button>`
-            : abrir.combustivel ? `<button type="button" onclick="abrirAlertaCx(${a.id})">Divisão do combustível</button>` : ''
+        const aberto = estadoCx.alertaAberto.has(a.id)
         return `
-            <article class="cx-alerta cx-alerta-${escFin(ac.nivel || 'atencao')} ${a.lida_em ? 'lido' : 'novo'}">
-                <div class="cx-alerta-topo"><span class="cx-alerta-nivel">${NIVEL_ALERTA_CX[ac.nivel] || 'Atenção'}</span>
-                    <small>${a.lida_em ? 'lido' : 'novo'} · ${dataCurta(a.criado_em)}</small></div>
-                <b>${escFin(a.titulo)}</b>
-                <p>${escFin(a.corpo || '')}</p>
-                <div class="cx-alerta-acoes">${botaoAbrir}
-                    <button type="button" class="cx-alerta-ler" onclick="marcarAlertaCx(${a.id}, ${a.lida_em ? 'false' : 'true'})">${a.lida_em ? 'Marcar como novo' : 'Marcar como lido'}</button></div>
-            </article>`
+            <li class="cx-sinal cx-sinal-${escFin(ac.nivel || 'atencao')} ${a.lida_em ? 'lido' : 'novo'} ${aberto ? 'aberto' : ''}">
+                <button type="button" class="cx-sinal-linha" onclick="abrirSinalCx(${a.id})" aria-expanded="${aberto}">
+                    <span class="cx-sinal-tipo">${escFin(TIPOS_SINAL_CX[ac.regra]?.nome || 'Sinal')}</span>
+                    <span class="cx-sinal-texto">${escFin(ac.curto || a.titulo)}</span>
+                </button>
+                ${aberto ? `<div class="cx-sinal-detalhe"><p>${escFin(a.corpo || '')}</p>
+                    <div class="cx-alerta-acoes">${botaoAbrir(a)}
+                        <button type="button" class="cx-alerta-ler" onclick="marcarAlertaCx(${a.id}, ${a.lida_em ? 'false' : 'true'})">${a.lida_em ? 'Marcar como novo' : 'Marcar como visto'}</button></div></div>` : ''}
+            </li>`
+    }
+    const periodo = ([ym, itens]) => {
+        const pior = itens.some(a => a.acao?.nivel === 'alerta') ? 'alerta' : 'atencao'
+        const quando = ym > atual ? 'previsão' : ym === atual ? 'em andamento' : ''
+        const novosMes = itens.filter(a => !a.lida_em).length
+        return `
+            <section class="cx-tempo-periodo cx-tempo-${pior}">
+                <span class="cx-tempo-no" aria-hidden="true"></span>
+                <div class="cx-tempo-cabeca"><b>${escFin(nomeMes(ym))}</b>${quando ? `<small>${quando}</small>` : ''}${novosMes ? `<i>${novosMes} ${novosMes === 1 ? 'novo' : 'novos'}</i>` : ''}</div>
+                <ul class="cx-tempo-resumo">${resumoPeriodoCx(itens).map(([n, t]) => `<li class="cx-tempo-resumo-${n}">${escFin(t)}</li>`).join('')}</ul>
+                <ul class="cx-sinais">${itens.sort(ordemItem).map(linha).join('')}</ul>
+            </section>`
     }
     el.innerHTML = `
-        <div class="fin-painel-cabeca cx-bandeja-cabeca" title="Alertas e leituras">
-            <span class="cx-bandeja-icone">${iconeFin('alerta')}${novos ? `<i>${novos}</i>` : ''}</span>
-            <div class="fin-painel-texto"><b>Alertas e leituras</b><small>${lista ? `${novos} ${novos === 1 ? 'alerta novo' : 'alertas novos'}` : 'O que o sistema notou no caixa'}</small></div>
+        <div class="fin-painel-cabeca cx-bandeja-cabeca" title="Linha do tempo e leituras">
+            <span class="cx-bandeja-icone">${iconeFin('relogio')}${novos ? `<i>${novos}</i>` : ''}</span>
+            <div class="fin-painel-texto"><b>Linha do tempo</b><small>${lista ? `${novos ? `${novos} ${novos === 1 ? 'novidade' : 'novidades'}` : 'Nada novo'} · mês a mês` : 'O que o sistema notou no caixa'}</small></div>
         </div>
         <div class="cx-bandeja-conteudo">
             ${lista ? `
             <section class="cx-bandeja-secao">
-                <div class="cx-bandeja-filtros">${chip('NOVOS', `Novos (${novos})`)}${chip('LIDOS', `Lidos (${lista.length - novos})`)}${chip('TODOS', 'Todos')}</div>
-                ${novos ? '<button type="button" class="cx-alerta-todos" onclick="marcarAlertaCx(null, true)">Marcar todos como lidos</button>' : ''}
-                ${vistos.length ? vistos.map(cartao).join('') : `<div class="cx-bandeja-vazio">${filtro === 'NOVOS' ? 'Nenhum alerta novo.' : 'Nada aqui.'}</div>`}
-                <small class="cx-bandeja-nota">Alertas só para adm, financeiro e diretoria. Somem sozinhos quando deixam de valer; também chegam pelo sino.</small>
+                <div class="cx-bandeja-filtros">${FILTROS_SINAL_CX.map(chip).join('')}</div>
+                ${novos ? '<button type="button" class="cx-alerta-todos" onclick="marcarAlertaCx(null, true)">Marcar tudo como visto</button>' : ''}
+                ${meses.size ? `<div class="cx-tempo">${[...meses].sort((a, b) => b[0].localeCompare(a[0])).map(periodo).join('')}</div>` : '<div class="cx-bandeja-vazio">Nada aqui.</div>'}
+                <small class="cx-bandeja-nota">Só para adm, financeiro e diretoria. Recalculado de hora em hora; o que deixa de valer sai sozinho. Clique numa linha para ver o detalhe.</small>
             </section>` : ''}
             ${estadoCx.leituras || Object.keys(estadoCx.leiturasExtras).length ? `<section class="cx-bandeja-secao"><span class="cx-bandeja-titulo">Leitura do sistema</span>${estadoCx.leituras}${Object.entries(estadoCx.leiturasExtras).map(([t, h]) => `<div class="cx-bandeja-leitura"><span class="cx-bandeja-rotulo">${t} <small>(Análises)</small></span>${h}</div>`).join('')}</section>` : ''}
         </div>`
 }
 
 function filtrarAlertasCx(f) { estadoCx.alertasFiltro = f; desenharBandejaCx() }
+
+// Abrir a linha mostra o detalhe e conta como visto.
+function abrirSinalCx(id) {
+    const a = (estadoCx.alertas || []).find(x => x.id === id)
+    if (estadoCx.alertaAberto.has(id)) estadoCx.alertaAberto.delete(id)
+    else estadoCx.alertaAberto.add(id)
+    if (a && !a.lida_em && estadoCx.alertaAberto.has(id)) return marcarAlertaCx(id, true)
+    desenharBandejaCx()
+}
 
 // Leituras da aba Análises (entre empresas, distribuição, pessoal, estados): vão para a bandeja junto das outras.
 // Devolve '' para o lugar de origem; a bandeja redesenha depois que o bloco terminou de desenhar.
