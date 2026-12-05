@@ -26,8 +26,12 @@ const SITUACOES_FIN = {
     // Já tem baixa e ainda falta saldo (30/11/2026, a pedido): vale no lugar da regra da data.
     'RECEBIDO PARCIAL': { cor: '#7a9e2e', texto: 'Recebido parcial' },
     'PAGO PARCIAL': { cor: '#7a9e2e', texto: 'Pago parcial' },
-    CANCELADO: { cor: '#64748b', texto: 'Excluída' }
+    CANCELADO: { cor: '#64748b', texto: 'Excluída' },
+    // Período encerrado (vencimento até 31/12/2025, 04/12/2026): fora dos totais; só consulta, o adm reabre.
+    ENCERRADO: { cor: '#475569', texto: 'Encerrado' }
 }
+// Fatura sem ação (excluída ou de período encerrado): só se consulta.
+const FORA_FIN = ['CANCELADO', 'ENCERRADO']
 const ORIGENS_FIN = { MANUAL: 'Manual', NF_ENTRADA: 'Nota recebida', CTE: 'CT-e', NF_SAIDA: 'Nota emitida', REEMBOLSO: 'Reembolso', RECORRENCIA: 'Repetição', OMIE: 'Omie', NF_OMIE: 'NF do Omie', DEVOLUCAO: 'Devolução', LOTE: 'Lote' }
 // Importadas do Omie (21/11/2026): a origem não existe mais, então se editam e excluem como as lançadas aqui.
 const ORIGENS_EDITAVEIS_FIN = ['MANUAL', 'RECORRENCIA', 'OMIE']
@@ -417,7 +421,7 @@ const iconeFin = nome => `<svg class="fin-icone" viewBox="0 0 24 24" aria-hidden
 
 // Cor do ícone na tabela (padrão Omie: a vencer = círculo verde com ✓); as demais usam a cor da situação.
 const COR_ICONE_SITUACAO_FIN = { 'A VENCER': '#2e9e4f' }
-const ICONE_SITUACAO_FIN = { ATRASADO: 'alerta', PAGO: 'check', 'A VENCER': 'okCheio', 'VENCE HOJE': 'relogio', CANCELADO: 'cancelar', 'RECEBIDO PARCIAL': 'parcial', 'PAGO PARCIAL': 'parcial' }
+const ICONE_SITUACAO_FIN = { ATRASADO: 'alerta', PAGO: 'check', 'A VENCER': 'okCheio', 'VENCE HOJE': 'relogio', CANCELADO: 'cancelar', ENCERRADO: 'encerrar', 'RECEBIDO PARCIAL': 'parcial', 'PAGO PARCIAL': 'parcial' }
 // Faturas a receber falam em recebimento: "Recebido", "recebimento", "recebidas"... (a pagar: "Pago", "pagamento").
 function termoFin(chave, tipo = tipoFaturasFin) {
     const receber = tipo === 'RECEBER'
@@ -475,7 +479,8 @@ async function telaFaturasFin(tipo, filtroExtra = null, manterFiltros = false) {
                     <button type="button" onclick="formularioFaturaFin('${tipo}')">${iconeFin('incluir')} Incluir</button>
                     <button type="button" onclick="baixarExcelFaturasFin()" title="Com faturas marcadas, baixa só as marcadas; sem marcação, todos os resultados dos filtros aplicados">${iconeFin('excel')} Excel</button>
                     ${pagar ? botaoComprovantesFin() : ''}
-                    ${filtroExtra ? `<button type="button" onclick="telaFaturasFin('${tipo}')">${iconeFin('fechar')} Limpar filtro</button>` : ''}
+                    ${filtroExtra ? `<button type="button" onclick="telaFaturasFin('${tipo}')">${iconeFin('fechar')} Limpar filtro</button>`
+                        : `<button type="button" onclick="telaFaturasFin('${tipo}', FILTRO_ENCERRADAS_FIN)" title="Faturas de antes de 2026 que ficaram em aberto: encerradas, só para consulta">${iconeFin('encerrar')} Encerradas</button>`}
                     </div>
                 </header>
                 <div class="fin-corpo${painelFinAberto ? '' : ' recolhido'}" data-corpo-fin>
@@ -695,7 +700,7 @@ async function baixarExcelFaturasFin() {
         const data = v => v ? new Date(`${String(v).slice(0, 10)}T12:00:00Z`) : null
         const textoSituacao = s => s === 'PAGO' ? termoFin('Pago', tipo) : (SITUACOES_FIN[s]?.texto || s || '')
 
-        const corSituacao = { ATRASADO: 'FFB91C1C', PAGO: 'FF15803D', 'VENCE HOJE': 'FFD97706', 'A VENCER': 'FF2563EB', CANCELADO: 'FF64748B', 'RECEBIDO PARCIAL': 'FF7A9E2E', 'PAGO PARCIAL': 'FF7A9E2E' }
+        const corSituacao = { ATRASADO: 'FFB91C1C', PAGO: 'FF15803D', 'VENCE HOJE': 'FFD97706', 'A VENCER': 'FF2563EB', CANCELADO: 'FF64748B', ENCERRADO: 'FF475569', 'RECEBIDO PARCIAL': 'FF7A9E2E', 'PAGO PARCIAL': 'FF7A9E2E' }
         const colunas = [
             { titulo: 'Situação', largura: 13, cor: d => corSituacao[d.situacao], valor: d => textoSituacao(d.situacao) },
             { titulo: 'Vencimento', largura: 12, tipo: 'data', valor: d => data(d.vencimento) },
@@ -840,8 +845,8 @@ function desenharPainelFin() {
     const d = faturaAtivaFin ? dadosFaturasFin.get(faturaAtivaFin) : null
     const nada = 'Clique numa fatura da tabela'
     const id = escFin(d?.id || '')
-    const cancelada = d?.situacao === 'CANCELADO'
-    const aberta = !!d && !['PAGO', 'CANCELADO'].includes(d.situacao)
+    const cancelada = FORA_FIN.includes(d?.situacao)
+    const aberta = !!d && !['PAGO', ...FORA_FIN].includes(d.situacao)
     const lancadaAqui = ORIGENS_EDITAVEIS_FIN.includes(d?.origem)
     const comPagamento = Number(d?.pago) > 0
     const motivoQuitada = !d ? nada : cancelada ? 'Fatura excluída' : 'Já está quitada'
@@ -943,6 +948,25 @@ async function excluirFaturaFin(id, doFormulario = false) {
     if (!ok) return
     if (doFormulario) { guardaSaidaTela = null; voltarFaturasFin() }
     executarLoteFin({ acao: 'excluir' }, null, [String(id)])
+}
+
+// Período encerrado: a tabela normal só mostra ativas; este filtro troca para as encerradas.
+const FILTRO_ENCERRADAS_FIN = { ativa: { op: '=', value: 'N' }, situacao: { op: '=', value: 'ENCERRADO' } }
+
+// Reabrir fatura de período encerrado (só adm): volta a ficar em aberto, nos totais e no Fluxo de Caixa.
+async function reabrirEncerradaFin(id) {
+    const ok = await confirmarPopup({
+        titulo: 'Reabrir fatura',
+        mensagem: 'A fatura sai do período encerrado e volta a ficar em aberto (entra nos totais, atrasos e Fluxo de Caixa).',
+        textoConfirmar: 'Reabrir'
+    })
+    if (!ok) return
+    try {
+        await apiFin('titulo/cancelar', { id, reabrir: true })
+        posAcaoFaturaFin(id, Boolean(document.querySelector(`[data-fatura-fin="${CSS.escape(String(id))}"]`)))
+    } catch (err) {
+        popup({ mensagem: `Não foi possível reabrir: ${escFin(err.message)}` })
+    }
 }
 
 // Cancelar = desfazer os pagamentos/recebimentos (todas as baixas, com juros/desconto etc.): a fatura volta a
@@ -1195,7 +1219,7 @@ function criarLinhaFaturaFin(d) {
     dadosFaturasFin.set(String(d.id), d)
     const id = escFin(d.id)
     return `
-        <tr class="fin-linha" onclick="selecionarFaturaFin('${id}', event)" ondblclick="${d.situacao === 'CANCELADO' ? `abrirFaturaFin('${id}')` : `formularioFaturaFin('${escFin(d.tipo || tipoFaturasFin)}', '${id}')`}">
+        <tr class="fin-linha" onclick="selecionarFaturaFin('${id}', event)" ondblclick="${FORA_FIN.includes(d.situacao) ? `abrirFaturaFin('${id}')` : `formularioFaturaFin('${escFin(d.tipo || tipoFaturasFin)}', '${id}')`}">
             <td class="fin-col-marcar">
                 <input type="checkbox" class="fin-marcar" data-marcar-fin value="${id}" ${selecaoFin.has(String(d.id)) ? 'checked' : ''}
                     onclick="event.stopPropagation(); marcarFaturaFin(this)" ondblclick="event.stopPropagation()" aria-label="Marcar fatura">
@@ -1248,7 +1272,7 @@ async function abrirFaturaFin(id) {
             titulo: `Fatura a ${pagar ? 'pagar' : 'receber'}`,
             elemento: `
                 <div class="fis-painel fis-doc fis-nota" data-fatura-fin="${escFin(t.id)}">
-                    <div class="fis-nota-topo ${{ PAGO: 'ok', ATRASADO: 'erro', CANCELADO: 'neutro', 'VENCE HOJE': 'andando', 'RECEBIDO PARCIAL': 'andando', 'PAGO PARCIAL': 'andando' }[t.situacao] || 'rascunho'}">
+                    <div class="fis-nota-topo ${{ PAGO: 'ok', ATRASADO: 'erro', CANCELADO: 'neutro', ENCERRADO: 'neutro', 'VENCE HOJE': 'andando', 'RECEBIDO PARCIAL': 'andando', 'PAGO PARCIAL': 'andando' }[t.situacao] || 'rascunho'}">
                         <div class="fis-nota-titulo">
                             <b>${escFin(t.participante_nome || '(sem nome)')}</b>
                             <div class="fis-nota-etiquetas">${etiquetaEst(s.texto || t.situacao, s.cor)} ${etiquetaEst(t.app, '#356443')} ${chipsTagsPag(t.tags)}</div>
@@ -1269,14 +1293,15 @@ async function abrirFaturaFin(id) {
                         ['Documento', escFin(t.numero_documento || '')]
                     ])}
                     ${t.observacao ? `<div class="fis-info">${escFin(t.observacao)}</div>` : ''}
+                    ${t.situacao === 'ENCERRADO' ? `<div class="fis-alerta">Período encerrado: ${escFin(t.cancelamento_motivo || '')}. Fica só para consulta, fora dos totais e do Fluxo de Caixa.${acesso?.permissao === 'adm' ? ` <button type="button" class="fis-mini" onclick="reabrirEncerradaFin('${escFin(t.id)}')">Reabrir</button>` : ''}</div>` : ''}
                     ${t.situacao === 'CANCELADO' ? `<div class="fis-alerta">Excluída${t.cancelado_por ? ` por ${escFin(t.cancelado_por)}` : ''}${t.cancelado_em ? ` em ${new Date(t.cancelado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}: ${escFin(t.cancelamento_motivo || '')}</div>` : ''}
                     <div class="fis-acoes-claras fis-nota-acoes">
-                        ${!['PAGO', 'CANCELADO'].includes(t.situacao) ? `
+                        ${!['PAGO', ...FORA_FIN].includes(t.situacao) ? `
                             <button type="button" class="fis-botao" onclick="formularioBaixaRapidaFin('${escFin(t.id)}')">Dar baixa (${pagar ? 'pago' : 'recebido'})</button>
                             <button type="button" class="fis-mini" onclick="formularioFaturaFin('${t.tipo}', '${escFin(t.id)}', null, 'pagamentos')">Registrar ${pagar ? 'pagamento' : 'recebimento'} (parcial, juros...)</button>` : ''}
-                        ${t.situacao !== 'CANCELADO' ? `<button type="button" class="fis-mini" onclick="formularioFaturaFin('${t.tipo}', '${escFin(t.id)}')">Editar</button>` : ''}
-                        ${t.situacao !== 'CANCELADO' && vivas.length ? `<button type="button" class="fis-mini" onclick="cancelarPagamentosFin('${escFin(t.id)}')">Cancelar ${pagar ? 'pagamento' : 'recebimento'}</button>` : ''}
-                        ${['MANUAL', 'RECORRENCIA'].includes(t.origem) && t.situacao !== 'CANCELADO' && !vivas.length ? `<button type="button" class="fis-mini" onclick="excluirFaturaFin('${escFin(t.id)}')">Excluir</button>` : ''}
+                        ${!FORA_FIN.includes(t.situacao) ? `<button type="button" class="fis-mini" onclick="formularioFaturaFin('${t.tipo}', '${escFin(t.id)}')">Editar</button>` : ''}
+                        ${!FORA_FIN.includes(t.situacao) && vivas.length ? `<button type="button" class="fis-mini" onclick="cancelarPagamentosFin('${escFin(t.id)}')">Cancelar ${pagar ? 'pagamento' : 'recebimento'}</button>` : ''}
+                        ${['MANUAL', 'RECORRENCIA'].includes(t.origem) && !FORA_FIN.includes(t.situacao) && !vivas.length ? `<button type="button" class="fis-mini" onclick="excluirFaturaFin('${escFin(t.id)}')">Excluir</button>` : ''}
                         ${t.recorrencia_id ? `<span class="fis-separador"></span><small class="fis-nota-acoes-rotulo">Repete ${escFin(nomeFrequenciaFin(t.recorrencia_frequencia).toLowerCase())}</small>
                             <button type="button" class="fis-mini" onclick="formularioFaturaFin('${t.tipo}', null, '${escFin(t.recorrencia_id)}')">Editar repetição</button>
                             <button type="button" class="fis-mini" onclick="encerrarRecorrenciaFin('${escFin(t.recorrencia_id)}')">Encerrar repetição</button>` : ''}
@@ -1348,7 +1373,7 @@ async function formularioFaturaFin(tipo, id = null, recorrenciaId = null, aba = 
     const pagar = tipo === 'PAGAR'
     // Reembolso: o Financeiro edita livre (valor, vencimento, favorecido); depois disso o reembolso não sobrescreve.
     const manual = !t || ORIGENS_EDITAVEIS_FIN.includes(t.origem) || t.origem === 'REEMBOLSO'
-    const cancelada = t?.situacao === 'CANCELADO'
+    const cancelada = FORA_FIN.includes(t?.situacao)
     const nova = !t && !rec
     const app = base?.app || 'AC'
     const termino = rec ? (rec.ocorrencias ? 'VEZES' : rec.termina_em ? 'DATA' : 'NUNCA') : 'NUNCA'
@@ -1548,8 +1573,8 @@ function desenharPainelFormFin(t, rec) {
     if (!painel) return
     const tipo = document.querySelector('[data-form-fatura]')?.dataset.tipo || tipoFaturasFin
     const pagar = tipo === 'PAGAR'
-    const cancelada = t?.situacao === 'CANCELADO'
-    const aberta = t && !['PAGO', 'CANCELADO'].includes(t.situacao)
+    const cancelada = FORA_FIN.includes(t?.situacao)
+    const aberta = t && !['PAGO', ...FORA_FIN].includes(t.situacao)
     const comPagamento = Number(t?.pago) > 0
     const podeExcluir = t && ORIGENS_EDITAVEIS_FIN.includes(t.origem) && !cancelada && !comPagamento
     const acao = (icone, texto, funcao, { perigo = false, ativo = true, motivo = '' } = {}) => `
@@ -2099,7 +2124,7 @@ function abaPagamentosFin(t, baixas, pagar, cancelada) {
     const vivas = baixas.filter(b => !b.estornada)
     const soma = campo => vivas.reduce((s, b) => s + Number(b[campo] || 0), 0)
     const pago = vivas.reduce((s, b) => s + Number(b.valor) + Number(b.juros) + Number(b.multa) - Number(b.desconto), 0)
-    const aberta = !['PAGO', 'CANCELADO'].includes(t.situacao)
+    const aberta = !['PAGO', ...FORA_FIN].includes(t.situacao)
     const id = escFin(t.id)
     const pg = pagar ? 'pagamento' : 'recebimento'
     const total = (rotulo, valor, forte = false) => `
