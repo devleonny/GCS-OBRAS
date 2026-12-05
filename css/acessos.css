@@ -1,8 +1,14 @@
 /* Central de Acessos (js/acessos.js): fundo branco do layout financeiro (.fin-tela), sem bandeja. */
 .ac-tela { font-family: Inter, Arial, sans-serif; }
+/* Sem rolagem na tela: título, abas e pesquisas ficam parados; rolam só a lista, a árvore e o histórico. */
+.tela:has(> .ac-tela) { overflow: hidden; }
+.ac-tela { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.ac-tela .fin-janela { flex: 1 1 auto; min-height: 0; }
 .ac-quadro {
     background: #fff;
     padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -41,8 +47,10 @@
 .ac-corpo {
     display: grid;
     grid-template-columns: minmax(240px, 320px) 1fr;
+    grid-template-rows: minmax(0, 1fr);
     gap: 12px;
-    min-height: 60vh;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .ac-lista,
@@ -53,6 +61,7 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    overflow: hidden;
 }
 
 .ac-lista-topo,
@@ -81,8 +90,9 @@
 }
 
 .ac-itens {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    max-height: 70vh;
 }
 
 .ac-item {
@@ -206,9 +216,9 @@
 }
 
 .ac-arvore {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    max-height: 60vh;
     padding: 6px 4px;
 }
 
@@ -307,7 +317,7 @@
     flex-direction: column;
     gap: 8px;
     overflow-y: auto;
-    max-height: 70vh;
+    min-height: 0;
 }
 
 .ac-hist-item {
@@ -330,11 +340,9 @@
 @media (max-width: 800px) {
     .ac-corpo {
         grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 35%) minmax(0, 1fr);
     }
 
-    .ac-itens {
-        max-height: 30vh;
-    }
 }
 .ac-limite-padrao {
     display: flex;
@@ -347,3 +355,11 @@
 }
 
 .ac-limite-padrao input { width: 100%; min-width: 0; margin: 0; box-sizing: border-box; }
+
+/* Partes paradas do editor e da lista (só a árvore e a lista de nomes rolam). */
+.ac-lista-topo,
+.ac-editor-topo,
+.ac-resumo,
+.ac-arvore-topo,
+.ac-rodape,
+.ac-abas { flex: 0 0 auto; }
