@@ -606,17 +606,12 @@
 .bilhete-frente, .bilhete-verso { top: 0; height: 100%; backface-visibility: hidden; }
 .bilhete-frente { border-radius: 3px 3px 0 0; font-size: 5.5px; letter-spacing: .4px; text-transform: uppercase; color: #9a5a5a; align-items: flex-end; padding-bottom: 3px; }
 .bilhete-verso { transform: rotateX(180deg) translateZ(1px); background: #f3e6c8; border-radius: 0 0 3px 3px; box-shadow: 0 3px 6px #0006; }
-/* Dobrado parece uma carta: aba em V do envelope e as dobras laterais, sem lacre. */
+/* Dobrado parece uma carta: só o V da aba do envelope, sem lacre. */
 .bilhete-verso { overflow: hidden; background: #f6ecd6; }
-.bilhete-verso::before {   /* aba de cima */
-    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 74%;
-    background: linear-gradient(#efe0c0, #e6d3ad); clip-path: polygon(0 0, 100% 0, 50% 100%);
-    filter: drop-shadow(0 1px 0 #0002);
-}
-.bilhete-verso::after {    /* dobras laterais que encontram a aba */
-    content: ''; position: absolute; inset: 0;
-    background: linear-gradient(to top right, transparent calc(50% - .6px), #c9b48a80 50%, transparent calc(50% + .6px)) left bottom / 50% 100% no-repeat,
-                linear-gradient(to top left, transparent calc(50% - .6px), #c9b48a80 50%, transparent calc(50% + .6px)) right bottom / 50% 100% no-repeat;
+.bilhete-verso::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 72%;
+    background: linear-gradient(to top right, transparent calc(50% - .8px), #9c8358 50%, transparent calc(50% + .8px)) left top / 50% 100% no-repeat,
+                linear-gradient(to top left, transparent calc(50% - .8px), #9c8358 50%, transparent calc(50% + .8px)) right top / 50% 100% no-repeat;
 }
 .bilhete-natal:not(.aberto):hover .bilhete-verso { background: #fff3d6; }
 .bilhete-natal:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
