@@ -1048,7 +1048,8 @@ function avisosCx(d) {
     if (!d.tem_saldo) avisos.push(['alerta', `O saldo de partida está em R$ 0: nenhum extrato importado na Conciliação bancária e nenhuma conta conferida. As linhas mostram só a variação do caixa.
         ${conciliar} ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="conferirSaldosCx()">Conferir saldos agora</button>' : ''}`])
     else {
-        const faltam = d.contas.filter(c => !c.extrato && !c.conferida && !c.fora && Math.abs(Number(c.saldo)) > 0.009)
+        // Cartão de crédito fica fora: sai do caixa só pela fatura do cartão (05/12/2026).
+        const faltam = d.contas.filter(c => c.tipo !== 'CARTAO' && !c.extrato && !c.conferida && !c.fora && Math.abs(Number(c.saldo)) > 0.009)
         if (faltam.length) avisos.push(['info', `${faltam.length} conta(s) com movimento sem extrato importado nem conferência ficaram fora do saldo.
             ${conciliar} ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="conferirSaldosCx()">Conferir</button>' : ''}`])
     }
