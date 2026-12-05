@@ -203,6 +203,7 @@ const esquemaBotoes = {
             nome: 'Ocorrências',
             img: 'alerta',
             sub: [
+                { nome: 'Minhas pendências', funcao: 'telaTecnicoCampo', acesso: 'ocorrencias.tecnico', img: 'alerta' },
                 { nome: 'Ver Ocorrências', funcao: 'telaOcorrencias', acesso: 'ocorrencias.ver', img: 'alerta' },
                 { nome: 'Dashboard', funcao: 'telaDashboardChamados', acesso: 'ocorrencias.dashboard', img: 'dashboard' },
                 { nome: 'Criar Ocorrência', funcao: 'formularioOcorrencia', acesso: 'ocorrencias.criar', img: 'baixar' },

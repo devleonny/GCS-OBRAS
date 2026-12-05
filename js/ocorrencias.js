@@ -3115,7 +3115,7 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
         },
         {
             texto: 'Status da Correção',
-            elemento: campoEscolhaHtml({ fonte: fonteStatus, name: 'tipoCorrecao', valor: tipoInicial || '', rotulo: nome || '', placeholder: 'Pesquisar status…' })
+            elemento: campoEscolhaHtml({ fonte: fonteStatus, name: 'tipoCorrecao', valor: tipoInicial || '', rotulo: nome || '', placeholder: 'Pesquisar status…', aoMudar: 'ajustarExecutorVisita' })
         },
         {
             texto: 'Código de autorização',
@@ -3181,10 +3181,39 @@ async function formularioCorrecao(idOcorrencia, idCorrecao, novoFluxo = null, pr
     if (typeof atualizarSugestaoPrioridade === 'function')
         atualizarSugestaoPrioridade(document.querySelector('.prio-correcao')?.closest('.painel-padrao'))
     perguntarTecnicosMemorizados(ocorrencia)
+    await ajustarExecutorVisita()
     await verificarConflitos()
 
     removerOverlay()
 
+}
+
+// Status de visita (correcoes.visita = 'S', 05/12/2026): os técnicos são os responsáveis (recebem a pendência
+// em Minhas pendências), então o campo Executores some e não precisa repetir os nomes.
+async function statusEhVisita(tipoCorrecao) {
+    if (!tipoCorrecao) return false
+    const status = await recuperarDado('correcoes', tipoCorrecao).catch(() => null)
+    return status?.visita === 'S'
+}
+
+async function ajustarExecutorVisita() {
+    const campo = obter('tipoCorrecao')
+    const painel = campo?.closest('.painel-padrao')
+    const area = painel?.querySelector('.executores')
+    const linha = area?.closest('.linha-padrao')
+    if (!linha) return
+    const visita = await statusEhVisita(lerEscolha(campo))
+    linha.hidden = visita
+    linha.style.display = visita ? 'none' : ''
+    const tecnicos = painel.querySelector('.tecnicos')?.closest('.linha-padrao')
+    let dica = painel.querySelector('.dica-visita')
+    if (visita && tecnicos && !dica) {
+        dica = document.createElement('div')
+        dica.className = 'dica-visita'
+        dica.style.cssText = 'font-size: 12px; color: #5d6b62; text-align: left; margin: -4px 0 6px;'
+        dica.textContent = 'Visita: os técnicos escolhidos recebem a pendência no GCS deles (Minhas pendências) e devolvem para você ao finalizar.'
+        tecnicos.insertAdjacentElement('afterend', dica)
+    } else if (!visita) dica?.remove()
 }
 
 // Início e fim lado a lado; os dois conferem a agenda dos técnicos ao mudar.
@@ -3583,10 +3612,14 @@ async function salvarCorrecao(idOcorrencia, idCorrecao = crypto.randomUUID()) {
         // Permissão que recebe a correção;
         const permissaoDestino = lerToggle(painel, 'permissao')
 
-        // Executores;
-        const executor = usuariosDoCampo('executores', painel)
+        // Executores. Status de visita com técnicos: os técnicos são os responsáveis (sem repetir em Executores).
+        const visita = await statusEhVisita(tipoCorrecao)
+        const executor = visita && tecnico.length ? [] : usuariosDoCampo('executores', painel)
 
-        if (executor.length == 0 && !permissaoDestino)
+        if (visita && tecnico.length == 0 && !permissaoDestino)
+            return popup({ mensagem: 'Visita: escolha pelo menos 1 <b>técnico</b>.' })
+
+        if (executor.length == 0 && !permissaoDestino && !(visita && tecnico.length))
             return popup({ mensagem: 'Selecione pelo menos 1 executor ou uma permissão' })
 
         const turno = painel.querySelector('[name="turno"]:checked')?.dataset?.turno || ''

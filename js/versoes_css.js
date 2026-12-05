@@ -59,6 +59,7 @@ const VERSOES_CSS = {
     "tabelas-parceiro": "22c15cc9",
     "tabelas": "3ed1b1b6",
     "tags_pagamentos": "3dd031a5",
+    "tecnico_campo": "278a1cc2",
     "tour": "e903a373",
     "veiculos": "fd2792fb",
     "velocimetro": "2cfa4cff"

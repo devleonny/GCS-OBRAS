@@ -130,6 +130,10 @@ async function telaInicialGCS() {
     await carregarControles()
     await carregarComunicadoGCS()
 
+    // Técnico: localização obrigatória e entrada direto em Minhas pendências (js/tecnico_campo.js).
+    if (typeof iniciarTecnicoCampo === 'function')
+        iniciarTecnicoCampo()
+
 }
 
 async function salvarDepartamento({ img, nome }) {
