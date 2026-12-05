@@ -23,7 +23,7 @@ const VERSOES_CSS = {
     "estilo": "90b1437e",
     "estoque": "ff848a67",
     "excel_layout": "de02bfa0",
-    "festas": "015b2d99",
+    "festas": "4a44851a",
     "financeiro": "93a5261a",
     "fiscal": "c724b670",
     "fiscal_pastas": "f58bb705",

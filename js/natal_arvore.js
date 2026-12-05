@@ -78,24 +78,54 @@ function desenharArvoreNatal() {
     const aberto = d.getMonth() === 11 && d.getDate() <= 25
     const meuBrinde = brindes.find(b => b.meu)
     const abertos = brindes.filter(b => b.ganhador).length
+    const libera = estadoArvoreNatal.brindes_libera
+    const esperando = brindes.length > 0 && !libera?.liberado   // distribuição marcada, ainda não liberada
+    agendarLiberacaoNatal(esperando ? libera : null)
     const avisos = []
     if (amigo.sorteado && amigo.meu) avisos.push('Clique no bilhete para ver quem você tirou no amigo secreto')
     else if (!amigo.sorteado && amigo.participantes.includes(acesso?.usuario)) avisos.push('Amigo secreto: aguardando o sorteio')
-    if (brindes.length) avisos.push(meuBrinde ? `Seu brinde: <b>${escNatal(meuBrinde.nome)}</b> 🎉`
+    if (brindes.length && !esperando) avisos.push(meuBrinde ? `Seu brinde: <b>${escNatal(meuBrinde.nome)}</b> 🎉`
         : abertos === brindes.length ? 'Todos os brindes já foram abertos'
             : !meuPresente ? 'Coloque o seu presente para concorrer aos brindes'
                 : 'Escolha uma caixa brilhando e abra o seu brinde!')
+    // Distribuição marcada: cartão de destaque com a data (as caixas só são sorteadas e brilham na hora).
+    const cartaoLiberacao = esperando ? `<div class="natal-liberacao">
+            <span>🎁 Presentes disponíveis</span>
+            <b>${quandoLiberaNatal(libera.texto)}</b>
+            <small>Volte aqui e escolha o seu!${meuPresente ? '' : '<br>Coloque o seu presente na árvore para participar.'}</small>
+        </div>` : ''
 
     caixa.innerHTML = varalAmigoNatal(amigo) + `
         <div class="arvore-natal-cena">${svgArvoreNatal(caixasArvoreNatal())}${bilheteNatal(amigo)}</div>
         <div class="arvore-natal-rodape">
+            ${cartaoLiberacao}
             <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}${brindes.length
-            ? `<br><a href="#" onclick="verBrindesNatal(); return false">brindes: ${abertos} de ${brindes.length} abertos</a>` : ''}</span>
+            ? `<br><a href="#" onclick="verBrindesNatal(); return false">${esperando ? `${brindes.length} ${brindes.length === 1 ? 'brinde' : 'brindes'} na árvore`
+                : `brindes: ${abertos} de ${brindes.length} abertos`}</a>` : ''}</span>
             ${avisos.map(a => `<small>${a}</small>`).join('')}
             ${aberto ? `<button type="button" onclick="colocarPresenteNatal()"${meuPresente ? ' disabled' : ''}>${meuPresente ? 'Seu presente já está na árvore ✓' : 'Colocar meu presente'}</button>` : ''}
             ${dono ? '<button type="button" class="arvore-natal-organizar" onclick="organizarNatal()">⚙ Amigo secreto e brindes</button>' : ''}
         </div>`
     ajustarAlturaArvoreNatal()
+}
+
+// 'AAAA-MM-DDTHH:MM' (Brasília) → "sáb, 20/12 às 14h" (ou "às 14:30").
+function quandoLiberaNatal(texto) {
+    const [data, hora] = String(texto).split('T')
+    const [a, m, d] = data.split('-').map(Number)
+    const semana = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(a, m - 1, d).getDay()]
+    const [h, min] = (hora || '00:00').split(':')
+    return `${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} às ${Number(h)}${min === '00' ? 'h' : `:${min}`}`
+}
+
+// Na hora da liberação a árvore se recarrega sozinha (o servidor sorteia as caixas na primeira consulta depois da hora).
+let timerLiberacaoNatal = null
+function agendarLiberacaoNatal(libera) {
+    clearTimeout(timerLiberacaoNatal)
+    timerLiberacaoNatal = null
+    if (!libera?.ms) return
+    const falta = Number(libera.ms) - Date.now() + 1500 + Math.random() * 2000
+    if (falta < 2 ** 31 - 1) timerLiberacaoNatal = setTimeout(carregarArvoreNatal, Math.max(1500, falta))
 }
 
 // A árvore cabe na tela (sem rolagem): o desenho encolhe até o espaço que sobra abaixo do topo dela.
@@ -174,7 +204,7 @@ function caixasArvoreNatal() {
     const porCaixa = new Map(brindes.map(b => [b.caixa, b]))
     const cores = Object.keys(CORES_PRESENTE_NATAL)
     const lista = presentes.map(p => ({ ...p, brinde: porCaixa.get('u:' + p.usuario) }))
-    brindes.filter(b => b.caixa.startsWith('x:')).forEach(b => {
+    brindes.filter(b => b.caixa?.startsWith('x:')).forEach(b => {
         const n = Number(b.caixa.slice(2)) || 0
         lista.push({ extra: true, cor: cores[(n * 3) % 8], laco: cores[(n * 3 + 1 + n % 6) % 8], tamanho: 'PMG'[n % 3], brinde: b })
     })
@@ -417,8 +447,11 @@ function organizarNatal() {
         </section>
         <section>
             <h3>🎁 Brindes</h3>
-            <p>${e.brindes.length ? `<b>${e.brindes.length}</b> brindes na árvore, <b>${abertos}</b> já abertos.` : 'Um brinde por linha. Cada um vai para uma caixa sorteada do pé da árvore (faltando caixa, entram caixas extras).'}</p>
-            <textarea class="natal-org-brindes" rows="8" placeholder="Um brinde por linha">${escNatal((e.lista_brindes || []).map(b => b.nome).join('\n'))}</textarea>
+            <p>${!e.brindes.length ? 'Um brinde por linha. Na hora da liberação, cada um vai para uma caixa sorteada entre os presentes da árvore (faltando presente, entram caixas extras). Cada pessoa abre um só.'
+            : e.brindes_libera?.liberado ? `<b>${e.brindes.length}</b> brindes na árvore desde ${quandoLiberaNatal(e.brindes_libera.texto)}, <b>${abertos}</b> já abertos.`
+                : `<b>${e.brindes.length}</b> brindes marcados para ${quandoLiberaNatal(e.brindes_libera?.texto)}. As caixas são sorteadas nessa hora.`}</p>
+            <textarea class="natal-org-brindes" rows="7" placeholder="Um brinde por linha">${escNatal((e.lista_brindes || []).map(b => b.nome).join('\n'))}</textarea>
+            <label class="natal-org-data">Liberar em <input type="datetime-local" class="natal-org-libera" value="${escNatal(e.brindes_libera?.texto || '')}"></label>
             <div class="natal-org-acoes">
                 ${e.brindes.length ? '<button type="button" class="perigo" onclick="acaoNatal(\'cancelar_brindes\')">Cancelar brindes</button>' : ''}
                 <button type="button" onclick="acaoNatal('brindes')">${e.brindes.length ? 'Redistribuir' : 'Distribuir na árvore'}</button>
@@ -446,13 +479,19 @@ async function acaoNatal(acao) {
     const painel = document.querySelector('.natal-organizar')
     const usuarios = [...document.querySelectorAll('.natal-org-lista input:checked')].map(i => i.value)
     const itens = (painel?.querySelector('.natal-org-brindes')?.value || '').split('\n').map(i => i.trim()).filter(Boolean)
+    const libera_em = painel?.querySelector('.natal-org-libera')?.value || ''
+    if (acao === 'brindes' && !itens.length) return popup({ mensagem: 'Informe os brindes, um por linha.' })
+    if (acao === 'brindes' && !libera_em) return popup({ mensagem: 'Informe a data e a hora de liberação dos brindes.' })
     const abertos = e.brindes.filter(b => b.ganhador).length
     const perguntas = {
         sortear: e.amigo.sorteado
             ? ['Refazer sorteio', 'Os bilhetes de agora são trocados por novos, com outros nomes.', 'Refazer']
             : ['Sortear', `Sortear entre <b>${usuarios.length}</b> participantes? Cada um vai ver o seu bilhete na árvore.`, 'Sortear'],
         cancelar_sorteio: ['Cancelar sorteio', 'Os bilhetes somem da árvore de todos.', 'Cancelar sorteio'],
-        brindes: e.brindes.length ? ['Redistribuir brindes', `Os brindes são escondidos de novo em outras caixas.${abertos ? `<br><b>${abertos}</b> já abertos voltam a ficar fechados.` : ''}`, 'Redistribuir'] : null,
+        brindes: [e.brindes.length ? 'Redistribuir brindes' : 'Distribuir brindes',
+            `<b>${itens.length}</b> ${itens.length === 1 ? 'brinde liberado' : 'brindes liberados'} em <b>${libera_em ? quandoLiberaNatal(libera_em) : ''}</b>.
+             ${new Date(libera_em) <= new Date() ? '<br>A data já passou: as caixas são sorteadas agora.' : '<br>Até lá, a árvore mostra o aviso com a data.'}
+             ${abertos ? `<br><b>${abertos}</b> já abertos voltam a ficar fechados.` : ''}`, e.brindes.length ? 'Redistribuir' : 'Distribuir'],
         cancelar_brindes: ['Cancelar brindes', `Os brindes somem da árvore${abertos ? `, inclusive os <b>${abertos}</b> já abertos` : ''}.`, 'Cancelar brindes']
     }
     const p = perguntas[acao]
@@ -460,7 +499,7 @@ async function acaoNatal(acao) {
     try {
         // Sortear sem ter salvo a lista: a lista marcada é salva antes.
         if (acao === 'sortear' && !e.amigo.sorteado) await rotaArvoreNatal('admin', { acao: 'participantes', usuarios })
-        Object.assign(e, await rotaArvoreNatal('admin', { acao, usuarios, itens }))
+        Object.assign(e, await rotaArvoreNatal('admin', { acao, usuarios, itens, libera_em }))
         if (!e.ocupado) desenharArvoreNatal()
         organizarNatal()
         popup({ mensagem: 'Pronto!', imagem: 'imagens/concluido.png' })

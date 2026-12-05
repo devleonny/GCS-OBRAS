@@ -648,3 +648,14 @@
 .natal-org-acoes button { padding: 6px 14px; border: 0; border-radius: 999px; background: #2a9d55; color: #fff; font: 600 12.5px Poppins, sans-serif; cursor: pointer; }
 .natal-org-acoes button.neutro { background: #e4e8ef; color: #333; }
 .natal-org-acoes button.perigo { background: #d63a3a; }
+
+/* Brindes com data marcada (js/natal_arvore.js): cartão de destaque na lateral até a liberação. */
+.natal-liberacao {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 10px 11px; border-radius: 10px;
+    background: linear-gradient(160deg, #ffffff1f, #ffffff0a); border: 1px dashed #ffd23fb0; box-shadow: 0 0 14px #ffd23f22 inset;
+}
+.natal-liberacao > span { font-size: 12px; opacity: .9; }
+.natal-liberacao > b { font-size: 16px; line-height: 1.2; color: #ffd23f; text-shadow: 0 0 8px #ffd23f55; }
+.natal-liberacao > small { margin-top: 0 !important; font-size: 11.5px; opacity: .85 !important; }
+.natal-org-data { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #333; }
+.natal-org-data input { flex: 1; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; font: 13px Poppins, sans-serif; }
