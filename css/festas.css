@@ -534,12 +534,24 @@
 
 /* Bilhete: papel em duas metades; dobrado, a de cima fica virada sobre a de baixo (só aparece o verso com o lacre).
    Abrir: vai para o meio, cresce e desdobra; fechar: dobra e volta para o canto. */
+/* Varal do bilhete (na frente da árvore): faixa de 10% a 32% da altura da cena; o pregador fica no ponto do fio
+   em x = 15%, y ≈ 27,5% da cena (t = .2 da curva). O bilhete dobrado mostra só a metade de baixo, por isso o topo dele
+   sobe meia altura acima do pregador. */
+.varal-bilhete { position: absolute; left: 0; top: 10%; width: 100%; height: 22%; z-index: 1; pointer-events: none;
+    filter: drop-shadow(0 2px 1px #0006); overflow: visible; }
 .bilhete-natal {
-    position: absolute; left: 4%; top: 9%; width: 88px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer;
-    z-index: 2; perspective: 500px; transform-origin: center;
+    position: absolute; left: calc(15% - 52px); top: calc(27.5% - 36px); width: 104px; height: 72px; padding: 0; border: 0;
+    background: none; cursor: pointer; z-index: 2; perspective: 500px; transform-origin: center;
+    transform: perspective(600px) rotateY(18deg);
     transition: left .5s .65s, top .5s .65s, transform .5s .65s;
 }
-.bilhete-natal.aberto { left: 50%; top: 32%; transform: translate(-50%, -50%) scale(2.4); transition-delay: 0s; cursor: default; }
+.bilhete-natal.aberto { left: 50%; top: 32%; transform: translate(-50%, -50%) scale(2.05); transition-delay: 0s; cursor: default; }
+.bilhete-pregador {
+    position: absolute; left: calc(50% - 4px); top: calc(50% - 9px); width: 8px; height: 17px; z-index: 3; border-radius: 2px;
+    background: linear-gradient(90deg, #a9763f, #d8a868 45%, #9a6a36); box-shadow: 0 2px 2px #0006; transition: opacity .3s .5s;
+}
+.bilhete-pregador::after { content: ''; position: absolute; left: 1px; right: 1px; top: 6px; height: 3px; border-radius: 1px; background: #8a8f99; }
+.bilhete-natal.aberto .bilhete-pregador { opacity: 0; transition-delay: 0s; }
 .bilhete-folha {
     position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d;
     transform-origin: 50% 0; animation: bilhete-balanca 3.2s ease-in-out infinite;

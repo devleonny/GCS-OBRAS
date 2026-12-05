@@ -114,14 +114,20 @@ window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
 function varalAmigoNatal({ participantes }) {
     if (!participantes.length) return ''
     const etiquetas = participantes.map((u, i) => `<span class="varal-etiqueta${u === acesso?.usuario ? ' minha' : ''}" style="--r:${((i * 37) % 9) - 4}deg">${escNatal(u)}</span>`).join('')
-    return `<div class="varal-natal"><small>🎅 Amigo secreto</small><div class="varal-etiquetas">${etiquetas}</div></div>`
+    return `<div class="varal-natal"><small>Participantes · Amigo secreto</small><div class="varal-etiquetas">${etiquetas}</div></div>`
 }
 
 // Bilhete dobrado do amigo secreto: só para quem está no sorteio. O nome só entra na hora de abrir (abrirBilheteNatal).
 function bilheteNatal({ sorteado, meu }) {
     if (!sorteado || !meu) return ''
-    return `<button type="button" class="bilhete-natal" onclick="abrirBilheteNatal(this)" title="Seu amigo secreto" aria-label="Abrir o bilhete do amigo secreto">
-        <span class="bilhete-folha">
+    // Varal próprio, mais perto da tela: o fio vem grosso da esquerda (perto) e afina para a direita (longe), na frente
+    // da árvore; o bilhete fica preso nele por um pregador, um pouco virado em perspectiva.
+    return `<svg class="varal-bilhete" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 29 Q35 37 100 5.6 L100 6.2 Q35 39.4 0 31.6 Z" fill="#e9dfc6"/>
+        <path d="M0 31.6 Q35 39.4 100 6.2" fill="none" stroke="#0005" stroke-width=".6" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <button type="button" class="bilhete-natal" onclick="abrirBilheteNatal(this)" title="Seu amigo secreto" aria-label="Abrir o bilhete do amigo secreto">
+        <span class="bilhete-folha"><span class="bilhete-pregador"></span>
             <span class="bilhete-baixo"><b class="bilhete-nome"></b></span>
             <span class="bilhete-cima"><span class="bilhete-frente">Você tirou</span><span class="bilhete-verso"><i></i></span></span>
         </span>
