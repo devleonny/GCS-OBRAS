@@ -1800,6 +1800,10 @@ async function salvarDadosCliente(idOrcamento) {
         return popup({ mensagem: 'Escolha a <b>Empresa de faturamento</b> antes de salvar.' })
     }
 
+    // Comissionado "Sim" exige o percentual (js/comissoes_orcamento.js).
+    const erroComissao = typeof validarComissaoDadosCliente === 'function' ? validarComissaoDadosCliente(painel) : ''
+    if (erroComissao) return popup({ mensagem: erroComissao })
+
     // Condição de pagamento só entra se o usuário ligou.
     const informarCondicao = lerToggle(painel, 'condicaoAtiva') === 'S'
 

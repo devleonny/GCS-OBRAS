@@ -889,3 +889,6 @@
 .orc-margem.critico { background: #fdecec; color: #b12425; }
 .orc-margem.negativa { background: #b12425; color: #fff; }
 .orc-margem.vazio { background: none; color: #b3bdb7; font-weight: 400; }
+/* Percentual da comissão obrigatório no "Sim" (js/comissoes_orcamento.js). */
+[data-comissao-pct] input.ce-invalido { border-color: #d9534f !important; box-shadow: 0 0 0 2px #d9534f26; }
+.orc-tela .tabela td.orc-col-comissao-valor { white-space: nowrap; }

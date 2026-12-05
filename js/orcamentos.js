@@ -182,7 +182,7 @@ async function telaOrcamentos() {
             'Responsáveis': { chave: 'responsaveis' },
             // Comissionado (js/comissoes_orcamento.js): só para quem tem a chave na Central de Acessos. O funil vai
             // como "comissionado" e o servidor resolve presa a quem pesquisa; sem ordenação.
-            ...(typeof veComissao === 'function' && veComissao() ? { 'Comissionado': { chave: 'comissionado' } } : {}),
+            ...(typeof veComissao === 'function' && veComissao() ? { 'Comissionado': { chave: 'comissionado' }, 'Comissão (R$)': {} } : {}),
             'Valor original': { chave: 'total_bruto', tipoPesquisa: 'valor' },
             'Desc. / Acrés.': { chave: 'diferenca_pct', tipoPesquisa: 'valor' },
             'Diferença': { chave: 'diferenca', tipoPesquisa: 'valor' },
@@ -514,7 +514,7 @@ async function criarLinhaOrcamento(orcamento) {
         <td class="orc-col-data">${esc(data)}</td>
         ${texto(usuario)}
         ${texto(responsaveis)}
-        ${typeof veComissao === 'function' && veComissao() ? celulaComissaoOrc(id) : ''}
+        ${typeof veComissao === 'function' && veComissao() ? celulaComissaoOrc(id, total_geral) : ''}
         <td class="fin-valor">${total_bruto ? dinheiro(total_bruto) : ''}</td>
         <td class="orc-col-dif-tipo">${dif.tipo}</td>
         <td class="fin-valor">${dif.valor}</td>
@@ -899,7 +899,10 @@ async function baixarExcelOrcamentos() {
                 { titulo: 'Última alteração', largura: 13, tipo: 'data', valor: o => o.timestamp ? new Date(Number(o.timestamp)) : '' },
                 { titulo: 'Usuário', largura: 16, valor: o => o.usuario || '' },
                 { titulo: 'Responsáveis', largura: 26, valor: o => lista(o.dados_orcam?.executor) },
-                ...(comComissao ? [{ titulo: 'Comissionado', largura: 22, valor: o => nomesComissao(comissoes.get(String(o.id)) || []) }] : []),
+                ...(comComissao ? [
+                    { titulo: 'Comissionado', largura: 26, valor: o => nomesComissao(comissoes.get(String(o.id)) || []) },
+                    { titulo: 'Comissão (R$)', largura: 15, tipo: 'moeda', soma: true, valor: o => valorComissao(comissoes.get(String(o.id)) || [], o.total_geral) }
+                ] : []),
                 { titulo: 'Vinculados', largura: 20, valor: o => lista(o.vinculados) },
                 { titulo: 'Valor original', largura: 15, tipo: 'moeda', soma: true, valor: o => num(o.total_bruto) },
                 { titulo: 'Desc. / Acrés.', largura: 12, centro: true, valor: o => Number(o.diferenca) < 0 ? 'Desconto' : Number(o.diferenca) > 0 ? 'Acréscimo' : '' },
