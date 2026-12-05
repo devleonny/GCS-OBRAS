@@ -208,7 +208,8 @@ async function abrirCaixaNotificacoes() {
             return trazerJanelaParaFrente(aberta)
         }
 
-        const botoes = [{ texto: 'Desativar neste aparelho', img: 'cancel', funcao: 'desativarNotificacoes()' }]
+        // Sem "Desativar neste aparelho" (05/12/2026, a pedido): a caixa só oferece ativar, nunca desligar.
+        const botoes = []
         if (pode('sistema.enviar_notificacao'))
             botoes.push({ texto: 'Enviar aviso', img: 'baixar', funcao: 'formularioEnviarNotificacao()' })
         if (caixaNotificacoes.naoLidas)
