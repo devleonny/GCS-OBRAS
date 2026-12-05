@@ -77,6 +77,7 @@ async function telaFluxoCaixa() {
     if (!estadoCx.de) estadoCx.de = `${somarMesesCx(hoje.slice(0, 7), -5)}-01`
     if (!estadoCx.ate) estadoCx.ate = fimDoMesCx(somarMesesCx(hoje.slice(0, 7), 2))
     estadoCx.empresas = (op.empresas || []).filter(e => e.tipo !== 'SOCIO').map(e => e.app).sort()
+    estadoCx.dfcAmpliada = false
     tela.innerHTML = `
         <div class="fis-pagina cx-pagina">
             <header class="cx-topo">
@@ -215,8 +216,7 @@ function desenharFluxoCaixa() {
         ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="conferirSaldosCx()">Conferir saldos</button>' : ''}
         ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="planejamentoCx()">Planejamento e trava</button>' : ''}
         ${pode('financeiro.lote_salarios') ? '<button type="button" class="fis-mini" onclick="telaLotesSalarios()">Lote de salários</button>' : ''}
-        <button type="button" class="fis-mini" onclick="almanaqueCx()" title="As referências que a Leitura do sistema usa para comparar os números">Almanaque</button>
-        ${botaoTelaCheiaCx()}`
+        <button type="button" class="fis-mini" onclick="almanaqueCx()" title="As referências que a Leitura do sistema usa para comparar os números">Almanaque</button>`
 
     const r = resumoPeriodoCx(d)
     const { de, ate } = d.periodo
@@ -401,37 +401,34 @@ function desenharFluxoCaixa() {
     } else estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze)]
 }
 
-// ---------------- Tela cheia (05/12/2026, a pedido): o fluxo cobre a janela (menus escondidos) e pede o modo tela
-// cheia do navegador; sem permissão, só cobre a janela. Esc ou o mesmo botão voltam. Popups (z-index 10001+) ficam por cima.
-function botaoTelaCheiaCx() {
-    const cheia = !!document.querySelector('.cx-pagina.cx-cheia')
-    const icone = cheia
-        ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'
-        : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
-    return `<button type="button" class="fis-mini cx-botao-cheia" data-cx-cheia onclick="alternarTelaCheiaCx()" title="${cheia ? 'Sair da tela cheia (Esc)' : 'Abrir o Fluxo de Caixa em tela cheia'}">
+// ---------------- Tabela do fluxo ampliada (05/12/2026, a pedido): só o bloco da demonstração cobre a janela, com
+// fundo escurecido, para ler os números em tela pequena. Esc, o botão ou clicar fora voltam. Popups ficam por cima.
+function botaoAmpliarDfcCx() {
+    const amp = !!estadoCx.dfcAmpliada
+    const icone = amp ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
+    return `<button type="button" class="fis-mini cx-botao-ampliar" onclick="ampliarDfcCx()" title="${amp ? 'Voltar ao tamanho normal (Esc)' : 'Ampliar a tabela para a tela toda'}">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg>
-        ${cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>`
+        ${amp ? 'Reduzir' : 'Ampliar'}</button>`
 }
 
-async function alternarTelaCheiaCx(forcar) {
-    const pag = document.querySelector('.cx-pagina')
-    if (!pag) return
-    const cheia = typeof forcar === 'boolean' ? forcar : !pag.classList.contains('cx-cheia')
-    pag.classList.toggle('cx-cheia', cheia)
-    const botao = document.querySelector('[data-cx-cheia]')
-    if (botao) botao.outerHTML = botaoTelaCheiaCx()
-    if (cheia && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen?.() } catch { } }
-    if (!cheia && document.fullscreenElement) document.exitFullscreen?.().catch(() => { })
-    setTimeout(() => estadoCx.graficos.forEach(g => g?.resize?.()), 250)
+function ampliarDfcCx(forcar) {
+    estadoCx.dfcAmpliada = typeof forcar === 'boolean' ? forcar : !estadoCx.dfcAmpliada
+    const bloco = document.querySelector('.cx-dfc')
+    if (!bloco) return
+    bloco.classList.toggle('cx-dfc-ampliada', estadoCx.dfcAmpliada)
+    const botao = bloco.querySelector('.cx-botao-ampliar')
+    if (botao) botao.outerHTML = botaoAmpliarDfcCx()
 }
 
-// Saiu pelo navegador (Esc nativo): o fluxo volta ao normal. Sem a Fullscreen API: Esc também volta.
 if (typeof document !== 'undefined') {
-    document.addEventListener('fullscreenchange', () => {
-        if (!document.fullscreenElement && document.querySelector('.cx-pagina.cx-cheia')) alternarTelaCheiaCx(false)
-    })
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !document.fullscreenElement && document.querySelector('.cx-pagina.cx-cheia') && !document.querySelector('.popup, .overlay')) alternarTelaCheiaCx(false)
+        if (e.key === 'Escape' && estadoCx.dfcAmpliada && document.querySelector('.cx-dfc-ampliada') && !document.querySelector('.popup')) ampliarDfcCx(false)
+    })
+    // Clique no fundo escurecido (fora do bloco) fecha.
+    document.addEventListener('mousedown', e => {
+        if (!estadoCx.dfcAmpliada) return
+        const bloco = document.querySelector('.cx-dfc-ampliada')
+        if (bloco && !bloco.contains(e.target) && !e.target.closest('.popup, .overlay')) ampliarDfcCx(false)
     })
 }
 
@@ -1378,7 +1375,7 @@ function blocoDfcCx(d) {
     const aConciliar = meses.filter(m => tempo(m) !== 'futuro').reduce((a, m) => a + Math.abs(md.conciliar.E[m] || 0) + Math.abs(md.conciliar.S[m] || 0), 0)
     const movimento = meses.filter(m => tempo(m) !== 'futuro').reduce((a, m) => a + md.folhas.filter(f => f.dfc !== 'ENTRE').reduce((s, f) => s + Math.abs(f.val[m] || 0), 0), 0) + aConciliar
     return `
-        <section class="cx-bloco cx-dfc">
+        <section class="cx-bloco cx-dfc${estadoCx.dfcAmpliada && document.querySelector('[data-cx-corpo]') ? ' cx-dfc-ampliada' : ''}">
             <div class="cx-bloco-topo cx-dfc-topo">
                 <div>
                     <h3>Demonstração do fluxo de caixa</h3>
@@ -1391,6 +1388,7 @@ function blocoDfcCx(d) {
                     </div>
                     <button type="button" class="fis-mini" onclick="abrirTudoDfcCx()">${estadoCx.dfcAbertos.size ? 'Fechar tudo' : 'Abrir tudo'}</button>
                     <button type="button" class="fis-mini" onclick="baixarDfcCx()" title="Baixa a tabela como está na tela (abre no Excel)">Baixar planilha</button>
+                    ${botaoAmpliarDfcCx()}
                 </div>
             </div>
             <div class="fis-tabela-rolagem cx-dfc-rolagem">

@@ -521,7 +521,9 @@ li.cx-leitura-ok { color: var(--cx-tinta-2); }
 .cx-bandeja .cx-leitura-nivel { justify-self: start; }
 @media (max-width: 900px) { .cx-bandeja { width: 100%; max-height: 70vh; } .cx-lateral { position: static; } }
 
-/* Tela cheia (05/12/2026): o fluxo cobre a janela; popups (z-index 10001+) continuam por cima. */
-.cx-botao-cheia { display: inline-flex; align-items: center; gap: 5px; }
-.cx-pagina.cx-cheia { position: fixed; inset: 0; z-index: 9000; overflow-y: auto; min-height: 0; height: 100vh; padding: 14px 20px 40px; }
-.cx-pagina.cx-cheia .cx-bandeja { max-height: calc(100vh - 40px); }
+/* Tabela do fluxo ampliada (05/12/2026): o bloco cobre a janela com o fundo escurecido; popups (10001+) por cima. */
+.cx-botao-ampliar { display: inline-flex; align-items: center; gap: 5px; }
+.cx-dfc.cx-dfc-ampliada { position: fixed; inset: 12px; z-index: 9000; display: flex; flex-direction: column; margin: 0;
+    box-shadow: 0 0 0 100vmax rgba(15, 25, 20, .55), 0 10px 40px rgba(0, 0, 0, .35); }
+.cx-dfc.cx-dfc-ampliada .cx-dfc-rolagem { flex: 1 1 auto; max-height: none; min-height: 0; }
+.cx-dfc.cx-dfc-ampliada .cx-dfc-tabela { font-size: 13.5px; }
