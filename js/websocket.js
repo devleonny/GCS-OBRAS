@@ -480,6 +480,12 @@ async function comunicacao() {
                 return
             }
 
+            // Árvore de Natal (js/natal_arvore.js): presente novo, brinde aberto, sorteio feito/cancelado.
+            if (tipo === 'natal') {
+                if (typeof avisoArvoreNatal === 'function') avisoArvoreNatal()
+                return
+            }
+
             // Prioridade de um fluxo mudou (js/prioridades.js): selos e ordem das listas.
             if (tipo === 'prioridade') {
                 if (typeof receberPrioridade === 'function') receberPrioridade()

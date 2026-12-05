@@ -511,3 +511,105 @@
     .arvore-natal.festa :is(.arvore-natal-svg, .presente-natal, .arvore-estrela) { animation: none; }
     .chatgcs-balao.gece-na-arvore { transition: none; }
 }
+
+/* Natal 2026 (js/natal_arvore.js): varal do amigo secreto, bilhete dobrado, caixas de brinde e painel do organizador. */
+.varal-natal { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; }
+.varal-natal > small { font-size: 11px; opacity: .8; letter-spacing: .3px; }
+/* Cada fileira de etiquetas pendurada num fio (linha clara a cada 24 px, a altura de uma fileira). */
+.varal-etiquetas {
+    width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; padding: 0 4px;
+    background: repeating-linear-gradient(to bottom, transparent 0 3px, #ffffff55 3px 4px, transparent 4px 24px);
+}
+.varal-etiqueta {
+    position: relative; height: 20px; box-sizing: border-box; padding: 4px 7px 0; margin-top: 4px;
+    background: #fdf3dc; color: #7a1f1f; border-radius: 2px 2px 4px 4px; font: 600 10.5px/14px Poppins, sans-serif;
+    transform: rotate(var(--r, 0deg)); transform-origin: top center; box-shadow: 0 2px 4px #0005; white-space: nowrap;
+}
+.varal-etiqueta::before {   /* pregador */
+    content: ''; position: absolute; top: -5px; left: calc(50% - 2px); width: 4px; height: 8px; border-radius: 1px; background: #b5824a;
+}
+.varal-etiqueta.minha { background: #ffd23f; color: #5a3300; }
+
+.arvore-natal-cena { position: relative; width: 100%; display: flex; justify-content: center; }
+
+/* Bilhete: papel em duas metades; dobrado, a de cima fica virada sobre a de baixo (só aparece o verso com o lacre).
+   Abrir: vai para o meio, cresce e desdobra; fechar: dobra e volta para o canto. */
+.bilhete-natal {
+    position: absolute; left: 4%; top: 9%; width: 88px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer;
+    z-index: 2; perspective: 500px; transform-origin: center;
+    transition: left .5s .65s, top .5s .65s, transform .5s .65s;
+}
+.bilhete-natal.aberto { left: 50%; top: 32%; transform: translate(-50%, -50%) scale(2.4); transition-delay: 0s; cursor: default; }
+.bilhete-folha {
+    position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d;
+    transform-origin: 50% 0; animation: bilhete-balanca 3.2s ease-in-out infinite;
+}
+.bilhete-natal.aberto .bilhete-folha { animation: none; }
+@keyframes bilhete-balanca { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.bilhete-baixo, .bilhete-frente, .bilhete-verso {
+    position: absolute; left: 0; right: 0; height: 50%; display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; background: #fffaf0; color: #7a1f1f; font-family: Poppins, sans-serif;
+}
+.bilhete-baixo { bottom: 0; border-radius: 0 0 3px 3px; box-shadow: 0 3px 6px #0006; padding: 0 4px; background: linear-gradient(#ebe1c9, #fffaf0 30%); }
+.bilhete-nome { font-size: 8px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.bilhete-cima { position: absolute; left: 0; right: 0; top: 0; height: 50%; transform-style: preserve-3d; transform-origin: 50% 100%;
+    transform: rotateX(-180deg); transition: transform .65s ease-in-out; }
+.bilhete-natal.aberto .bilhete-cima { transform: rotateX(0); transition-delay: .5s; }
+.bilhete-frente, .bilhete-verso { top: 0; height: 100%; backface-visibility: hidden; }
+.bilhete-frente { border-radius: 3px 3px 0 0; font-size: 5.5px; letter-spacing: .4px; text-transform: uppercase; color: #9a5a5a; align-items: flex-end; padding-bottom: 3px; }
+.bilhete-verso { transform: rotateX(180deg) translateZ(1px); background: #f3e6c8; border-radius: 0 0 3px 3px; box-shadow: 0 3px 6px #0006; }
+.bilhete-verso i { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff6b6b, #b3121f); box-shadow: 0 1px 2px #0006; }
+.bilhete-natal:not(.aberto):hover .bilhete-verso { background: #fff3d6; }
+.bilhete-natal:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+
+/* Caixas com brinde: brilham e chamam o clique; abrindo, tremem; ganhou, a tampa voa; perdeu, apagam. */
+.presente-natal.brinde-natal { cursor: pointer; animation: brinde-brilha 1.6s ease-in-out infinite; }
+@keyframes brinde-brilha { 0%, 100% { filter: drop-shadow(0 0 2px #ffd23f88); } 50% { filter: drop-shadow(0 0 7px #ffd23f) brightness(1.12); } }
+.presente-natal.brinde-natal.abrindo { animation: brinde-treme .28s linear infinite; filter: drop-shadow(0 0 8px #ffd23f) brightness(1.2); }
+@keyframes brinde-treme { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg) translateY(-1px); } 75% { transform: rotate(7deg) translateY(-1px); } }
+.presente-natal .presente-tampa { transition: transform .6s cubic-bezier(.2, 1.4, .4, 1), opacity .6s; transform-box: fill-box; transform-origin: center; }
+.presente-natal.estourou { animation: none; filter: drop-shadow(0 0 10px #ffe680); }
+.presente-natal.estourou .presente-tampa { transform: translate(-10px, -30px) rotate(-40deg); opacity: 0; }
+.presente-natal.perdeu { animation: none; filter: grayscale(.8) brightness(.7); }
+.presente-natal.brinde-aberto { cursor: default; }
+.confete-natal { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.confete-natal > i {
+    position: absolute; left: -3px; top: -3px; width: 6px; height: 9px; border-radius: 1px; background: var(--c);
+    animation: confete-natal 1.5s cubic-bezier(.15, .7, .4, 1) forwards;
+}
+@keyframes confete-natal {
+    0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+    55% { transform: translate(var(--dx), var(--dy)) rotate(var(--g)); opacity: 1; }
+    100% { transform: translate(var(--dx), calc(var(--dy) + 70px)) rotate(calc(var(--g) * 2)); opacity: 0; }
+}
+.arvore-natal-rodape a { color: #ffd23f; }
+.arvore-natal-rodape button.arvore-natal-organizar { background: #ffffff26; font-weight: 500; }
+.arvore-natal-rodape button.arvore-natal-organizar:hover { background: #ffffff40; }
+@media (prefers-reduced-motion: reduce) {
+    .bilhete-folha, .presente-natal.brinde-natal { animation: none; }
+    .bilhete-natal, .bilhete-cima { transition-duration: .01s; }
+}
+
+/* Popups do Natal: brinde ganho, lista de brindes e painel do organizador. */
+.brinde-natal-ganhou { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 40px 22px; text-align: center; }
+.brinde-natal-ganhou span { font-size: 44px; line-height: 1; }
+.brinde-natal-ganhou b { font-size: 20px; color: #b3121f; max-width: 320px; }
+.natal-lista-brindes { display: flex; flex-direction: column; min-width: 300px; max-height: 60vh; overflow: auto; padding: 8px 12px; }
+.natal-lista-brindes > div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 4px; border-bottom: 1px solid #0001; }
+.natal-lista-brindes > div small { color: #777; white-space: nowrap; }
+.natal-lista-brindes > div.aberto small { color: #2a9d55; font-weight: 600; }
+.natal-organizar { display: flex; gap: 16px; padding: 12px; flex-wrap: wrap; max-width: 760px; }
+.natal-organizar section { flex: 1 1 320px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.natal-organizar h3 { margin: 0; font-size: 15px; }
+.natal-organizar p { margin: 0; font-size: 12.5px; color: #555; }
+.natal-org-filtro, .natal-org-brindes { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font: 13px Poppins, sans-serif; }
+.natal-org-brindes { resize: vertical; min-height: 180px; }
+.natal-org-lista { height: 240px; overflow: auto; border: 1px solid #ddd; border-radius: 4px; background: #fff; }
+.natal-org-lista label { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 13px; cursor: pointer; }
+.natal-org-lista label:hover { background: #f3f6fb; }
+.natal-org-lista label small { color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.natal-org-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; }
+.natal-org-qtd { margin-right: auto; font-size: 12px; color: #666; }
+.natal-org-acoes button { padding: 6px 14px; border: 0; border-radius: 999px; background: #2a9d55; color: #fff; font: 600 12.5px Poppins, sans-serif; cursor: pointer; }
+.natal-org-acoes button.neutro { background: #e4e8ef; color: #333; }
+.natal-org-acoes button.perigo { background: #d63a3a; }

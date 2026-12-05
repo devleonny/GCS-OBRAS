@@ -1,14 +1,26 @@
-// Árvore de Natal da tela inicial (gcs: SCRIPTS/natal.js, tabela natal_presentes). Primeira coluna ao lado das pendências,
-// só na época do Natal (epocaNatalGCS, js/festas.js).
-// A árvore começa pelada: cada presente que a equipe põe no pé dela (um por pessoa por dia, cor/laço/tamanho sorteados)
-// acende um fio de luz, pendura uma bola ou, perto do fim, a estrela (ORDEM_ENFEITES_NATAL). Passar o mouse mostra de quem é.
+// Árvore de Natal da tela inicial (gcs: SCRIPTS/natal.js). Primeira coluna ao lado das pendências, só na época do Natal
+// (epocaNatalGCS, js/festas.js). A árvore fica toda enfeitada; no pé dela, um presente por pessoa (cor/laço/tamanho
+// sorteados; vale o último). Natal 2026 (temporário):
+// - Amigo secreto: o organizador (DONO_NATAL no servidor) escolhe quem participa; os nomes ficam num varal no céu. Feito o
+//   sorteio, cada participante vê um bilhete dobrado: clicou, ele abre com o nome tirado e dobra de novo em alguns segundos.
+//   Cancelar o sorteio some com os bilhetes de todos; sortear de novo refaz.
+// - Brindes: o organizador passa a lista e o servidor esconde cada um numa caixa do pé da árvore (sobrando brinde, entram
+//   caixas extras). As caixas com brinde brilham; quem já pôs o presente escolhe uma e abre: quem abrir primeiro leva,
+//   um por pessoa. A caixa treme enquanto o servidor confere se ninguém abriu antes.
 const CORES_PRESENTE_NATAL = {
     vermelho: '#e63946', verde: '#2a9d55', azul: '#3a7bd5', dourado: '#e9b949',
     roxo: '#8e5bd9', rosa: '#ff6fa8', branco: '#f4f4f4', laranja: '#f3842b'
 }
 const TAMANHOS_PRESENTE_NATAL = { P: [22, 17], M: [28, 22], G: [34, 27] }
 const LUZES_ARVORE_NATAL = ['#ff3b3b', '#ffd23f', '#3ddc84', '#4da3ff', '#ff7ae0']
-const estadoArvoreNatal = { hoje: null, presentes: [], colocando: false }
+const SEGUNDOS_BILHETE_NATAL = 6
+const estadoArvoreNatal = {
+    hoje: null, presentes: [], amigo: { participantes: [], sorteado: false, meu: false }, brindes: [], lista_brindes: [],
+    dono: false, usuarios: [],
+    colocando: false, ocupado: false, recarregar: false   // ocupado: bilhete aberto ou caixa abrindo (não redesenha no meio)
+}
+const escNatal = v => escaparAtributo(v)
+const esperaNatal = ms => new Promise(r => setTimeout(r, ms))
 
 const mostrarArvoreNatal = () => typeof epocaNatalGCS === 'function' && epocaNatalGCS() &&
     !!acesso?.usuario && acesso.permissao !== 'cliente'
@@ -33,34 +45,57 @@ function colunaArvoreNatal() {
 
 async function carregarArvoreNatal() {
     if (!document.querySelector('.arvore-natal')) return
+    if (estadoArvoreNatal.ocupado) return void (estadoArvoreNatal.recarregar = true)
     try {
         Object.assign(estadoArvoreNatal, await rotaArvoreNatal('presentes'))
     } catch { }
+    if (estadoArvoreNatal.ocupado) return void (estadoArvoreNatal.recarregar = true)
     desenharArvoreNatal()
 }
 
-// novo: o presente acabou de entrar e o enfeite que ele ligou aparece com animação.
-function desenharArvoreNatal(novo = false) {
-    const caixa = document.querySelector('.arvore-natal')
-    if (!caixa) return
-    const { hoje, presentes } = estadoArvoreNatal
-    const meuHoje = presentes.some(p => p.meu && p.dia === hoje)
-    const d = hoje ? new Date(hoje + 'T12:00') : new Date()
-    const aberto = d.getMonth() === 11 && d.getDate() <= 25
-    caixa.innerHTML = svgArvoreNatal(presentes, novo ? presentes.length : 0) + `
-        <div class="arvore-natal-rodape">
-            <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}</span>
-            <small>${textoProximoEnfeiteNatal(presentes.length)}</small>
-            ${aberto ? `<button type="button" onclick="colocarPresenteNatal()"${meuHoje ? ' disabled' : ''}>${meuHoje ? 'Seu presente de hoje já está na árvore ✓' : 'Colocar meu presente'}</button>` : ''}
-        </div>`
-    ajustarAlturaArvoreNatal()
+// Aviso do servidor pelo websocket ({ tipo: 'natal' }, js/websocket.js): alguém pôs presente, abriu brinde ou o
+// organizador mexeu no sorteio. Espalhado em até 1 s para as telas não chegarem todas juntas.
+let timerAvisoNatal = null
+function avisoArvoreNatal() {
+    if (!document.querySelector('.arvore-natal')) return
+    clearTimeout(timerAvisoNatal)
+    timerAvisoNatal = setTimeout(carregarArvoreNatal, 200 + Math.random() * 800)
 }
 
-function textoProximoEnfeiteNatal(qtd) {
-    const proximo = PRESENTES_ENFEITES_NATAL.find(p => p > qtd)
-    if (!proximo) return 'Árvore completa! 🎄'
-    const falta = proximo - qtd
-    return `${falta === 1 ? 'Falta 1 presente' : `Faltam ${falta} presentes`} para o próximo enfeite`
+function liberarArvoreNatal() {
+    estadoArvoreNatal.ocupado = false
+    if (!estadoArvoreNatal.recarregar) return
+    estadoArvoreNatal.recarregar = false
+    carregarArvoreNatal()
+}
+
+function desenharArvoreNatal() {
+    const caixa = document.querySelector('.arvore-natal')
+    if (!caixa) return
+    const { hoje, presentes, amigo, brindes, dono } = estadoArvoreNatal
+    const meuPresente = presentes.some(p => p.meu)
+    const d = hoje ? new Date(hoje + 'T12:00') : new Date()
+    const aberto = d.getMonth() === 11 && d.getDate() <= 25
+    const meuBrinde = brindes.find(b => b.meu)
+    const abertos = brindes.filter(b => b.ganhador).length
+    const avisos = []
+    if (amigo.sorteado && amigo.meu) avisos.push('Clique no bilhete para ver quem você tirou no amigo secreto')
+    else if (!amigo.sorteado && amigo.participantes.includes(acesso?.usuario)) avisos.push('Amigo secreto: aguardando o sorteio')
+    if (brindes.length) avisos.push(meuBrinde ? `Seu brinde: <b>${escNatal(meuBrinde.nome)}</b> 🎉`
+        : abertos === brindes.length ? 'Todos os brindes já foram abertos'
+            : !meuPresente ? 'Coloque o seu presente para concorrer aos brindes'
+                : 'Escolha uma caixa brilhando e abra o seu brinde!')
+
+    caixa.innerHTML = varalAmigoNatal(amigo) + `
+        <div class="arvore-natal-cena">${svgArvoreNatal(caixasArvoreNatal())}${bilheteNatal(amigo)}</div>
+        <div class="arvore-natal-rodape">
+            <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}${brindes.length
+            ? ` · <a href="#" onclick="verBrindesNatal(); return false">brindes: ${abertos} de ${brindes.length} abertos</a>` : ''}</span>
+            ${avisos.map(a => `<small>${a}</small>`).join('')}
+            ${aberto ? `<button type="button" onclick="colocarPresenteNatal()"${meuPresente ? ' disabled' : ''}>${meuPresente ? 'Seu presente já está na árvore ✓' : 'Colocar meu presente'}</button>` : ''}
+            ${dono ? '<button type="button" class="arvore-natal-organizar" onclick="organizarNatal()">⚙ Amigo secreto e brindes</button>' : ''}
+        </div>`
+    ajustarAlturaArvoreNatal()
 }
 
 // A árvore cabe na tela (sem rolagem): o desenho encolhe até o espaço que sobra abaixo do topo dela.
@@ -75,25 +110,47 @@ function ajustarAlturaArvoreNatal() {
 }
 window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
 
-// Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y).
-function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '' } = {}) {
-    const [w, h] = TAMANHOS_PRESENTE_NATAL[tamanho] || TAMANHOS_PRESENTE_NATAL.M
-    const c = CORES_PRESENTE_NATAL[cor] || CORES_PRESENTE_NATAL.vermelho, l = CORES_PRESENTE_NATAL[laco] || CORES_PRESENTE_NATAL.dourado
-    const x0 = x - w / 2, y0 = y - h, tampa = Math.max(5, h * .24), fita = Math.max(3, w * .14)
-    return `<g class="presente-natal"${meu ? ' data-meu="S"' : ''}>${titulo ? `<title>${escaparAtributo(titulo)}</title>` : ''}
-        <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="${c}" stroke="#0003"/>
-        <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="url(#presente-sombra)"/>
-        <rect x="${x0 - 1.5}" y="${y0}" width="${w + 3}" height="${tampa}" rx="1.5" fill="${c}" stroke="#0003"/>
-        <rect x="${x - fita / 2}" y="${y0}" width="${fita}" height="${h}" fill="${l}"/>
-        <path d="M${x} ${y0} c-${w * .32} -${h * .42} -${w * .42} ${h * .02} 0 0 M${x} ${y0} c${w * .32} -${h * .42} ${w * .42} ${h * .02} 0 0" fill="${l}" stroke="${l}" stroke-width="2.2" stroke-linejoin="round"/>
-        <circle cx="${x}" cy="${y0}" r="${fita * .55}" fill="${l}" stroke="#0002"/>
-    </g>`
+// Varal no céu com os nomes de quem está no amigo secreto (o seu em destaque).
+function varalAmigoNatal({ participantes }) {
+    if (!participantes.length) return ''
+    const etiquetas = participantes.map((u, i) => `<span class="varal-etiqueta${u === acesso?.usuario ? ' minha' : ''}" style="--r:${((i * 37) % 9) - 4}deg">${escNatal(u)}</span>`).join('')
+    return `<div class="varal-natal"><small>🎅 Amigo secreto</small><div class="varal-etiquetas">${etiquetas}</div></div>`
 }
 
-// Lugares no pé da árvore: fileiras de trás para a frente, cada uma do meio para as pontas.
+// Bilhete dobrado do amigo secreto: só para quem está no sorteio. O nome só entra na hora de abrir (abrirBilheteNatal).
+function bilheteNatal({ sorteado, meu }) {
+    if (!sorteado || !meu) return ''
+    return `<button type="button" class="bilhete-natal" onclick="abrirBilheteNatal(this)" title="Seu amigo secreto" aria-label="Abrir o bilhete do amigo secreto">
+        <span class="bilhete-folha">
+            <span class="bilhete-baixo"><b class="bilhete-nome"></b></span>
+            <span class="bilhete-cima"><span class="bilhete-frente">Você tirou</span><span class="bilhete-verso"><i></i></span></span>
+        </span>
+    </button>`
+}
+
+async function abrirBilheteNatal(botao) {
+    if (botao.classList.contains('aberto') || estadoArvoreNatal.ocupado) return
+    estadoArvoreNatal.ocupado = true
+    try {
+        const { nome } = await rotaArvoreNatal('bilhete')
+        botao.querySelector('.bilhete-nome').textContent = nome
+        botao.classList.add('aberto')
+        await esperaNatal(SEGUNDOS_BILHETE_NATAL * 1000 + 1200)   // + o tempo de ir para o meio e desdobrar
+        botao.classList.remove('aberto')
+        await esperaNatal(1300)
+        botao.querySelector('.bilhete-nome').textContent = ''
+    } catch (e) {
+        popup({ mensagem: e.message || 'Não foi possível abrir o bilhete.' })
+        estadoArvoreNatal.recarregar = true
+    } finally {
+        liberarArvoreNatal()
+    }
+}
+
+// Lugares no pé da árvore: fileiras de trás para a frente, cada uma do meio para as pontas (até 6 fileiras).
 function lugaresPresentesNatal(n) {
     const lugares = []
-    for (let fila = 0; lugares.length < n && fila < 4; fila++) {
+    for (let fila = 0; lugares.length < n && fila < 6; fila++) {
         const qtd = 5 + fila, y = 292 + fila * 17, largura = 150 + fila * 22
         const fila_ = Array.from({ length: qtd }, (_, i) => ({ x: 130 - largura / 2 + (largura / (qtd - 1)) * i + (fila % 2 ? 6 : -6), y }))
             .sort((a, b) => Math.abs(a.x - 130) - Math.abs(b.x - 130))
@@ -102,20 +159,50 @@ function lugaresPresentesNatal(n) {
     return lugares.slice(0, n)
 }
 
-// Ordem dos enfeites: fios de luz, bolas, festões dourados, neve nos galhos e a estrela por último.
+// Caixas do pé da árvore: os presentes da equipe (com o brinde escondido, se houver) e as caixas extras de brinde.
+// As fechadas com brinde vêm primeiro (lugares do meio), para nunca caírem no "+N".
+function caixasArvoreNatal() {
+    const { presentes, brindes } = estadoArvoreNatal
+    const porCaixa = new Map(brindes.map(b => [b.caixa, b]))
+    const cores = Object.keys(CORES_PRESENTE_NATAL)
+    const lista = presentes.map(p => ({ ...p, brinde: porCaixa.get('u:' + p.usuario) }))
+    brindes.filter(b => b.caixa.startsWith('x:')).forEach(b => {
+        const n = Number(b.caixa.slice(2)) || 0
+        lista.push({ extra: true, cor: cores[(n * 3) % 8], laco: cores[(n * 3 + 1 + n % 6) % 8], tamanho: 'PMG'[n % 3], brinde: b })
+    })
+    const fechada = c => c.brinde && !c.brinde.ganhador ? 1 : 0
+    return lista.sort((a, b) => fechada(b) - fechada(a))
+}
+
+// Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y). Com brinde: fechado brilha e abre no clique;
+// aberto fica com a tampa levantada e luz saindo de dentro.
+function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '', brinde = null, aberto = false } = {}) {
+    const [w, h] = TAMANHOS_PRESENTE_NATAL[tamanho] || TAMANHOS_PRESENTE_NATAL.M
+    const c = CORES_PRESENTE_NATAL[cor] || CORES_PRESENTE_NATAL.vermelho, l = CORES_PRESENTE_NATAL[laco] || CORES_PRESENTE_NATAL.dourado
+    const x0 = x - w / 2, y0 = y - h, tampa = Math.max(5, h * .24), fita = Math.max(3, w * .14)
+    const classes = ['presente-natal', brinde && !aberto ? 'brinde-natal' : '', aberto ? 'brinde-aberto' : ''].filter(Boolean).join(' ')
+    const clique = brinde && !aberto ? ` data-brinde="${brinde}" onclick="abrirBrindeNatal(${brinde})"` : ''
+    return `<g class="${classes}"${meu ? ' data-meu="S"' : ''}${clique}>${titulo ? `<title>${escNatal(titulo)}</title>` : ''}
+        ${aberto ? `<ellipse cx="${x}" cy="${y0 + tampa}" rx="${w * .42}" ry="3" fill="#ffe680"/><path d="M${x - w * .3} ${y0 + tampa} L${x - w * .5} ${y0 - h * .6} L${x + w * .5} ${y0 - h * .6} L${x + w * .3} ${y0 + tampa} Z" fill="url(#brinde-luz)"/>` : ''}
+        <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="${c}" stroke="#0003"/>
+        <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="url(#presente-sombra)"/>
+        <rect x="${x - fita / 2}" y="${y0 + tampa - 1}" width="${fita}" height="${h - tampa + 1}" fill="${l}"/>
+        <g${aberto ? ` transform="rotate(-28 ${x0} ${y0 + tampa}) translate(-4 -9)"` : ''}><g class="presente-tampa">
+            <rect x="${x0 - 1.5}" y="${y0}" width="${w + 3}" height="${tampa}" rx="1.5" fill="${c}" stroke="#0003"/>
+            <rect x="${x - fita / 2}" y="${y0}" width="${fita}" height="${tampa}" fill="${l}"/>
+            <path d="M${x} ${y0} c-${w * .32} -${h * .42} -${w * .42} ${h * .02} 0 0 M${x} ${y0} c${w * .32} -${h * .42} ${w * .42} ${h * .02} 0 0" fill="${l}" stroke="${l}" stroke-width="2.2" stroke-linejoin="round"/>
+            <circle cx="${x}" cy="${y0}" r="${fita * .55}" fill="${l}" stroke="#0002"/>
+        </g></g>
+    </g>`
+}
+
+// Ordem dos enfeites (todos acesos): fios de luz, bolas, festões dourados, neve nos galhos e a estrela.
 const ORDEM_ENFEITES_NATAL = ['fio0', 'bola0', 'fio1', 'bola1', 'bola2', 'festao0', 'fio2', 'bola3', 'bola4', 'festao1',
     'fio3', 'bola5', 'festao2', 'bola6', 'bola7', 'neve', 'festao3', 'bola8', 'bola9', 'estrela']
-// Dificuldade (02/12/2026): uns 15 usuários internos por dia útil e 17 dias úteis até a véspera; com metade pondo
-// presente (~6 por dia), a árvore completa perto de 20/12. Total de 80 presentes, os primeiros enfeites saem logo
-// (1, 2, 3, 5, 8...) e os últimos custam mais: PRESENTES_ENFEITES_NATAL[i] = presentes para ligar o enfeite i.
-const PRESENTES_ENFEITES_NATAL = ORDEM_ENFEITES_NATAL.map((_, i, l) => Math.round(1 + 79 * (i / (l.length - 1)) ** 1.6))
-const enfeitesLigadosNatal = qtd => PRESENTES_ENFEITES_NATAL.filter(p => p <= qtd).length
 
-// presentes: os da equipe; novo: número do presente que acabou de entrar (o enfeite dele aparece com animação).
-function svgArvoreNatal(presentes, novo = 0) {
-    const ligados = new Set(ORDEM_ENFEITES_NATAL.slice(0, enfeitesLigadosNatal(presentes.length)))
-    const iNovo = PRESENTES_ENFEITES_NATAL.indexOf(novo)
-    const classeNovo = nome => iNovo >= 0 && ORDEM_ENFEITES_NATAL[iNovo] === nome ? ' enfeite-novo' : ''
+// caixas: presentes da equipe e caixas extras (caixasArvoreNatal).
+function svgArvoreNatal(caixas) {
+    const ligados = new Set(ORDEM_ENFEITES_NATAL)
     const camadas = [[118, 266, 106], [84, 206, 84], [50, 148, 60], [20, 92, 38]]   // [topo, base, meia largura]
     const verde = camadas.map(([t, b, w]) => `
         <path d="M130 ${t} L${130 + w} ${b} Q130 ${b + 16} ${130 - w} ${b} Z" fill="#17603a"/>
@@ -128,7 +215,7 @@ function svgArvoreNatal(presentes, novo = 0) {
         const a = [130 - meia + 3, y - 5], c = [130 + meia - 3, y + 7], m = [130, y + 18]
         const qtd = [8, 7, 5, 3][k]
         if (!ligados.has('fio' + k)) { n += qtd; return }
-        luzes += `<g class="enfeite-natal${classeNovo('fio' + k)}"><path d="M${a} Q${m} ${c}" fill="none" stroke="#f5d76e" stroke-opacity=".55" stroke-width="1.4"/>`
+        luzes += `<g class="enfeite-natal"><path d="M${a} Q${m} ${c}" fill="none" stroke="#f5d76e" stroke-opacity=".55" stroke-width="1.4"/>`
         for (let i = 0; i < qtd; i++) {
             const s = (i + .5) / qtd, u = 1 - s
             const x = (u * u * a[0] + 2 * u * s * m[0] + s * s * c[0]).toFixed(1), yy = (u * u * a[1] + 2 * u * s * m[1] + s * s * c[1] + 3).toFixed(1)
@@ -144,20 +231,20 @@ function svgArvoreNatal(presentes, novo = 0) {
         if (!ligados.has('festao' + k)) return ''
         const f = .34, y = t + (b - t) * f, meia = w * f
         const a = [130 - meia + 2, y + 4], c = [130 + meia - 2, y - 3], m = [130, y + 14]
-        return `<g class="enfeite-natal${classeNovo('festao' + k)}"><path d="M${a} Q${m} ${c}" fill="none" stroke="#e9c46a" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1.2 2.4"/>
+        return `<g class="enfeite-natal"><path d="M${a} Q${m} ${c}" fill="none" stroke="#e9c46a" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="1.2 2.4"/>
             <path d="M${a} Q${m} ${c}" fill="none" stroke="#fff3c4" stroke-width="1" stroke-linecap="round" opacity=".7"/></g>`
     }).join('')
-    const neve = ligados.has('neve') ? `<g class="enfeite-natal${classeNovo('neve')}">${camadas.map(([, b, w]) =>
+    const neve = ligados.has('neve') ? `<g class="enfeite-natal">${camadas.map(([, b, w]) =>
         `<path d="M${130 - w + 4} ${b - 1} Q130 ${b + 14} ${130 + w - 4} ${b - 1}" fill="none" stroke="#f4f8ff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>`).join('')}</g>` : ''
     // Bolas penduradas perto da beirada de baixo de cada camada (curva Q da camada), com ganchinho dourado.
     const beirada = ([, b, w], t) => [130 + w * .92 - 2 * w * .92 * t, b + 2 * t * (1 - t) * 16 - 14]
     const pontos = camadas.flatMap((c, k) => [[.12, .38, .62, .88], [.15, .5, .85], [.22, .78], [.5]][k].map(t => beirada(c, t)))
-    const ordemBolas = [0, 3, 5, 6, 1, 7, 8, 9, 2, 4]   // espalhadas pela árvore desde as primeiras
+    const ordemBolas = [0, 3, 5, 6, 1, 7, 8, 9, 2, 4]   // espalhadas pela árvore
     const CORES_BOLA = ['#e63946', '#e9b949', '#3a7bd5', '#8e5bd9', '#2a9d55']
     const bolas = ordemBolas.map((p, i) => {
         if (!ligados.has('bola' + i)) return ''
         const [x, y] = pontos[p], c = CORES_BOLA[i % CORES_BOLA.length]
-        return `<g class="enfeite-natal${classeNovo('bola' + i)}"><line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 3}" stroke="#d8c27a" stroke-width="1"/>
+        return `<g class="enfeite-natal"><line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 3}" stroke="#d8c27a" stroke-width="1"/>
             <rect x="${x - 2}" y="${y + 2}" width="4" height="3" rx=".8" fill="#d4af37"/>
             <circle cx="${x}" cy="${y + 10}" r="6.5" fill="${c}"/><circle cx="${x}" cy="${y + 10}" r="6.5" fill="url(#bola-luz)"/></g>`
     }).join('')
@@ -165,24 +252,30 @@ function svgArvoreNatal(presentes, novo = 0) {
         const r = i % 2 ? 6 : 14, ang = -Math.PI / 2 + i * Math.PI / 5
         return `${(130 + r * Math.cos(ang)).toFixed(1)},${(18 + r * Math.sin(ang)).toFixed(1)}`
     }).join(' ')
-    const estrela = ligados.has('estrela') ? `<g class="enfeite-natal${classeNovo('estrela')}">
+    const estrela = ligados.has('estrela') ? `<g class="enfeite-natal">
         <circle class="arvore-estrela-brilho" cx="130" cy="18" r="24" fill="url(#arvore-estrela-brilho)"/>
         <polygon class="arvore-estrela" points="${pontas}" fill="#ffd23f" stroke="#e0a800" stroke-width="1.2" stroke-linejoin="round"/></g>` : ''
     const gradientes = LUZES_ARVORE_NATAL.map((c, i) => `<radialGradient id="arvore-luz-${i}"><stop offset="0" stop-color="${c}" stop-opacity=".9"/>
         <stop offset=".45" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')
 
-    const lugares = lugaresPresentesNatal(presentes.length)
-    const pilha = presentes.slice(0, lugares.length).map((p, i) => ({ p, ...lugares[i] }))
+    const lugares = lugaresPresentesNatal(caixas.length)
+    const pilha = caixas.slice(0, lugares.length).map((p, i) => ({ p, ...lugares[i] }))
         .sort((a, b) => a.y - b.y)   // de trás para a frente
-        .map(({ p, x, y }) => svgPresenteNatal(p, x, y, { meu: p.meu, titulo: `Presente de ${p.usuario} · ${p.dia.slice(8, 10)}/12` }))
+        .map(({ p, x, y }) => {
+            const b = p.brinde
+            const dono = p.extra ? 'Caixa extra' : `Presente de ${p.usuario}`
+            const titulo = !b ? dono : b.ganhador ? `${dono} · ${b.ganhador} abriu: ${b.nome}` : `${dono} · tem um brinde aqui dentro!`
+            return svgPresenteNatal(p, x, y, { meu: p.meu, titulo, brinde: b && !b.ganhador ? b.id : null, aberto: !!b?.ganhador })
+        })
         .join('')
-    const sobra = presentes.length - lugares.length
+    const sobra = caixas.length - lugares.length
     // Altura só até a última fileira de presentes: sem espaço vazio embaixo.
     const fundo = Math.max(300, ...lugares.map(l => l.y + 6))
 
-    return `<svg class="arvore-natal-svg" viewBox="0 0 260 ${fundo}" role="img" aria-label="Árvore de Natal com ${presentes.length} presentes">
+    return `<svg class="arvore-natal-svg" viewBox="0 0 260 ${fundo}" role="img" aria-label="Árvore de Natal com ${caixas.length} presentes">
         <defs>${gradientes}<linearGradient id="presente-sombra" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/>
             <stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+            <linearGradient id="brinde-luz" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#ffe680" stop-opacity=".75"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></linearGradient>
             <radialGradient id="bola-luz" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
             <radialGradient id="arvore-estrela-brilho"><stop offset="0" stop-color="#ffe680" stop-opacity=".8"/><stop offset="1" stop-color="#ffe680" stop-opacity="0"/></radialGradient></defs>
         <ellipse cx="130" cy="${fundo - 14}" rx="125" ry="20" fill="#fff" opacity=".07"/>
@@ -193,7 +286,7 @@ function svgArvoreNatal(presentes, novo = 0) {
     </svg>`
 }
 
-// Um clique e o presente vai para o pé da árvore: cor, laço e tamanho sorteados. Um por pessoa por dia (servidor).
+// Um clique e o presente vai para o pé da árvore: cor, laço e tamanho sorteados. Um por pessoa (servidor).
 async function colocarPresenteNatal() {
     if (estadoArvoreNatal.colocando) return
     estadoArvoreNatal.colocando = true
@@ -202,13 +295,161 @@ async function colocarPresenteNatal() {
     const cor = sorteia(cores)
     try {
         await rotaArvoreNatal('presente', { cor, laco: sorteia(cores.filter(c => c !== cor)), tamanho: sorteia(['P', 'M', 'G']) })
-        Object.assign(estadoArvoreNatal, await rotaArvoreNatal('presentes'))
-        desenharArvoreNatal(true)
+        await carregarArvoreNatal()
         if (typeof hoHoHoGece === 'function') hoHoHoGece()
     } catch (e) {
         popup({ mensagem: e.message || 'Não foi possível colocar o presente.' })
     } finally {
         estadoArvoreNatal.colocando = false
+    }
+}
+
+// Abrir a caixa de um brinde: a caixa treme enquanto o servidor confere (no mínimo ~1,8 s); ganhou, a tampa voa e
+// sai confete; alguém abriu antes, a caixa apaga.
+async function abrirBrindeNatal(id) {
+    const e = estadoArvoreNatal
+    if (e.ocupado) return
+    const b = e.brindes.find(x => x.id === id)
+    if (!b || b.ganhador) return
+    const meu = e.brindes.find(x => x.meu)
+    if (meu) return popup({ mensagem: `Você já abriu o seu brinde: <b>${escNatal(meu.nome)}</b>.` })
+    if (!e.presentes.some(p => p.meu)) return popup({ mensagem: 'Para abrir um brinde, coloque antes o seu presente na árvore.' })
+    const ok = await confirmarPopup({
+        titulo: '🎁 Abrir presente', textoConfirmar: 'Abrir',
+        mensagem: 'Abrir esta caixa?<br><small>Cada pessoa abre um brinde só, e quem abrir primeiro leva.</small>'
+    })
+    if (!ok || e.ocupado) return
+    e.ocupado = true
+    // A árvore pode ter sido redesenhada enquanto a pergunta estava aberta: procura a caixa de novo.
+    const caixa = () => document.querySelector(`.brinde-natal[data-brinde="${id}"]`)
+    caixa()?.classList.add('abrindo')
+    const [r] = await Promise.allSettled([rotaArvoreNatal('brinde', { id }), esperaNatal(1800)])
+    const alvo = caixa()
+    alvo?.classList.remove('abrindo')
+    if (r.status === 'fulfilled') {
+        alvo?.classList.add('estourou')
+        confeteBrindeNatal(alvo)
+        await esperaNatal(900)
+        popup({
+            titulo: '🎁 Seu brinde',
+            elemento: `<div class="brinde-natal-ganhou"><span>🎉</span><small>Você ganhou</small><b>${escNatal(r.value.nome)}</b></div>`
+        })
+        if (typeof hoHoHoGece === 'function') hoHoHoGece()
+    } else {
+        alvo?.classList.add('perdeu')
+        await esperaNatal(500)
+        popup({ mensagem: r.reason?.message || 'Não foi possível abrir o presente.' })
+    }
+    e.recarregar = true
+    liberarArvoreNatal()
+}
+
+function confeteBrindeNatal(alvo) {
+    const caixa = document.querySelector('.arvore-natal')
+    if (!caixa || !alvo || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const r = alvo.getBoundingClientRect(), c = caixa.getBoundingClientRect()
+    const cores = Object.values(CORES_PRESENTE_NATAL)
+    const pedacos = Array.from({ length: 30 }, (_, i) => {
+        const ang = -Math.PI * (.08 + .84 * Math.random()), dist = 35 + Math.random() * 75
+        return `<i style="--dx:${(Math.cos(ang) * dist).toFixed(0)}px;--dy:${(Math.sin(ang) * dist).toFixed(0)}px;--c:${cores[i % cores.length]};--g:${(Math.random() * 720 - 360).toFixed(0)}deg"></i>`
+    }).join('')
+    caixa.insertAdjacentHTML('beforeend', `<div class="confete-natal" aria-hidden="true" style="left:${(r.left + r.width / 2 - c.left).toFixed(0)}px;top:${(r.top - c.top).toFixed(0)}px">${pedacos}</div>`)
+    setTimeout(() => caixa.querySelector('.confete-natal')?.remove(), 1700)
+}
+
+// Lista dos brindes da árvore (sem dizer em que caixa está cada um): os abertos com quem levou.
+function verBrindesNatal() {
+    const lista = estadoArvoreNatal.lista_brindes || []
+    if (!lista.length) return popup({ mensagem: 'Nenhum brinde na árvore agora.' })
+    popup({
+        titulo: '🎁 Brindes da árvore',
+        elemento: `<div class="natal-lista-brindes">${lista.map(b => `<div${b.ganhador ? ' class="aberto"' : ''}>
+            <span>${escNatal(b.nome)}</span><small>${b.ganhador ? `🎉 ${escNatal(b.ganhador)}` : 'na árvore'}</small></div>`).join('')}</div>`
+    })
+}
+
+// Painel do organizador: participantes do amigo secreto (sortear, cancelar, refazer) e brindes (distribuir, cancelar).
+let idOrganizarNatal = null
+function organizarNatal() {
+    const e = estadoArvoreNatal
+    const marcados = new Set(e.amigo.participantes)
+    const usuarios = e.usuarios || []
+    const fora = e.amigo.participantes.filter(u => !usuarios.some(x => x.usuario === u)).map(u => ({ usuario: u }))
+    const pessoas = [...usuarios, ...fora]
+        .sort((a, b) => (marcados.has(b.usuario) - marcados.has(a.usuario)) || a.usuario.localeCompare(b.usuario, 'pt-BR'))
+    const travado = e.amigo.sorteado
+    const qtd = marcados.size
+    const abertos = e.brindes.filter(b => b.ganhador).length
+
+    const elemento = `<div class="natal-organizar">
+        <section>
+            <h3>🎅 Amigo secreto</h3>
+            <p>${travado ? `Sorteio feito entre <b>${qtd}</b> participantes. Para mudar a lista, cancele o sorteio.`
+            : 'Marque quem participa. O sorteio forma uma roda só: ninguém tira a si mesmo.'}</p>
+            <input type="search" class="natal-org-filtro" placeholder="Filtrar pessoas" oninput="filtrarPessoasNatal(this)"${travado ? ' disabled' : ''}>
+            <div class="natal-org-lista">${pessoas.map(u => `<label data-busca="${escNatal(`${u.usuario} ${u.nome || ''}`.toLowerCase())}">
+                <input type="checkbox" value="${escNatal(u.usuario)}"${marcados.has(u.usuario) ? ' checked' : ''}${travado ? ' disabled' : ''} onchange="contarPessoasNatal()">
+                <span>${escNatal(u.usuario)}</span>${u.nome && u.nome !== u.usuario ? `<small>${escNatal(u.nome)}</small>` : ''}</label>`).join('')}</div>
+            <div class="natal-org-acoes">
+                <span class="natal-org-qtd">${qtd} ${qtd === 1 ? 'marcado' : 'marcados'}</span>
+                ${travado
+            ? `<button type="button" class="perigo" onclick="acaoNatal('cancelar_sorteio')">Cancelar sorteio</button>
+                   <button type="button" onclick="acaoNatal('sortear')">Refazer sorteio</button>`
+            : `<button type="button" class="neutro" onclick="acaoNatal('participantes')">Salvar lista</button>
+                   <button type="button" onclick="acaoNatal('sortear')">Sortear</button>`}
+            </div>
+        </section>
+        <section>
+            <h3>🎁 Brindes</h3>
+            <p>${e.brindes.length ? `<b>${e.brindes.length}</b> brindes na árvore, <b>${abertos}</b> já abertos.` : 'Um brinde por linha. Cada um vai para uma caixa sorteada do pé da árvore (faltando caixa, entram caixas extras).'}</p>
+            <textarea class="natal-org-brindes" rows="8" placeholder="Um brinde por linha">${escNatal((e.lista_brindes || []).map(b => b.nome).join('\n'))}</textarea>
+            <div class="natal-org-acoes">
+                ${e.brindes.length ? '<button type="button" class="perigo" onclick="acaoNatal(\'cancelar_brindes\')">Cancelar brindes</button>' : ''}
+                <button type="button" onclick="acaoNatal('brindes')">${e.brindes.length ? 'Redistribuir' : 'Distribuir na árvore'}</button>
+            </div>
+        </section>
+    </div>`
+    if (idOrganizarNatal && document.getElementById(idOrganizarNatal)) removerPopup(idOrganizarNatal)
+    idOrganizarNatal = popup({ titulo: 'Natal: amigo secreto e brindes', elemento })
+}
+
+function filtrarPessoasNatal(campo) {
+    const termo = campo.value.trim().toLowerCase()
+    campo.closest('section').querySelectorAll('.natal-org-lista label')
+        .forEach(l => { l.style.display = !termo || l.dataset.busca.includes(termo) ? '' : 'none' })
+}
+
+function contarPessoasNatal() {
+    const qtd = document.querySelectorAll('.natal-org-lista input:checked').length
+    const alvo = document.querySelector('.natal-org-qtd')
+    if (alvo) alvo.textContent = `${qtd} ${qtd === 1 ? 'marcado' : 'marcados'}`
+}
+
+async function acaoNatal(acao) {
+    const e = estadoArvoreNatal
+    const painel = document.querySelector('.natal-organizar')
+    const usuarios = [...document.querySelectorAll('.natal-org-lista input:checked')].map(i => i.value)
+    const itens = (painel?.querySelector('.natal-org-brindes')?.value || '').split('\n').map(i => i.trim()).filter(Boolean)
+    const abertos = e.brindes.filter(b => b.ganhador).length
+    const perguntas = {
+        sortear: e.amigo.sorteado
+            ? ['Refazer sorteio', 'Os bilhetes de agora são trocados por novos, com outros nomes.', 'Refazer']
+            : ['Sortear', `Sortear entre <b>${usuarios.length}</b> participantes? Cada um vai ver o seu bilhete na árvore.`, 'Sortear'],
+        cancelar_sorteio: ['Cancelar sorteio', 'Os bilhetes somem da árvore de todos.', 'Cancelar sorteio'],
+        brindes: e.brindes.length ? ['Redistribuir brindes', `Os brindes são escondidos de novo em outras caixas.${abertos ? `<br><b>${abertos}</b> já abertos voltam a ficar fechados.` : ''}`, 'Redistribuir'] : null,
+        cancelar_brindes: ['Cancelar brindes', `Os brindes somem da árvore${abertos ? `, inclusive os <b>${abertos}</b> já abertos` : ''}.`, 'Cancelar brindes']
+    }
+    const p = perguntas[acao]
+    if (p && !(await confirmarPopup({ titulo: p[0], mensagem: p[1], textoConfirmar: p[2], textoCancelar: 'Voltar' }))) return
+    try {
+        // Sortear sem ter salvo a lista: a lista marcada é salva antes.
+        if (acao === 'sortear' && !e.amigo.sorteado) await rotaArvoreNatal('admin', { acao: 'participantes', usuarios })
+        Object.assign(e, await rotaArvoreNatal('admin', { acao, usuarios, itens }))
+        if (!e.ocupado) desenharArvoreNatal()
+        organizarNatal()
+        popup({ mensagem: 'Pronto!', imagem: 'imagens/concluido.png' })
+    } catch (err) {
+        popup({ mensagem: err.message || 'Não foi possível concluir.' })
     }
 }
 
