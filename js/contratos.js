@@ -86,6 +86,16 @@ async function telaContratos() {
 }
 
 async function aposCarregarContratos() {
+    // Linha de enchimento: a tabela ocupa a altura da janela e a sobra fica nela, não nas linhas de dados
+    // (sem ela, com poucos contratos, cada linha esticava até o fim da tela).
+    const tabela = document.getElementById('contratos')?.closest('table')
+    if (tabela && !tabela.querySelector(':scope > tbody.fin-enchimento')) {
+        const n = tabela.querySelector(':scope > thead > tr')?.children.length || 1
+        const enchimento = document.createElement('tbody')
+        enchimento.className = 'fin-enchimento'
+        enchimento.innerHTML = `<tr><td colspan="${n}"></td></tr>`
+        tabela.insertBefore(enchimento, tabela.tFoot)
+    }
     if (typeof cabecalhoAvancadoTabela === 'function')
         await cabecalhoAvancadoTabela('contratos', { prefKey: 'contratos' })
     prepararSelecaoContratos()
