@@ -371,10 +371,7 @@ async function abrirBrindeNatal(id) {
     const meu = e.brindes.find(x => x.meu)
     if (meu) return popup({ mensagem: `Você já abriu o seu brinde: <b>${escNatal(meu.nome)}</b>.` })
     if (!e.presentes.some(p => p.meu)) return popup({ mensagem: 'Para abrir um brinde, coloque antes o seu presente na árvore.' })
-    const ok = await confirmarPopup({
-        titulo: '🎁 Abrir presente', textoConfirmar: 'Abrir',
-        mensagem: 'Abrir esta caixa?<br><small>Cada pessoa abre um brinde só, e quem abrir primeiro leva.</small>'
-    })
+    const ok = await perguntarSobreCaixaNatal(document.querySelector(`.brinde-natal[data-brinde="${id}"]`))
     if (!ok || e.ocupado) return
     e.ocupado = true
     // A árvore pode ter sido redesenhada enquanto a pergunta estava aberta: procura a caixa de novo.
@@ -399,6 +396,51 @@ async function abrirBrindeNatal(id) {
     }
     e.recarregar = true
     liberarArvoreNatal()
+}
+
+// Balãozinho "Abrir este presente?" em cima da caixa clicada (05/12/2026, no lugar do popup). Fica no body com posição
+// fixa, para não sumir se a árvore se redesenhar; clicar fora, Esc, rolar ou redimensionar = Não.
+function perguntarSobreCaixaNatal(alvo) {
+    document.querySelector('.natal-pergunta')?._fechar?.(false)
+    if (!alvo) return Promise.resolve(false)
+    return new Promise(resolver => {
+        const balao = document.createElement('div')
+        balao.className = 'natal-pergunta'
+        balao.setAttribute('role', 'dialog')
+        balao.innerHTML = `<span>Abrir este presente?</span>
+            <div><button type="button" data-r="1">Sim</button><button type="button" data-r="0">Não</button></div>`
+        document.body.appendChild(balao)
+        const r = alvo.getBoundingClientRect(), b = balao.getBoundingClientRect()
+        const esquerda = Math.min(innerWidth - b.width - 6, Math.max(6, r.left + r.width / 2 - b.width / 2))
+        balao.style.left = `${esquerda}px`
+        balao.style.top = `${Math.max(6, r.top - b.height - 10)}px`
+        balao.style.setProperty('--seta', `${r.left + r.width / 2 - esquerda}px`)
+        alvo.classList.add('perguntando')
+
+        const fora = ev => { if (!balao.contains(ev.target)) fechar(false) }
+        const tecla = ev => { if (ev.key === 'Escape') fechar(false) }
+        const sair = () => fechar(false)
+        function fechar(resposta) {
+            balao.remove()
+            alvo.classList.remove('perguntando')
+            document.removeEventListener('pointerdown', fora, true)
+            document.removeEventListener('keydown', tecla, true)
+            removeEventListener('scroll', sair, true)
+            removeEventListener('resize', sair)
+            resolver(resposta)
+        }
+        balao._fechar = fechar
+        balao.querySelectorAll('button').forEach(bt => bt.onclick = () => fechar(bt.dataset.r === '1'))
+        // Depois do clique que abriu, para ele mesmo não fechar o balão.
+        setTimeout(() => {
+            if (!balao.isConnected) return
+            document.addEventListener('pointerdown', fora, true)
+            document.addEventListener('keydown', tecla, true)
+            addEventListener('scroll', sair, true)
+            addEventListener('resize', sair)
+        })
+        balao.querySelector('[data-r="1"]').focus({ preventScroll: true })
+    })
 }
 
 function confeteBrindeNatal(alvo) {
