@@ -722,7 +722,7 @@ fontesEscolha.unidades = {
 }
 
 // Listas simples de cadastro (id + nome).
-for (const base of ['tipos', 'sistemas', 'prioridades']) {
+for (const base of ['tipos', 'sistemas', 'prioridades', 'empresas']) {
     fontesEscolha[base] = { base, campos: ['nome'], valor: 'id', rotulo: d => d.nome, local: true, ordenar: { path: 'nome', direcao: 'ASC' } }
 }
 

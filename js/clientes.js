@@ -963,14 +963,6 @@ async function formularioCliente(idCliente) {
         ? await recuperarDado('empresas', empresa) || {}
         : {}
 
-    controlesCxOpcoes.empresa = {
-        base: 'empresas',
-        retornar: ['nome'],
-        colunas: {
-            'Nome': { chave: 'nome' }
-        }
-    }
-
     let editarPermissao = {}
     const { permissao: permissaoUsuario } = acesso || {}
 
@@ -1027,7 +1019,8 @@ async function formularioCliente(idCliente) {
         },
         {
             texto: 'Empresa',
-            elemento: `<span ${empresa ? `id="${empresa}"` : ''} name="empresa" class="opcoes" onclick="cxOpcoes('empresa')">${nomeEmpresa || 'Selecionar'}</span>`
+            // Campo pesquisável de lista fechada (js/campos_gcs.js), como nas ocorrências.
+            elemento: campoEscolhaHtml({ fonte: 'empresas', name: 'empresa', valor: empresa || '', rotulo: nomeEmpresa || (empresa ? String(empresa) : ''), placeholder: 'Pesquisar empresa…' })
         },
         {
             // Prazo de garantia dos chamados deste cliente (garantia_chamado no banco).
@@ -1699,7 +1692,7 @@ async function salvarCliente(idCliente = null) {
             celular: obVal('celular'),
             aniversario,
             email: obVal('email'),
-            empresa: obVal('empresa'),
+            empresa: lerEscolha([...document.querySelectorAll('.painel-padrao')].at(-1)?.querySelector('.ce-campo[name="empresa"]')),
             garantia_meses
         }
 
