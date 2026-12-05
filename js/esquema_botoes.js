@@ -15,8 +15,11 @@ function criarMenus(chave) {
 // Quem vê cada item: a chave "acesso" na Central de Acessos (js/acessos.js, gcs SCRIPTS/acessos_catalogo.js).
 // Item sem chave aparece se algum filho aparecer (ou para todos, se não tiver filhos: Início, Sair...).
 // soAdm: só o perfil adm (a própria Central de Acessos).
+// soUsuarios: só os usuários listados (acesso.usuario), fora da Central de Acessos (ex.: Almanaque CFTV).
+// Só esconde o menu: o que for sigiloso tem de ser conferido também no servidor.
 function renderMenuItem(item, id, nivel) {
     if (item.soAdm && acesso?.permissao !== 'adm') return ''
+    if (item.soUsuarios && !item.soUsuarios.includes(acesso?.usuario)) return ''
     if (item.acesso && !pode(item.acesso)) return ''
 
     const filhos = (item.sub || [])
@@ -164,6 +167,14 @@ const esquemaBotoes = {
             img: 'dashboard',
             especial: true,
             funcao: 'telaDashboards'
+        },
+        {
+            // Material de estudo sobre CFTV (js/almanaque_cftv.js, 05/12/2026). Só o Leonny, por enquanto.
+            // Liberar outra pessoa: aqui e em USUARIOS do gcs SCRIPTS/almanaque_cftv.js (capítulos internos).
+            nome: 'Almanaque CFTV',
+            svg: 'almanaque_cftv',
+            soUsuarios: ['Leonny'],
+            funcao: 'telaAlmanaqueCFTV'
         },
         {
             nome: 'Início',

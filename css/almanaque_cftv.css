@@ -1,0 +1,171 @@
+/* Almanaque CFTV (js/almanaque_cftv.js, js/almanaque_cftv_conteudo.js; 05/12/2026).
+   Tudo com prefixo .alm- para não mexer no resto do sistema. */
+
+.alm {
+    --alm-fundo: #ffffff;
+    --alm-cartao: #f6f8f7;
+    --alm-borda: #dbe3de;
+    --alm-tinta: #1d2a22;
+    --alm-tinta-2: #4f5d55;
+    --alm-apagado: #7d8a82;
+    --alm-destaque: #2a78d6;
+    --alm-destaque-claro: #e8f0fb;
+    --alm-verde: #356443;
+    --alm-aviso: #fff6df;
+    --alm-aviso-borda: #f2c14e;
+    /* Cabos nos desenhos (sempre com rótulo e traço próprio, nunca só a cor) */
+    --alm-dados: #257de0;
+    --alm-coax: #f47230;
+    --alm-fibra: #00a888;
+    --alm-energia: #c98a00;
+
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+    box-sizing: border-box;
+    min-height: 100%;
+    background: var(--alm-fundo);
+    color: var(--alm-tinta);
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+
+.alm * { box-sizing: border-box; }
+
+/* ---------- Índice lateral ---------- */
+.alm-indice {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: calc(100vh - var(--toolbar-altura, 58px) - 36px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.alm-marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 12px;
+}
+
+.alm-marca img { width: 36px; height: 36px; }
+.alm-marca b { display: block; font-size: 16px; line-height: 1.2; }
+.alm-marca span { font-size: 12px; color: var(--alm-apagado); }
+
+.alm-busca {
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--alm-borda);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+}
+
+.alm-busca:focus { border-color: var(--alm-destaque); }
+
+.alm .alm-indice button.alm-cap-botao {
+    all: unset;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: var(--alm-tinta);
+    cursor: pointer;
+    white-space: normal;
+}
+
+.alm .alm-indice button.alm-cap-botao:hover { background: var(--alm-cartao); }
+.alm .alm-indice button.alm-cap-botao:focus-visible { outline: 2px solid var(--alm-destaque); }
+.alm .alm-indice button.alm-cap-botao.ativo { background: var(--alm-destaque-claro); font-weight: 600; color: #174a8a; }
+.alm-cap-num { flex: none; width: 20px; font-size: 12px; color: var(--alm-apagado); text-align: right; font-variant-numeric: tabular-nums; }
+
+.alm-resultados { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.alm-resultados small { color: var(--alm-apagado); padding: 0 10px; }
+
+/* ---------- Conteúdo ---------- */
+.alm-conteudo { min-width: 0; max-width: 1060px; }
+
+.alm-cap-topo { border-bottom: 1px solid var(--alm-borda); padding-bottom: 12px; margin-bottom: 18px; }
+.alm-cap-topo small { color: var(--alm-destaque); font-weight: 600; letter-spacing: .02em; }
+.alm-cap-topo h2 { margin: 2px 0 4px; font-size: 1.6rem; line-height: 1.25; }
+.alm-cap-topo p { margin: 0; color: var(--alm-tinta-2); }
+
+.alm-conteudo h3 { font-size: 1.12rem; margin: 26px 0 8px; }
+.alm-conteudo h4 { font-size: 1rem; margin: 18px 0 6px; }
+.alm-conteudo p { margin: 0 0 10px; }
+.alm-conteudo ul, .alm-conteudo ol { margin: 0 0 12px; padding-left: 22px; }
+.alm-conteudo li { margin-bottom: 4px; }
+.alm-conteudo code { background: var(--alm-cartao); border: 1px solid var(--alm-borda); border-radius: 4px; padding: 0 4px; font-size: .9em; }
+
+.alm-caixa {
+    background: var(--alm-cartao);
+    border: 1px solid var(--alm-borda);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+}
+
+.alm-caixa > :last-child { margin-bottom: 0; }
+.alm-caixa.dica { background: #eef6f0; border-color: #b9d6c2; }
+.alm-caixa.atencao { background: var(--alm-aviso); border-color: var(--alm-aviso-borda); }
+.alm-caixa-titulo { display: block; font-weight: 700; margin-bottom: 4px; }
+
+.alm-grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin: 12px 0; }
+.alm-cartao { background: var(--alm-fundo); border: 1px solid var(--alm-borda); border-radius: 10px; padding: 12px; }
+.alm-cartao h4 { margin: 6px 0 4px; }
+.alm-cartao p { margin: 0; font-size: 13.5px; color: var(--alm-tinta-2); }
+.alm-cartao svg { display: block; width: 100%; height: 86px; }
+
+/* Tabelas */
+.alm-tabela-rolagem { overflow-x: auto; margin: 10px 0 14px; }
+.alm table.alm-tabela { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.alm table.alm-tabela th, .alm table.alm-tabela td { padding: 7px 10px; border-bottom: 1px solid var(--alm-borda); text-align: left; vertical-align: top; }
+.alm table.alm-tabela th { background: var(--alm-cartao); font-size: 12.5px; color: var(--alm-tinta-2); }
+.alm table.alm-tabela td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Figuras */
+.alm-fig { margin: 14px 0 18px; }
+.alm-fig > svg { display: block; width: 100%; height: auto; background: #fbfcfb; border: 1px solid var(--alm-borda); border-radius: 10px; }
+.alm-fig figcaption { font-size: 12.5px; color: var(--alm-apagado); margin-top: 6px; }
+.alm-fig text { font-family: 'Poppins', sans-serif; }
+
+.alm-legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--alm-tinta-2); margin: 6px 0 0; }
+.alm-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Calculadoras */
+.alm-calc { border: 1px solid #b9cfee; background: #f5f9ff; border-radius: 12px; padding: 14px; margin: 14px 0 18px; }
+.alm-calc-titulo { font-weight: 700; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+.alm-calc-campos { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 12px; }
+.alm-calc label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--alm-tinta-2); }
+.alm-calc select, .alm-calc input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--alm-borda); border-radius: 7px; background: #fff; min-width: 110px; }
+.alm-calc-saida { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.alm-calc-num { background: #fff; border: 1px solid var(--alm-borda); border-radius: 9px; padding: 8px 10px; }
+.alm-calc-num small { display: block; font-size: 11.5px; color: var(--alm-apagado); }
+.alm-calc-num b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.alm-calc-nota { font-size: 12.5px; color: var(--alm-tinta-2); margin-top: 10px; }
+
+/* Glossário */
+.alm-glossario { display: grid; gap: 8px; }
+.alm-termo { border-bottom: 1px solid var(--alm-borda); padding: 6px 0 8px; }
+.alm-termo b { display: block; }
+.alm-termo span { color: var(--alm-tinta-2); }
+
+/* Navegação entre capítulos */
+.alm-navegacao { display: flex; justify-content: space-between; gap: 10px; margin: 30px 0 10px; padding-top: 14px; border-top: 1px solid var(--alm-borda); }
+.alm .alm-navegacao button { white-space: normal; text-align: left; }
+
+.alm-restrito { color: var(--alm-apagado); font-style: italic; }
+
+mark.alm-marcado { background: #ffe58a; padding: 0 1px; border-radius: 2px; }
+
+@media (max-width: 900px) {
+    .alm { grid-template-columns: 1fr; padding: 12px; }
+    .alm-indice { position: static; max-height: none; }
+}
