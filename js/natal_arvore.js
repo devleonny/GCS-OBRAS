@@ -214,6 +214,15 @@ function caixasArvoreNatal() {
     return lista
 }
 
+// Tampa do presente aberto em pé no chão, encostada na lateral esquerda da caixa: a abertura virada para a caixa, o laço
+// para fora. Gira em torno do canto de baixo da face interna, que fica no chão; a ponta de cima apoia na parede.
+function tampaEncostadaNatal(x0, y0, y, w, h, tampa) {
+    const L = w + 3, parede = h - tampa
+    const inclina = Math.max(12, Math.acos(Math.min(1, parede / L)) * 180 / Math.PI + 2)   // graus fora do prumo
+    const px = x0 - L * Math.sin(inclina * Math.PI / 180)
+    return `translate(${px.toFixed(1)} ${y}) rotate(${(inclina - 90).toFixed(1)}) translate(${-(x0 - 1.5)} ${-(y0 + tampa)})`
+}
+
 // Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y). Com brinde: fechado brilha e abre no clique;
 // aberto fica com a tampa de lado e luz saindo de dentro, sem reagir ao mouse (05/12/2026: o clique passa para as de trás).
 function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '', brinde = null, aberto = false } = {}) {
@@ -227,7 +236,7 @@ function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = 
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="${c}" stroke="#0003"/>
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="url(#presente-sombra)"/>
         <rect x="${x - fita / 2}" y="${y0 + tampa - 1}" width="${fita}" height="${h - tampa + 1}" fill="${l}"/>
-        <g${aberto ? ` transform="rotate(-28 ${x0} ${y0 + tampa}) translate(-4 -9)"` : ''}><g class="presente-tampa">
+        <g${aberto ? ` transform="${tampaEncostadaNatal(x0, y0, y, w, h, tampa)}"` : ''}><g class="presente-tampa">
             <rect x="${x0 - 1.5}" y="${y0}" width="${w + 3}" height="${tampa}" rx="1.5" fill="${c}" stroke="#0003"/>
             <rect x="${x - fita / 2}" y="${y0}" width="${fita}" height="${tampa}" fill="${l}"/>
             <path d="M${x} ${y0} c-${w * .32} -${h * .42} -${w * .42} ${h * .02} 0 0 M${x} ${y0} c${w * .32} -${h * .42} ${w * .42} ${h * .02} 0 0" fill="${l}" stroke="${l}" stroke-width="2.2" stroke-linejoin="round"/>
