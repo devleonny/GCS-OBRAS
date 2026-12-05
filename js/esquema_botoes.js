@@ -17,6 +17,8 @@ function criarMenus(chave) {
 // soAdm: só o perfil adm (a própria Central de Acessos).
 function renderMenuItem(item, id, nivel) {
     if (item.soAdm && acesso?.permissao !== 'adm') return ''
+    // foraDoApp: some quando o GCS já está instalado e aberto como aplicativo (js/instalar_app.js).
+    if (item.foraDoApp && typeof gcsInstalado === 'function' && gcsInstalado()) return ''
     if (item.acesso && !pode(item.acesso)) return ''
 
     const filhos = (item.sub || [])
@@ -386,7 +388,8 @@ const esquemaBotoes = {
         {
             nome: 'GCS no celular',
             funcao: 'abrirGCSNoCelular',
-            img: 'celular'
+            img: 'celular',
+            foraDoApp: true
         },
         {
             nome: 'Desconectar',
