@@ -73,8 +73,8 @@ function pintarCelulaComissao(td) {
 function pintarCelulaValorComissao(td) {
     const itens = estadoComissoes.porOrcamento.get(String(td.dataset.comissaoValorOrc)) || []
     const valor = valorComissao(itens, td.dataset.total)
-    td.textContent = valor ? dinheiro(valor) : ''
-    td.title = valor ? `${nomesComissao(itens)} do Total ${dinheiro(Number(td.dataset.total) || 0)}` : ''
+    td.textContent = valor ? dinheiroTexto(valor) : ''
+    td.title = valor ? `${nomesComissao(itens)} do Total ${dinheiroTexto(Number(td.dataset.total) || 0)}` : ''
 }
 
 function agendarComissoesOrcamentos(espera = 60) {
