@@ -21,15 +21,19 @@ function telaAlmanaqueCFTV() {
                 </div>
                 <input type="search" class="alm-busca" placeholder="Pesquisar (ex.: PoE, balun, RJ45)…"
                     oninput="almPesquisar(this.value)" aria-label="Pesquisar no almanaque">
-                <div class="alm-resultados" id="almResultados" hidden></div>
-                <div id="almCapitulos">
-                    ${ALM_CAPITULOS.map((c, i) => `
-                        <button type="button" class="alm-cap-botao" data-cap="${c.id}" onclick="almAbrir('${c.id}')">
-                            <span class="alm-cap-num">${i + 1}</span><span>${c.titulo}</span>
-                        </button>`).join('')}
+                <div class="alm-indice-lista">
+                    <div class="alm-resultados" id="almResultados" hidden></div>
+                    <div id="almCapitulos">
+                        ${ALM_CAPITULOS.map((c, i) => `
+                            <button type="button" class="alm-cap-botao" data-cap="${c.id}" onclick="almAbrir('${c.id}')">
+                                <span class="alm-cap-num">${i + 1}</span><span>${c.titulo}</span>
+                            </button>`).join('')}
+                    </div>
                 </div>
             </nav>
-            <article class="alm-conteudo selecionavel" id="almConteudo"></article>
+            <div class="alm-rolagem" id="almRolagem">
+                <article class="alm-conteudo selecionavel" id="almConteudo"></article>
+            </div>
         </div>`
 
     const salvo = localStorage.getItem('almanaqueCapitulo')
@@ -93,11 +97,18 @@ function almAbrir(id, termo = '') {
         </nav>`
 
     document.querySelectorAll('.alm-cap-botao').forEach(b => b.classList.toggle('ativo', b.dataset.cap === id))
+    // Capítulo aberto visível no índice, quando a lista rola sozinha (tela deitada; no celular a página rola inteira).
+    const lista = document.querySelector('.alm-indice-lista')
+    if (lista && lista.scrollHeight > lista.clientHeight) {
+        const botao = lista.querySelector(`[data-cap="${id}"]`)
+        if (botao && (botao.offsetTop < lista.scrollTop || botao.offsetTop + botao.offsetHeight > lista.scrollTop + lista.clientHeight))
+            lista.scrollTop = botao.offsetTop - lista.clientHeight / 2
+    }
     almIniciarCalculadoras(artigo)
 
     const marcado = termo ? almMarcarTermo(artigo, termo) : null
     if (marcado) marcado.scrollIntoView({ block: 'center' })
-    else if (typeof tela !== 'undefined' && tela) tela.scrollTop = 0
+    else document.getElementById('almRolagem')?.scrollTo(0, 0)
 }
 
 // ---------------------------------------------------------------- busca

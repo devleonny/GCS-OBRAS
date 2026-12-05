@@ -19,15 +19,15 @@
     --alm-fibra: #00a888;
     --alm-energia: #c98a00;
 
+    /* Ocupa a .tela inteira (sem o recuo verde em volta): o índice fica parado à esquerda e só o texto
+       do capítulo rola (.alm-rolagem). No celular (max-width: 900px, abaixo) volta a rolar a página toda. */
     display: grid;
-    grid-template-columns: 250px minmax(0, 1fr);
-    gap: 18px;
-    padding: 18px;
+    grid-template-columns: 268px minmax(0, 1fr);
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
     box-sizing: border-box;
-    /* .tela é coluna flex de altura fixa: sem flex: none, o min-height abaixo deixa a .alm encolher
-       até a altura da janela e o texto passa para fora do fundo branco ao rolar. */
-    flex: none;
-    min-height: 100%;
     background: var(--alm-fundo);
     color: var(--alm-tinta);
     font-size: 14.5px;
@@ -36,17 +36,40 @@
 
 .alm * { box-sizing: border-box; }
 
+.tela:has(> .alm) {
+    padding: 0;
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+
 /* ---------- Índice lateral ---------- */
 .alm-indice {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    /* Altura da .tela (100vh − toolbar) menos o padding dela (2 × 1rem) e o da .alm (2 × 18px). */
-    max-height: calc(100vh - var(--toolbar-altura, 58px) - 2rem - 36px);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 18px 10px 12px 18px;
+    border-right: 1px solid var(--alm-borda);
+    background: var(--alm-cartao);
+}
+
+/* Título e pesquisa ficam parados; só a lista de capítulos (e os resultados da busca) rola. */
+.alm-indice-lista {
+    position: relative;   /* referência do offsetTop em almAbrir */
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    padding-right: 4px;
+    scrollbar-width: thin;
+}
+
+.alm-rolagem {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 26px 24px;
 }
 
 .alm-marca {
@@ -61,6 +84,7 @@
 .alm-marca span { font-size: 12px; color: var(--alm-apagado); }
 
 .alm-busca {
+    flex: none;
     width: 100%;
     padding: 8px 10px;
     margin-bottom: 8px;
@@ -85,7 +109,7 @@
     white-space: normal;
 }
 
-.alm .alm-indice button.alm-cap-botao:hover { background: var(--alm-cartao); }
+.alm .alm-indice button.alm-cap-botao:hover { background: #e9eeeb; }
 .alm .alm-indice button.alm-cap-botao:focus-visible { outline: 2px solid var(--alm-destaque); }
 .alm .alm-indice button.alm-cap-botao.ativo { background: var(--alm-destaque-claro); font-weight: 600; color: #174a8a; }
 .alm-cap-num { flex: none; width: 20px; font-size: 12px; color: var(--alm-apagado); text-align: right; font-variant-numeric: tabular-nums; }
@@ -170,6 +194,9 @@
 mark.alm-marcado { background: #ffe58a; padding: 0 1px; border-radius: 2px; }
 
 @media (max-width: 900px) {
-    .alm { grid-template-columns: 1fr; padding: 12px; }
-    .alm-indice { position: static; max-height: none; }
+    .tela:has(> .alm) { overflow-y: auto; }
+    .alm { grid-template-columns: 1fr; height: auto; min-height: 100%; flex: none; overflow: visible; }
+    .alm-indice { border-right: 0; border-bottom: 1px solid var(--alm-borda); padding: 12px; }
+    .alm-indice-lista { overflow: visible; }
+    .alm-rolagem { overflow: visible; padding: 12px; }
 }
