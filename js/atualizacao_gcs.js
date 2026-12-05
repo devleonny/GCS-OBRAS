@@ -54,6 +54,8 @@ const AtualizacaoGCS = (() => {
         telaPIT: {},
         telaRH: { estado: () => [estadoRH, ['visao', 'busca', 'situacao', 'mostrarDesligados']], parada: () => estadoRH.visao !== 'ficha' },
         telaComposicoes: {},
+        // Técnico em campo: parado só na lista (no chamado pode haver fotos do formulário ainda não enviadas).
+        telaTecnicoCampo: { parada: () => Boolean(document.getElementById('tec-lista')) },
         daily: { selecao: () => selecaoHU },
         telaUsoSistema: { selecao: () => selecaoUso },
         telaCriarOrcamento: { rascunho: true },

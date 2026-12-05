@@ -221,7 +221,7 @@
     <script src="js/orcamentos_acompanhamento.js?v=a4207aed"></script>
     <script src="js/conciliacao.js?v=fdca00bd"></script>
     <script src="js/assistente_gcs.js?v=a68962e8"></script>
-    <script src="js/atualizacao_gcs.js?v=660c85a2"></script>
+    <script src="js/atualizacao_gcs.js?v=b2b5cb39"></script>
 
     <script>
         if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -229,6 +229,10 @@
                 try {
                     const reg = await navigator.serviceWorker.register('/sw.js')
                     console.log('SW ok', reg.scope)
+                    // App instalado fica aberto dias: confere o sw.js (avisos, ícone) a cada volta ao app.
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') reg.update().catch(() => { })
+                    })
                 } catch (err) {
                     console.error('Erro SW', err)
                 }
@@ -241,9 +245,9 @@
     <script>
 
         // Carimbado por scripts/versionar.js no commit; comparado com versao.json publicado.
-        const versaoAtual = '0efb5ce1'
+        const versaoAtual = '596a301a'
         // Mesma versão sem os CSS: se só ela bate com a publicada, a mudança foi só de CSS.
-        const versaoBase = 'fa0f5258'
+        const versaoBase = '8b73ec3f'
         // Versão em uso: muda quando a página troca os CSS sozinha.
         let versaoCarregada = versaoAtual
         // Fechado pelo X ou por "Lembrar mais tarde", o aviso só volta depois de 30 min
