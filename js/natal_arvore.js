@@ -113,7 +113,9 @@ window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
 // Varal no céu com os nomes de quem está no amigo secreto (o seu em destaque).
 function varalAmigoNatal({ participantes }) {
     if (!participantes.length) return ''
-    const etiquetas = participantes.map((u, i) => `<span class="varal-etiqueta${u === acesso?.usuario ? ' minha' : ''}" style="--r:${((i * 37) % 9) - 4}deg">${escNatal(u)}</span>`).join('')
+    // O próprio usuário primeiro; os outros na ordem alfabética que vem do servidor.
+    const eu = acesso?.usuario
+    const etiquetas = [...participantes.filter(u => u === eu), ...participantes.filter(u => u !== eu)].map((u, i) => `<span class="varal-etiqueta${u === acesso?.usuario ? ' minha' : ''}" style="--r:${((i * 37) % 9) - 4}deg">${escNatal(u)}</span>`).join('')
     return `<div class="varal-natal"><small>Participantes · Amigo secreto</small><div class="varal-etiquetas">${etiquetas}</div></div>`
 }
 
