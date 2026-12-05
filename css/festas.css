@@ -428,7 +428,19 @@
 /* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. */
 .planoFundo .arvore-natal-coluna { order: -1; flex-basis: 580px; width: 580px; }
 /* Com a árvore, as colunas começam na esquerda (árvore e depois as pendências). */
-.planoFundo .b-painel:has(.arvore-natal-coluna) { justify-content: flex-start; }
+/* 05/12/2026: com a árvore, a tela inicial vira dois blocos lado a lado: a árvore na altura toda (esquerda) e a saudação
+   em cima das pendências (direita). Em pé ou estreita, empilha: saudação e pendências primeiro, árvore no fim. */
+.planoFundo:has(> .inicio-natal) { align-items: stretch; }
+.inicio-natal { display: flex; align-items: stretch; gap: 1rem; width: 100%; min-width: 0; }
+.inicio-natal-arvore { flex: 0 0 auto; display: flex; }
+.inicio-natal-arvore > .arvore-natal-coluna { display: flex; }
+.inicio-natal-arvore .arvore-natal { flex: 1; }
+.inicio-natal-resto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+@media screen and (orientation: portrait), screen and (max-width: 760px) {
+    .inicio-natal { flex-direction: column; }
+    .inicio-natal-arvore { order: 2; }
+    .inicio-natal-arvore > .arvore-natal-coluna { width: 100%; }
+}
 .arvore-natal {
     align-self: stretch;
     box-sizing: border-box;
@@ -570,8 +582,9 @@
     .bilhete-natal.aberto { left: 50%; }
 }
 .bilhete-pregador {
-    position: absolute; left: calc(50% - 4px); top: calc(50% - 9px); width: 8px; height: 17px; z-index: 3; border-radius: 2px;
+    position: absolute; left: calc(50% - 4px); top: calc(50% - 7px); width: 8px; height: 19px; z-index: 3; border-radius: 2px;
     background: linear-gradient(90deg, #a9763f, #d8a868 45%, #9a6a36); box-shadow: 0 2px 2px #0006; transition: opacity .3s .5s;
+    transform: translateZ(4px);   /* por cima do papel (a folha é 3D: z-index não vale) */
 }
 .bilhete-pregador::after { content: ''; position: absolute; left: 1px; right: 1px; top: 6px; height: 3px; border-radius: 1px; background: #8a8f99; }
 .bilhete-natal.aberto .bilhete-pregador { opacity: 0; transition-delay: 0s; }
@@ -593,7 +606,18 @@
 .bilhete-frente, .bilhete-verso { top: 0; height: 100%; backface-visibility: hidden; }
 .bilhete-frente { border-radius: 3px 3px 0 0; font-size: 5.5px; letter-spacing: .4px; text-transform: uppercase; color: #9a5a5a; align-items: flex-end; padding-bottom: 3px; }
 .bilhete-verso { transform: rotateX(180deg) translateZ(1px); background: #f3e6c8; border-radius: 0 0 3px 3px; box-shadow: 0 3px 6px #0006; }
-.bilhete-verso i { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff6b6b, #b3121f); box-shadow: 0 1px 2px #0006; }
+/* Dobrado parece uma carta: aba em V do envelope e as dobras laterais, sem lacre. */
+.bilhete-verso { overflow: hidden; background: #f6ecd6; }
+.bilhete-verso::before {   /* aba de cima */
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 74%;
+    background: linear-gradient(#efe0c0, #e6d3ad); clip-path: polygon(0 0, 100% 0, 50% 100%);
+    filter: drop-shadow(0 1px 0 #0002);
+}
+.bilhete-verso::after {    /* dobras laterais que encontram a aba */
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(to top right, transparent calc(50% - .6px), #c9b48a80 50%, transparent calc(50% + .6px)) left bottom / 50% 100% no-repeat,
+                linear-gradient(to top left, transparent calc(50% - .6px), #c9b48a80 50%, transparent calc(50% + .6px)) right bottom / 50% 100% no-repeat;
+}
 .bilhete-natal:not(.aberto):hover .bilhete-verso { background: #fff3d6; }
 .bilhete-natal:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
 

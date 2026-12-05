@@ -79,7 +79,7 @@ function desenharArvoreNatal() {
     const meuBrinde = brindes.find(b => b.meu)
     const abertos = brindes.filter(b => b.ganhador).length
     const libera = estadoArvoreNatal.brindes_libera
-    const esperando = brindes.length > 0 && !libera?.liberado   // distribuição marcada, ainda não liberada
+    const esperando = brindes.length > 0 && !!libera && !libera.liberado   // distribuição marcada, ainda não liberada
     agendarLiberacaoNatal(esperando ? libera : null)
     const avisos = []
     if (amigo.sorteado && amigo.meu) avisos.push('Clique no bilhete para ver quem você tirou no amigo secreto')
@@ -161,7 +161,7 @@ function bilheteNatal({ sorteado, meu }) {
     <button type="button" class="bilhete-natal" onclick="abrirBilheteNatal(this)" title="Seu amigo secreto" aria-label="Abrir o bilhete do amigo secreto">
         <span class="bilhete-folha"><span class="bilhete-pregador"></span>
             <span class="bilhete-baixo"><b class="bilhete-nome"></b></span>
-            <span class="bilhete-cima"><span class="bilhete-frente">Você tirou</span><span class="bilhete-verso"><i></i></span></span>
+            <span class="bilhete-cima"><span class="bilhete-frente">Você tirou</span><span class="bilhete-verso"></span></span>
         </span>
     </button></div>`
 }

@@ -251,10 +251,13 @@ async function criarElementosIniciais() {
             ${campoEscolhaHtml({ fonte: 'usuarios', name: 'verComoInicial', valor: como || '', rotulo: como || '', placeholder: 'Escolha uma pessoa…', aoMudar: 'trocarVerComoInicial' })}
         </div>`
 
-    // Painel vazio (sem pendências, jogo nem árvore): sem a faixa clara, só a saudação no centro (03/12/2026).
-    const conteudoPainel = `${como || typeof colunaArvoreNatal !== 'function' ? '' : colunaArvoreNatal()}${blocos || (como ? '' : jogo)}`
+    // Painel vazio (sem pendências nem jogo): sem a faixa clara, só a saudação no centro (03/12/2026).
+    const conteudoPainel = `${blocos || (como ? '' : jogo)}`
+    // Árvore de Natal (js/natal_arvore.js): 05/12/2026 a tela vira dois blocos lado a lado, a árvore à esquerda na altura
+    // toda e, à direita, a saudação em cima e as pendências embaixo (festas.css .inicio-natal).
+    const arvore = como || typeof colunaArvoreNatal !== 'function' ? '' : colunaArvoreNatal()
 
-    pFundo.innerHTML = `
+    const conteudoInicio = `
         <div class="inicio-saudacao" style="${horizontal}; gap: 1rem;">
             <span class="logo-gcs-natal"><img src="imagens/BG.png" style="width: 10rem;"></span>
             <span style="padding: 1rem; font-size: 1rem; color: white;">
@@ -264,6 +267,10 @@ async function criarElementosIniciais() {
         </div>
 
         ${conteudoPainel.trim() ? `<div class="b-painel">${conteudoPainel}</div>` : ''}`
+
+    pFundo.innerHTML = arvore
+        ? `<div class="inicio-natal"><div class="inicio-natal-arvore">${arvore}</div><div class="inicio-natal-resto">${conteudoInicio}</div></div>`
+        : conteudoInicio
 
     ajustarAlturaPendencias()
     if (!como && typeof carregarArvoreNatal === 'function') carregarArvoreNatal()
