@@ -215,7 +215,8 @@ function desenharFluxoCaixa() {
         ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="conferirSaldosCx()">Conferir saldos</button>' : ''}
         ${d.pode_planejar ? '<button type="button" class="fis-mini" onclick="planejamentoCx()">Planejamento e trava</button>' : ''}
         ${pode('financeiro.lote_salarios') ? '<button type="button" class="fis-mini" onclick="telaLotesSalarios()">Lote de salários</button>' : ''}
-        <button type="button" class="fis-mini" onclick="almanaqueCx()" title="As referências que a Leitura do sistema usa para comparar os números">Almanaque</button>`
+        <button type="button" class="fis-mini" onclick="almanaqueCx()" title="As referências que a Leitura do sistema usa para comparar os números">Almanaque</button>
+        ${botaoTelaCheiaCx()}`
 
     const r = resumoPeriodoCx(d)
     const { de, ate } = d.periodo
@@ -398,6 +399,40 @@ function desenharFluxoCaixa() {
         carregarDistribuicaoCx()
         carregarParametrosCx()
     } else estadoCx.graficos = [graficoSaldoCx(d), graficoDozeMesesCx(doze)]
+}
+
+// ---------------- Tela cheia (05/12/2026, a pedido): o fluxo cobre a janela (menus escondidos) e pede o modo tela
+// cheia do navegador; sem permissão, só cobre a janela. Esc ou o mesmo botão voltam. Popups (z-index 10001+) ficam por cima.
+function botaoTelaCheiaCx() {
+    const cheia = !!document.querySelector('.cx-pagina.cx-cheia')
+    const icone = cheia
+        ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'
+        : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
+    return `<button type="button" class="fis-mini cx-botao-cheia" data-cx-cheia onclick="alternarTelaCheiaCx()" title="${cheia ? 'Sair da tela cheia (Esc)' : 'Abrir o Fluxo de Caixa em tela cheia'}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg>
+        ${cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>`
+}
+
+async function alternarTelaCheiaCx(forcar) {
+    const pag = document.querySelector('.cx-pagina')
+    if (!pag) return
+    const cheia = typeof forcar === 'boolean' ? forcar : !pag.classList.contains('cx-cheia')
+    pag.classList.toggle('cx-cheia', cheia)
+    const botao = document.querySelector('[data-cx-cheia]')
+    if (botao) botao.outerHTML = botaoTelaCheiaCx()
+    if (cheia && !document.fullscreenElement) { try { await document.documentElement.requestFullscreen?.() } catch { } }
+    if (!cheia && document.fullscreenElement) document.exitFullscreen?.().catch(() => { })
+    setTimeout(() => estadoCx.graficos.forEach(g => g?.resize?.()), 250)
+}
+
+// Saiu pelo navegador (Esc nativo): o fluxo volta ao normal. Sem a Fullscreen API: Esc também volta.
+if (typeof document !== 'undefined') {
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && document.querySelector('.cx-pagina.cx-cheia')) alternarTelaCheiaCx(false)
+    })
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !document.fullscreenElement && document.querySelector('.cx-pagina.cx-cheia') && !document.querySelector('.popup, .overlay')) alternarTelaCheiaCx(false)
+    })
 }
 
 // ---------------- Bandeja da direita (03/12/2026): alertas financeiros + leituras do sistema
