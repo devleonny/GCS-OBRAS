@@ -135,8 +135,20 @@ function ajustarAlturaArvoreNatal() {
     // Tela em pé (celular): a árvore vem depois das pendências, na largura toda, e a página rola normalmente.
     if (matchMedia('(orientation: portrait), (max-width: 760px)').matches) return void (svg.style.maxHeight = '')
     // As informações ficam na lateral direita (festas.css): só o desenho ocupa a altura.
-    const sobra = window.innerHeight - svg.getBoundingClientRect().top - 40
-    svg.style.maxHeight = `${Math.max(220, sobra)}px`
+    // Desconta o que fica embaixo dele: margens, recuos e bordas de baixo de cada caixa em volta, até o body
+    // (cenário, coluna, plano de fundo, .tela). Antes era um chute de 40 px e sobrava uma rolagem pequena.
+    let folga = 0
+    for (let el = svg; el && el !== document.body; el = el.parentElement) {
+        const est = getComputedStyle(el)
+        folga += parseFloat(est.marginBottom) || 0
+        if (el !== svg) folga += (parseFloat(est.paddingBottom) || 0) + (parseFloat(est.borderBottomWidth) || 0)
+    }
+    const maximo = sobra => `${Math.max(220, Math.floor(sobra))}px`
+    svg.style.maxHeight = maximo(window.innerHeight - svg.getBoundingClientRect().top - folga)
+    // O que ainda passar da tela (ex.: a lateral de informações mais alta que o desenho) sai do desenho também.
+    const tela = svg.closest('.tela')
+    const excesso = tela ? tela.scrollHeight - tela.clientHeight : 0
+    if (excesso > 0) svg.style.maxHeight = maximo(svg.getBoundingClientRect().height - excesso)
 }
 window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
 
