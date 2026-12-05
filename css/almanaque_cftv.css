@@ -24,6 +24,9 @@
     gap: 18px;
     padding: 18px;
     box-sizing: border-box;
+    /* .tela é coluna flex de altura fixa: sem flex: none, o min-height abaixo deixa a .alm encolher
+       até a altura da janela e o texto passa para fora do fundo branco ao rolar. */
+    flex: none;
     min-height: 100%;
     background: var(--alm-fundo);
     color: var(--alm-tinta);
