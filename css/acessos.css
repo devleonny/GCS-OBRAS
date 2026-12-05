@@ -1,8 +1,8 @@
-/* Central de Acessos (js/acessos.js) */
+/* Central de Acessos (js/acessos.js): fundo branco do layout financeiro (.fin-tela), sem bandeja. */
+.ac-tela { font-family: Inter, Arial, sans-serif; }
 .ac-quadro {
     background: #fff;
-    border-radius: 10px;
-    padding: 12px;
+    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;

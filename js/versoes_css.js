@@ -1,7 +1,7 @@
 // Gerado por scripts/versionar.js; não editar à mão.
 // Versão (hash do conteúdo) de cada CSS, para URLs montadas fora do HTML, como no pdf().
 const VERSOES_CSS = {
-    "acessos": "ad322902",
+    "acessos": "613cc82a",
     "agenda": "3a6696f2",
     "almanaque_cftv": "a0216655",
     "assistente_gcs": "5ab43bf6",

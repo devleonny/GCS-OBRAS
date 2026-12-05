@@ -111,8 +111,9 @@ async function telaCentralAcessos() {
 function desenharCentralAcessos() {
     const abas = [['usuarios', 'Usuários'], ['perfis', 'Perfis'], ['historico', 'Histórico']]
     tela.innerHTML = `
-        <div class="pagina-conteudo">
-            <div class="cabecalho-pagina"><h2>Central de Acessos</h2></div>
+        <div class="fis-pagina fin-tela ac-tela">
+            <section class="fin-janela">
+            <header class="fin-janela-topo"><h2>Central de Acessos</h2></header>
             <div class="ac-quadro">
                 <div class="ac-abas">
                     ${abas.map(([k, t]) => `<button type="button" class="${estadoAcessos.aba === k ? 'ativo' : ''}" onclick="trocarAbaAcessos('${k}')">${t}</button>`).join('')}
@@ -125,6 +126,7 @@ function desenharCentralAcessos() {
                 </div>
                 <div class="ac-corpo" data-ac-corpo></div>
             </div>
+            </section>
         </div>`
     desenharCorpoAcessos()
 }
