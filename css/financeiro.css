@@ -1413,7 +1413,6 @@
 .fin-comp-anexar .fin-icone, .fin-comp-celula .fin-icone { width: 14px; height: 14px; }
 
 /* Contratos no layout financeiro (04/12/2026): uma linha por contrato, o que não cabe termina em "..." */
-.ctr-tela .fin-barra { margin-left: auto; justify-content: flex-end; }
 .ctr-tela .tabela > tbody td { white-space: nowrap; line-height: 1.25; }
 .ctr-tela .tabela > tbody > tr.ctr-linha { cursor: pointer; }
 .ctr-tela .tabela th.fin-col-marcar,
