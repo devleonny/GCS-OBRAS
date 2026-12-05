@@ -1100,6 +1100,10 @@ function calcularAlturaDisponivelTabela(div) {
             topo += pai.scrollTop
             break
         }
+        // Borda de baixo de quem envolve a tabela (ex.: 1px da .modtab) também ocupa altura: sem contar,
+        // sobrava 1px e a tela rolava um tiquinho (Controle Logístico, 05/12/2026). Do contêiner que rola não
+        // conta: o limite dele já é por dentro da borda (clientHeight).
+        reserva += parseFloat(estilo.borderBottomWidth) || 0
     }
 
     return Math.max(0, Math.floor(Math.min(limite - topo - reserva, limiteInterno)))
