@@ -202,7 +202,8 @@ const ORDEM_ENFEITES_NATAL = ['fio0', 'bola0', 'fio1', 'bola1', 'bola2', 'festao
 
 // caixas: presentes da equipe e caixas extras (caixasArvoreNatal).
 function svgArvoreNatal(caixas) {
-    const ligados = new Set(ORDEM_ENFEITES_NATAL)
+    // Sem os festões dourados (05/12/2026: a faixa amarela ficou feia).
+    const ligados = new Set(ORDEM_ENFEITES_NATAL.filter(e => !e.startsWith('festao')))
     const camadas = [[118, 266, 106], [84, 206, 84], [50, 148, 60], [20, 92, 38]]   // [topo, base, meia largura]
     const verde = camadas.map(([t, b, w]) => `
         <path d="M130 ${t} L${130 + w} ${b} Q130 ${b + 16} ${130 - w} ${b} Z" fill="#17603a"/>
