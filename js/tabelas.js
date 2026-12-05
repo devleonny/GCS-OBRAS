@@ -62,7 +62,7 @@ async function modTab(configuracoes) {
 
     const ths = Object.entries(colunas)
         .map(([th, query]) => `
-        <th onclick="ordenarColuna({ pag: '${pag}', path: '${query.chave || ''}' })" style="cursor: pointer;"${query.celular === false ? ' data-celular="nao"' : ''}${query.principal ? ' data-principal="S"' : ''}>
+        <th ${query.semOrdenar ? 'style="cursor: default;"' : `onclick="ordenarColuna({ pag: '${pag}', path: '${query.chave || ''}' })" style="cursor: pointer;"`}${query.celular === false ? ' data-celular="nao"' : ''}${query.principal ? ' data-principal="S"' : ''}>
             <div style="${horizontal}; width: 100%; justify-content: space-between; gap: 1rem;">
                 <span>${th}</span>
                 <span data-ordem="${query.chave || ''}"></span>
@@ -73,6 +73,9 @@ async function modTab(configuracoes) {
 
     const pesquisa = (await Promise.all(
         Object.entries(colunas).map(async ([th, query]) => {
+            // semFiltro (05/12/2026): coluna com chave (pode ser arrastada e recolhida) mas sem campo de pesquisa.
+            if (query.semFiltro)
+                return '<th style="background-color: white;"></th>'
             if (!query.chave)
                 return `
                     <th style="background-color: white;">

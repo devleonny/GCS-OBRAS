@@ -94,24 +94,8 @@ async function pintarComissoesOrcamentos() {
     pintar()
 }
 
-// Colunas sem ordenar pelo título (os campos não existem na base). O funil fica só no Comissionado.
-function prepararColunaComissaoOrc(tabela) {
-    const titulos = [...tabela.querySelectorAll(':scope > thead > tr:first-child > th')]
-    for (const [nome, dica, semFunil] of [
-        ['Comissionado', 'Orçamentos comissionados (só aparece para quem tem acesso)', false],
-        ['Comissão (R$)', 'Total do orçamento × percentual da comissão', true]
-    ]) {
-        const indice = titulos.findIndex(t => t.querySelector('span')?.textContent.trim() === nome)
-        if (indice < 0) continue
-        const th = titulos[indice]
-        th.removeAttribute('onclick')
-        th.style.cursor = 'default'
-        th.title = dica
-        if (!semFunil) continue
-        const filtro = tabela.querySelector(`:scope > thead > tr:nth-child(2) > th:nth-child(${indice + 1})`)
-        if (filtro?.querySelector('img')) filtro.innerHTML = ''
-    }
-}
+// As duas colunas não ordenam (os campos não existem na base) e a de valor não tem funil: semOrdenar e semFiltro
+// no modTab (js/orcamentos.js). Têm chave para poderem ser arrastadas e recolhidas como as outras.
 
 // ---------------------------------------------------------------- Dados do Cliente do orçamento
 

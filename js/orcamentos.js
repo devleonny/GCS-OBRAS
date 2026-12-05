@@ -182,7 +182,10 @@ async function telaOrcamentos() {
             'Responsáveis': { chave: 'responsaveis' },
             // Comissionado (js/comissoes_orcamento.js): só para quem tem a chave na Central de Acessos. O funil vai
             // como "comissionado" e o servidor resolve presa a quem pesquisa; sem ordenação.
-            ...(typeof veComissao === 'function' && veComissao() ? { 'Comissionado': { chave: 'comissionado' }, 'Comissão (R$)': {} } : {}),
+            ...(typeof veComissao === 'function' && veComissao() ? {
+                'Comissionado': { chave: 'comissionado', semOrdenar: true },
+                'Comissão (R$)': { chave: 'comissao_valor', semOrdenar: true, semFiltro: true }
+            } : {}),
             'Valor original': { chave: 'total_bruto', tipoPesquisa: 'valor' },
             'Desc. / Acrés.': { chave: 'diferenca_pct', tipoPesquisa: 'valor' },
             'Diferença': { chave: 'diferenca', tipoPesquisa: 'valor' },
@@ -239,10 +242,7 @@ async function aposCarregarOrcamentos() {
         thMarcar.innerHTML = '<input type="checkbox" class="fin-marcar" data-marcar-todos-orc title="Marcar todos desta página" aria-label="Marcar todos desta página" onclick="event.stopPropagation(); marcarTodosOrcamentos(this)">'
     }
     prepararColunaPrioridadeOrc(tabela)
-    if (typeof prepararColunaComissaoOrc === 'function') {
-        prepararColunaComissaoOrc(tabela)
-        agendarComissoesOrcamentos()
-    }
+    if (typeof agendarComissoesOrcamentos === 'function') agendarComissoesOrcamentos()
     const filtroMarcar = tabela.querySelector(':scope > thead > tr:nth-child(2) > th:not(.tabela-coluna-detalhes)')
     if (filtroMarcar?.querySelector('img')) filtroMarcar.innerHTML = ''
     desenharSelecaoOrcamentos()

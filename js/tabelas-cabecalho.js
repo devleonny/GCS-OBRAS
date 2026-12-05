@@ -34,7 +34,7 @@ const dataBrCab = iso => iso ? String(iso).slice(0, 10).split('-').reverse().joi
 function colunasCab(pag) {
     const desloc = controles[pag]?.detalhes ? 1 : 0
     const cols = Object.entries(controles[pag]?.colunas || {}).map(([titulo, c], i) => ({
-        idx: i + desloc, titulo, chave: c.chave || '',
+        idx: i + desloc, titulo, chave: c.chave || '', semFiltro: !!c.semFiltro, semOrdenar: !!c.semOrdenar,
         tipo: c.filtro || (c.tipoPesquisa === 'data' ? 'data' : c.tipoPesquisa === 'select' ? 'lista' : (c.tipoOrdenacao === 'numero' || ['valor', 'nota'].includes(c.tipoPesquisa)) ? 'numero' : 'texto'),
         // Coluna numérica: op do servidor ('nota' = número de nota pelo número curto; ver tabelas.js).
         opValor: c.tipoPesquisa === 'nota' ? 'nota' : 'valor',
@@ -569,7 +569,7 @@ async function cabecalhoAvancadoTabela(pag, { prefKey = pag } = {}) {
             const p = escCab(pag), k = escCab(c.chave)
             th.dataset.cabChave = c.chave
             th.draggable = true
-            th.title = 'Clique para ordenar · segure e arraste para mudar a coluna de lugar'
+            th.title = c.semOrdenar ? 'Segure e arraste para mudar a coluna de lugar' : 'Clique para ordenar · segure e arraste para mudar a coluna de lugar'
             th.setAttribute('ondragstart', `iniciarArrasteCab(event, '${p}', '${k}')`)
             th.setAttribute('ondragover', `sobreArrasteCab(event, '${p}', '${k}')`)
             th.setAttribute('ondragleave', 'sairArrasteCab(event)')
@@ -605,7 +605,7 @@ function montarFiltrosFunil(pag, { forcar = false } = {}) {
         if (thVelho.classList.contains('cab-filtro-th')) return
         const i = Number(thVelho.dataset.col)
         const c = cols[i]
-        if (!c?.chave) return
+        if (!c?.chave || c.semFiltro) return
         // Troca o filtro do modTab (contentEditable / select / 2 datas) pelo funil + campo.
         const th = document.createElement('th')
         th.className = 'cab-filtro-th'
