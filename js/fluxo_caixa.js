@@ -439,7 +439,7 @@ const TIPOS_SINAL_CX = {
 }
 const FILTROS_SINAL_CX = [['TODOS', 'Tudo'], ['CAIXA', 'Caixa'], ['GASTOS', 'Gastos'], ['RECEBER', 'A receber'], ['OBRAS', 'Obras'], ['VEICULOS', 'Veículos'], ['OUTROS', 'Outros']]
 
-function resumoPeriodoCx(itens) {
+function resumoSinaisMesCx(itens) {
     const por = {}
     for (const a of itens) (por[a.acao?.regra] = por[a.acao?.regra] || []).push(a)
     const soma = (l, f) => l.reduce((t, a) => t + (Number(f(a)) || 0), 0)
@@ -499,7 +499,7 @@ function desenharBandejaCx() {
             <section class="cx-tempo-periodo cx-tempo-${pior}">
                 <span class="cx-tempo-no" aria-hidden="true"></span>
                 <div class="cx-tempo-cabeca"><b>${escFin(nomeMes(ym))}</b>${quando ? `<small>${quando}</small>` : ''}${novosMes ? `<i>${novosMes} ${novosMes === 1 ? 'novo' : 'novos'}</i>` : ''}</div>
-                <ul class="cx-tempo-resumo">${resumoPeriodoCx(itens).map(([n, t]) => `<li class="cx-tempo-resumo-${n}">${escFin(t)}</li>`).join('')}</ul>
+                <ul class="cx-tempo-resumo">${resumoSinaisMesCx(itens).map(([n, t]) => `<li class="cx-tempo-resumo-${n}">${escFin(t)}</li>`).join('')}</ul>
                 <ul class="cx-sinais">${itens.sort(ordemItem).map(linha).join('')}</ul>
             </section>`
     }
