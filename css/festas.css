@@ -432,12 +432,13 @@
    em cima das pendências (direita). Em pé ou estreita, empilha: saudação e pendências primeiro, árvore no fim. */
 .planoFundo:has(> .inicio-natal) { align-items: stretch; }
 .inicio-natal { display: flex; align-items: stretch; gap: 1rem; width: 100%; min-width: 0; }
-/* Árvore com largura que acompanha a janela (o SVG e os presentes dentro dele escalam): com 580px fixos, em telas de
-   notebook a saudação ficava espremida numa coluna estreita e o "Ver pendências de" passava da borda. */
-.inicio-natal-arvore { flex: 0 1 clamp(360px, 45%, 580px); min-width: 0; display: flex; }
+/* Árvore com 580 px enquanto couber; só encolhe quando a coluna da direita (saudação e pendências) chega ao mínimo de
+   420 px, ou seja, quando o menu aberto ou a janela menor espremem a tela. O SVG e os presentes dentro dele escalam.
+   Com a coluna da árvore em 540 px ou menos, o cenário empilha (@container arvore-inicio, mais abaixo). */
+.inicio-natal-arvore { flex: 0 1 580px; min-width: 0; display: flex; }
 .inicio-natal-arvore > .arvore-natal-coluna { display: flex; flex-basis: auto; width: 100%; }
 .inicio-natal-arvore .arvore-natal { flex: 1; min-width: 0; }
-.inicio-natal-resto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.inicio-natal-resto { flex: 1 1 auto; min-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 /* Saudação na coluna da direita: logo, texto e "Ver pendências de" quebram linha em vez de espremer o texto. */
 .inicio-natal-resto .inicio-saudacao { flex-wrap: wrap; width: 100%; box-sizing: border-box; }
 .inicio-natal-resto .inicio-saudacao > span:not(.logo-gcs-natal) { flex: 1 1 14rem; min-width: 0; }
@@ -446,6 +447,7 @@
 @media screen and (orientation: portrait), screen and (max-width: 760px) {
     .inicio-natal { flex-direction: column; }
     .inicio-natal-arvore { order: 2; flex: none; }   /* em coluna, o flex-basis viraria altura */
+    .inicio-natal-resto { min-width: 0; }
     .inicio-natal-arvore > .arvore-natal-coluna { width: 100%; }
 }
 .arvore-natal {
