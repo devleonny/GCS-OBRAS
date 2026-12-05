@@ -213,7 +213,7 @@ function caixasArvoreNatal() {
 }
 
 // Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y). Com brinde: fechado brilha e abre no clique;
-// aberto fica com a tampa levantada e luz saindo de dentro.
+// aberto fica fechado e meio transparente, sem clique (05/12/2026: para alcançar as caixas de trás).
 function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '', brinde = null, aberto = false } = {}) {
     const [w, h] = TAMANHOS_PRESENTE_NATAL[tamanho] || TAMANHOS_PRESENTE_NATAL.M
     const c = CORES_PRESENTE_NATAL[cor] || CORES_PRESENTE_NATAL.vermelho, l = CORES_PRESENTE_NATAL[laco] || CORES_PRESENTE_NATAL.dourado
@@ -221,11 +221,10 @@ function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = 
     const classes = ['presente-natal', brinde && !aberto ? 'brinde-natal' : '', aberto ? 'brinde-aberto' : ''].filter(Boolean).join(' ')
     const clique = brinde && !aberto ? ` data-brinde="${brinde}" onclick="abrirBrindeNatal(${brinde})"` : ''
     return `<g class="${classes}"${meu ? ' data-meu="S"' : ''}${clique}>${titulo ? `<title>${escNatal(titulo)}</title>` : ''}
-        ${aberto ? `<ellipse cx="${x}" cy="${y0 + tampa}" rx="${w * .42}" ry="3" fill="#ffe680"/><path d="M${x - w * .3} ${y0 + tampa} L${x - w * .5} ${y0 - h * .6} L${x + w * .5} ${y0 - h * .6} L${x + w * .3} ${y0 + tampa} Z" fill="url(#brinde-luz)"/>` : ''}
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="${c}" stroke="#0003"/>
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="url(#presente-sombra)"/>
         <rect x="${x - fita / 2}" y="${y0 + tampa - 1}" width="${fita}" height="${h - tampa + 1}" fill="${l}"/>
-        <g${aberto ? ` transform="rotate(-28 ${x0} ${y0 + tampa}) translate(-4 -9)"` : ''}><g class="presente-tampa">
+        <g><g class="presente-tampa">
             <rect x="${x0 - 1.5}" y="${y0}" width="${w + 3}" height="${tampa}" rx="1.5" fill="${c}" stroke="#0003"/>
             <rect x="${x - fita / 2}" y="${y0}" width="${fita}" height="${tampa}" fill="${l}"/>
             <path d="M${x} ${y0} c-${w * .32} -${h * .42} -${w * .42} ${h * .02} 0 0 M${x} ${y0} c${w * .32} -${h * .42} ${w * .42} ${h * .02} 0 0" fill="${l}" stroke="${l}" stroke-width="2.2" stroke-linejoin="round"/>

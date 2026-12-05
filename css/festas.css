@@ -625,7 +625,7 @@
 .presente-natal.estourou { animation: none; filter: drop-shadow(0 0 10px #ffe680); }
 .presente-natal.estourou .presente-tampa { transform: translate(-10px, -30px) rotate(-40deg); opacity: 0; }
 .presente-natal.perdeu { animation: none; filter: grayscale(.8) brightness(.7); }
-.presente-natal.brinde-aberto { cursor: default; }
+.presente-natal.brinde-aberto { opacity: .35; pointer-events: none; }
 .confete-natal { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 3; }
 .confete-natal > i {
     position: absolute; left: -3px; top: -3px; width: 6px; height: 9px; border-radius: 1px; background: var(--c);
