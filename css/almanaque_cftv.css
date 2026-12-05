@@ -58,6 +58,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -99,6 +100,7 @@
     all: unset;
     display: flex;
     width: 100%;   /* <button> fica da largura do texto; o destaque vai até a borda da coluna */
+    box-sizing: border-box;   /* o all: unset acima volta para content-box: 100% + recuo passava da coluna */
     gap: 8px;
     align-items: baseline;
     padding: 7px 10px;
