@@ -13,6 +13,8 @@ self.addEventListener('push', evento => {
     evento.waitUntil(self.registration.showNotification(dados.titulo || 'GCS', {
         body: dados.corpo || '',
         icon: '/icons/icon-192.png',
+        // Ícone pequeno da barra do celular (Android): o "S" do GCS em branco no lugar do sino padrão.
+        badge: '/icons/badge-gcs.png',
         tag: dados.tag || undefined,
         renotify: !!dados.tag,
         lang: 'pt-BR',
