@@ -426,7 +426,7 @@
 }
 
 /* Árvore de Natal da tela inicial (js/natal_arvore.js): primeira coluna ao lado das pendências. */
-.planoFundo .arvore-natal-coluna { order: -1; flex-basis: 360px; width: 360px; }
+.planoFundo .arvore-natal-coluna { order: -1; flex-basis: 580px; width: 580px; }
 /* Com a árvore, as colunas começam na esquerda (árvore e depois as pendências). */
 .planoFundo .b-painel:has(.arvore-natal-coluna) { justify-content: flex-start; }
 .arvore-natal {
@@ -449,7 +449,7 @@
         linear-gradient(#0e1c3a, #1b2f55 65%, #2a4470);
     box-shadow: inset 0 0 0 1px #ffffff22;
 }
-.arvore-natal-svg { width: 100%; max-width: 340px; height: auto; display: block; overflow: visible; }
+.arvore-natal-svg { width: 100%; height: auto; display: block; overflow: visible; }
 .arvore-natal-svg > ellipse { fill: #eef4ff; opacity: .85; }
 .arvore-estrela { transform-box: fill-box; transform-origin: center; animation: arvore-estrela 2.6s ease-in-out infinite; }
 .arvore-estrela-brilho { animation: arvore-estrela-brilho 2.6s ease-in-out infinite; }
@@ -517,7 +517,7 @@
 .varal-natal > small { font-size: 11px; opacity: .8; letter-spacing: .3px; }
 /* Cada fileira de etiquetas pendurada num fio (linha clara a cada 24 px, a altura de uma fileira). */
 .varal-etiquetas {
-    width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; padding: 0 4px;
+    width: 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 5px; padding: 0 4px;
     background: repeating-linear-gradient(to bottom, transparent 0 3px, #ffffff55 3px 4px, transparent 4px 24px);
 }
 .varal-etiqueta {
@@ -531,21 +531,41 @@
 .varal-etiqueta.minha { background: #ffd23f; color: #5a3300; }
 
 .arvore-natal-cena { position: relative; width: 100%; display: flex; justify-content: center; }
+/* 05/12/2026: cenário largo e sem rolagem: varal em cima na largura toda, árvore à esquerda e as informações (contagem,
+   avisos, botões) na lateral direita. Em pé (celular), tudo empilhado. */
+.arvore-natal {
+    display: grid; grid-template-columns: minmax(0, 1fr) 190px; grid-template-areas: 'varal varal' 'cena info';
+    align-items: center; gap: 6px 10px;
+}
+.arvore-natal > .varal-natal { grid-area: varal; width: auto; margin: 0 -8px; }   /* fios de canto a canto da moldura */
+.arvore-natal > .varal-natal .varal-etiquetas { padding: 0 14px; }
+.arvore-natal > .arvore-natal-cena, .arvore-natal > .arvore-natal-svg { grid-area: cena; }
+.arvore-natal > .arvore-natal-rodape { grid-area: info; align-items: stretch; text-align: center; }
+.arvore-natal-rodape button { white-space: normal; line-height: 1.3; }
+@media screen and (orientation: portrait) {
+    .arvore-natal { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'varal' 'cena' 'info'; }
+}
 
 /* Bilhete: papel em duas metades; dobrado, a de cima fica virada sobre a de baixo (só aparece o verso com o lacre).
    Abrir: vai para o meio, cresce e desdobra; fechar: dobra e volta para o canto. */
-/* Varal do bilhete (na frente da árvore): faixa de 10% a 32% da altura da cena; o pregador fica no ponto do fio
-   em x = 15%, y ≈ 27,5% da cena (t = .2 da curva). O bilhete dobrado mostra só a metade de baixo, por isso o topo dele
-   sobe meia altura acima do pregador. */
-.varal-bilhete { position: absolute; left: 0; top: 10%; width: 100%; height: 22%; z-index: 1; pointer-events: none;
-    filter: drop-shadow(0 2px 1px #0006); overflow: visible; }
+/* Varal do bilhete (na frente da árvore), de canto a canto do cenário: a caixa vai da borda esquerda da moldura até a
+   direita (passa por cima da lateral de informações, 190 px + 10 px de vão + 8 px de borda) e ocupa de 10% a 32% da
+   altura da cena. O pregador fica no fio em x ≈ 11%, y ≈ 76% da caixa (t = .15 da curva); o bilhete dobrado mostra só a
+   metade de baixo, por isso o topo dele sobe meia altura acima do pregador. Aberto, vai para o meio da cena:
+   x = 8 px + metade da cena, y = 32% da cena (= 100% da caixa). */
+.varal-bilhete-caixa { position: absolute; left: -8px; right: -208px; top: 10%; height: 22%; z-index: 2; pointer-events: none; }
+.varal-bilhete { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 2px 1px #0006); overflow: visible; }
 .bilhete-natal {
-    position: absolute; left: calc(15% - 52px); top: calc(27.5% - 36px); width: 104px; height: 72px; padding: 0; border: 0;
-    background: none; cursor: pointer; z-index: 2; perspective: 500px; transform-origin: center;
+    position: absolute; left: calc(11% - 52px); top: calc(76% - 36px); width: 104px; height: 72px; padding: 0; border: 0;
+    background: none; cursor: pointer; z-index: 2; perspective: 500px; transform-origin: center; pointer-events: auto;
     transform: perspective(600px) rotateY(18deg);
     transition: left .5s .65s, top .5s .65s, transform .5s .65s;
 }
-.bilhete-natal.aberto { left: 50%; top: 32%; transform: translate(-50%, -50%) scale(2.05); transition-delay: 0s; cursor: default; }
+.bilhete-natal.aberto { left: calc(8px + (100% - 216px) / 2); top: 100%; transform: translate(-50%, -50%) scale(2.05); transition-delay: 0s; cursor: default; }
+@media screen and (orientation: portrait) {
+    .varal-bilhete-caixa { right: -8px; }
+    .bilhete-natal.aberto { left: 50%; }
+}
 .bilhete-pregador {
     position: absolute; left: calc(50% - 4px); top: calc(50% - 9px); width: 8px; height: 17px; z-index: 3; border-radius: 2px;
     background: linear-gradient(90deg, #a9763f, #d8a868 45%, #9a6a36); box-shadow: 0 2px 2px #0006; transition: opacity .3s .5s;

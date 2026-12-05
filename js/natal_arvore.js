@@ -90,7 +90,7 @@ function desenharArvoreNatal() {
         <div class="arvore-natal-cena">${svgArvoreNatal(caixasArvoreNatal())}${bilheteNatal(amigo)}</div>
         <div class="arvore-natal-rodape">
             <span>🎁 ${presentes.length} ${presentes.length === 1 ? 'presente' : 'presentes'}${brindes.length
-            ? ` · <a href="#" onclick="verBrindesNatal(); return false">brindes: ${abertos} de ${brindes.length} abertos</a>` : ''}</span>
+            ? `<br><a href="#" onclick="verBrindesNatal(); return false">brindes: ${abertos} de ${brindes.length} abertos</a>` : ''}</span>
             ${avisos.map(a => `<small>${a}</small>`).join('')}
             ${aberto ? `<button type="button" onclick="colocarPresenteNatal()"${meuPresente ? ' disabled' : ''}>${meuPresente ? 'Seu presente já está na árvore ✓' : 'Colocar meu presente'}</button>` : ''}
             ${dono ? '<button type="button" class="arvore-natal-organizar" onclick="organizarNatal()">⚙ Amigo secreto e brindes</button>' : ''}
@@ -104,8 +104,8 @@ function ajustarAlturaArvoreNatal() {
     if (!svg) return
     // Tela em pé (celular): a árvore vem depois das pendências, na largura toda, e a página rola normalmente.
     if (matchMedia('(orientation: portrait)').matches) return void (svg.style.maxHeight = '')
-    const rodape = document.querySelector('.arvore-natal-rodape')?.offsetHeight || 0
-    const sobra = window.innerHeight - svg.getBoundingClientRect().top - rodape - 64
+    // As informações ficam na lateral direita (festas.css): só o desenho ocupa a altura.
+    const sobra = window.innerHeight - svg.getBoundingClientRect().top - 40
     svg.style.maxHeight = `${Math.max(220, sobra)}px`
 }
 window.addEventListener('resize', () => ajustarAlturaArvoreNatal())
@@ -122,7 +122,7 @@ function bilheteNatal({ sorteado, meu }) {
     if (!sorteado || !meu) return ''
     // Varal próprio, mais perto da tela: o fio vem grosso da esquerda (perto) e afina para a direita (longe), na frente
     // da árvore; o bilhete fica preso nele por um pregador, um pouco virado em perspectiva.
-    return `<svg class="varal-bilhete" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+    return `<div class="varal-bilhete-caixa"><svg class="varal-bilhete" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 29 Q35 37 100 5.6 L100 6.2 Q35 39.4 0 31.6 Z" fill="#e9dfc6"/>
         <path d="M0 31.6 Q35 39.4 100 6.2" fill="none" stroke="#0005" stroke-width=".6" vector-effect="non-scaling-stroke"/>
     </svg>
@@ -131,7 +131,7 @@ function bilheteNatal({ sorteado, meu }) {
             <span class="bilhete-baixo"><b class="bilhete-nome"></b></span>
             <span class="bilhete-cima"><span class="bilhete-frente">Você tirou</span><span class="bilhete-verso"><i></i></span></span>
         </span>
-    </button>`
+    </button></div>`
 }
 
 async function abrirBilheteNatal(botao) {
