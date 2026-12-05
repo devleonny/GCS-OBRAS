@@ -306,6 +306,9 @@ async function marcarTodasNotificacoesLidas() {
 async function abrirAcaoNotificacao(acao, titulo = '') {
     const { tipo } = acao || {}
     try {
+        // Técnico (js/tecnico_campo.js): abre o chamado na tela dele, já na pendência.
+        if (tipo === 'chamado' && acao.chamado && acesso?.permissao === 'técnico' && typeof abrirChamadoTec === 'function' && pode('ocorrencias.tecnico'))
+            return await abrirChamadoTec(acao.chamado, acao.aba || null)
         if (tipo === 'chamado' && acao.chamado) return await atalhoAuxiliar(acao.chamado, 'chamados', 'includes')
         if (tipo === 'pagamento' && acao.id) return await abrirDetalhesPagamentos(acao.id)
         if (tipo === 'colaborador' && acao.colaborador) return await irParaColaborador(acao.colaborador, acao.requisicao)
