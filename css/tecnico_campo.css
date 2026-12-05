@@ -14,6 +14,8 @@
     background: #f3f6f4;
     border-radius: 14px;
     min-height: 100%;
+    /* .tela é coluna flex: sem isso o fundo encolhia até a altura visível e o conteúdo passava por fora. */
+    flex: none;
     box-sizing: border-box;
     color: var(--tec-texto);
     text-align: left;
