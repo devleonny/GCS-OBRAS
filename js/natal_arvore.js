@@ -209,24 +209,30 @@ function svgArvoreNatal(caixas) {
         <path d="M130 ${t} L${130 + w} ${b} Q130 ${b + 16} ${130 - w} ${b} Z" fill="#17603a"/>
         <path d="M130 ${t} L${130 - w} ${b} Q${130 - w * .45} ${b + 12} 130 ${b + 14} Z" fill="#23824d"/>`).join('')
 
-    // Fios de luz atravessando cada camada, com as lâmpadas piscando em três grupos.
+    // Pisca-pisca enrolado na árvore (05/12/2026): um fio só, em espiral do topo até a base. Na frente, cada volta desce
+    // da esquerda para a direita, curvada como se contornasse o cone; a parte de trás fica escondida pela árvore.
+    // Lâmpadas espaçadas por igual ao longo do fio, piscando em três grupos.
+    const meiaLargura = y => Math.max(0, ...camadas.map(([t, b, w]) => y >= t && y <= b ? w * (y - t) / (b - t) : 0)) - 2
     let luzes = '', n = 0
-    camadas.forEach(([t, b, w], k) => {
-        const f = .66, y = t + (b - t) * f, meia = w * f
-        const a = [130 - meia + 3, y - 5], c = [130 + meia - 3, y + 7], m = [130, y + 18]
-        const qtd = [8, 7, 5, 3][k]
-        if (!ligados.has('fio' + k)) { n += qtd; return }
-        luzes += `<g class="enfeite-natal"><path d="M${a} Q${m} ${c}" fill="none" stroke="#f5d76e" stroke-opacity=".55" stroke-width="1.4"/>`
-        for (let i = 0; i < qtd; i++) {
-            const s = (i + .5) / qtd, u = 1 - s
-            const x = (u * u * a[0] + 2 * u * s * m[0] + s * s * c[0]).toFixed(1), yy = (u * u * a[1] + 2 * u * s * m[1] + s * s * c[1] + 3).toFixed(1)
-            const ci = n % LUZES_ARVORE_NATAL.length
-            luzes += `<g class="pisca-lampada pisca-g${n % 3}"><circle class="pisca-brilho" cx="${x}" cy="${yy}" r="9" fill="url(#arvore-luz-${ci})"/>
-                <circle cx="${x}" cy="${yy}" r="3.4" fill="${LUZES_ARVORE_NATAL[ci]}"/></g>`
-            n++
+    if (ligados.has('fio0')) {
+        const voltas = 6, topo = 46, base = 252, passo = (base - topo) / voltas
+        luzes += '<g class="enfeite-natal">'
+        for (let v = 0; v < voltas; v++) {
+            const y1 = topo + v * passo, y2 = y1 + passo * .5
+            const a = [130 - meiaLargura(y1), y1], c = [130 + meiaLargura(y2), y2], m = [130, (y1 + y2) / 2 + 9 + v * 1.5]
+            luzes += `<path d="M${a} Q${m} ${c}" fill="none" stroke="#2b3b2b" stroke-opacity=".7" stroke-width="1.2"/>`
+            const qtd = Math.max(3, Math.round((c[0] - a[0]) / 17))
+            for (let i = 0; i < qtd; i++) {
+                const s_ = (i + .5) / qtd, u = 1 - s_
+                const x = (u * u * a[0] + 2 * u * s_ * m[0] + s_ * s_ * c[0]).toFixed(1), yy = (u * u * a[1] + 2 * u * s_ * m[1] + s_ * s_ * c[1] + 2.5).toFixed(1)
+                const ci = n % LUZES_ARVORE_NATAL.length
+                luzes += `<g class="pisca-lampada pisca-g${n % 3}"><circle class="pisca-brilho" cx="${x}" cy="${yy}" r="9" fill="url(#arvore-luz-${ci})"/>
+                    <circle cx="${x}" cy="${yy}" r="3.4" fill="${LUZES_ARVORE_NATAL[ci]}"/></g>`
+                n++
+            }
         }
         luzes += '</g>'
-    })
+    }
     // Festão dourado: faixa ondulada no terço de cima de cada camada, com brilhinhos.
     const festoes = camadas.map(([t, b, w], k) => {
         if (!ligados.has('festao' + k)) return ''
