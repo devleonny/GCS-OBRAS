@@ -103,7 +103,7 @@ function ajustarAlturaArvoreNatal() {
     const svg = document.querySelector('.arvore-natal-svg')
     if (!svg) return
     // Tela em pé (celular): a árvore vem depois das pendências, na largura toda, e a página rola normalmente.
-    if (matchMedia('(orientation: portrait)').matches) return void (svg.style.maxHeight = '')
+    if (matchMedia('(orientation: portrait), (max-width: 760px)').matches) return void (svg.style.maxHeight = '')
     // As informações ficam na lateral direita (festas.css): só o desenho ocupa a altura.
     const sobra = window.innerHeight - svg.getBoundingClientRect().top - 40
     svg.style.maxHeight = `${Math.max(220, sobra)}px`
