@@ -198,22 +198,24 @@ function lugaresPresentesNatal(n) {
 }
 
 // Caixas do pé da árvore: os presentes da equipe (com o brinde escondido, se houver) e as caixas extras de brinde.
-// As fechadas com brinde vêm primeiro (lugares do meio), para nunca caírem no "+N".
+// Lugar fixo, igual em todas as telas (05/12/2026): os presentes na ordem em que foram postos (o servidor manda por
+// criado_em) e depois as caixas extras pelo número; quem pôs o presente não muda de lugar até o fim da temporada.
 function caixasArvoreNatal() {
     const { presentes, brindes } = estadoArvoreNatal
     const porCaixa = new Map(brindes.map(b => [b.caixa, b]))
     const cores = Object.keys(CORES_PRESENTE_NATAL)
     const lista = presentes.map(p => ({ ...p, brinde: porCaixa.get('u:' + p.usuario) }))
-    brindes.filter(b => b.caixa?.startsWith('x:')).forEach(b => {
-        const n = Number(b.caixa.slice(2)) || 0
-        lista.push({ extra: true, cor: cores[(n * 3) % 8], laco: cores[(n * 3 + 1 + n % 6) % 8], tamanho: 'PMG'[n % 3], brinde: b })
-    })
-    const fechada = c => c.brinde && !c.brinde.ganhador ? 1 : 0
-    return lista.sort((a, b) => fechada(b) - fechada(a))
+    brindes.filter(b => b.caixa?.startsWith('x:'))
+        .map(b => ({ b, n: Number(b.caixa.slice(2)) || 0 }))
+        .sort((a, b) => a.n - b.n)
+        .forEach(({ b, n }) => {
+            lista.push({ extra: true, cor: cores[(n * 3) % 8], laco: cores[(n * 3 + 1 + n % 6) % 8], tamanho: 'PMG'[n % 3], brinde: b })
+        })
+    return lista
 }
 
 // Presente em SVG: caixa, tampa, fita e laço. Base no ponto (x, y). Com brinde: fechado brilha e abre no clique;
-// aberto fica fechado e meio transparente, sem clique (05/12/2026: para alcançar as caixas de trás).
+// aberto fica com a tampa de lado e luz saindo de dentro, sem reagir ao mouse (05/12/2026: o clique passa para as de trás).
 function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = '', brinde = null, aberto = false } = {}) {
     const [w, h] = TAMANHOS_PRESENTE_NATAL[tamanho] || TAMANHOS_PRESENTE_NATAL.M
     const c = CORES_PRESENTE_NATAL[cor] || CORES_PRESENTE_NATAL.vermelho, l = CORES_PRESENTE_NATAL[laco] || CORES_PRESENTE_NATAL.dourado
@@ -221,10 +223,11 @@ function svgPresenteNatal({ cor, laco, tamanho }, x, y, { meu = false, titulo = 
     const classes = ['presente-natal', brinde && !aberto ? 'brinde-natal' : '', aberto ? 'brinde-aberto' : ''].filter(Boolean).join(' ')
     const clique = brinde && !aberto ? ` data-brinde="${brinde}" onclick="abrirBrindeNatal(${brinde})"` : ''
     return `<g class="${classes}"${meu ? ' data-meu="S"' : ''}${clique}>${titulo ? `<title>${escNatal(titulo)}</title>` : ''}
+        ${aberto ? `<ellipse cx="${x}" cy="${y0 + tampa}" rx="${w * .42}" ry="3" fill="#ffe680"/><path d="M${x - w * .3} ${y0 + tampa} L${x - w * .5} ${y0 - h * .6} L${x + w * .5} ${y0 - h * .6} L${x + w * .3} ${y0 + tampa} Z" fill="url(#brinde-luz)"/>` : ''}
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="${c}" stroke="#0003"/>
         <rect x="${x0}" y="${y0 + tampa - 1}" width="${w}" height="${h - tampa + 1}" rx="1.5" fill="url(#presente-sombra)"/>
         <rect x="${x - fita / 2}" y="${y0 + tampa - 1}" width="${fita}" height="${h - tampa + 1}" fill="${l}"/>
-        <g><g class="presente-tampa">
+        <g${aberto ? ` transform="rotate(-28 ${x0} ${y0 + tampa}) translate(-4 -9)"` : ''}><g class="presente-tampa">
             <rect x="${x0 - 1.5}" y="${y0}" width="${w + 3}" height="${tampa}" rx="1.5" fill="${c}" stroke="#0003"/>
             <rect x="${x - fita / 2}" y="${y0}" width="${fita}" height="${tampa}" fill="${l}"/>
             <path d="M${x} ${y0} c-${w * .32} -${h * .42} -${w * .42} ${h * .02} 0 0 M${x} ${y0} c${w * .32} -${h * .42} ${w * .42} ${h * .02} 0 0" fill="${l}" stroke="${l}" stroke-width="2.2" stroke-linejoin="round"/>
