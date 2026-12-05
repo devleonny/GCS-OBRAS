@@ -557,6 +557,11 @@ function mostrarMenus(operacao) {
     const menu = document.querySelector('.side-menu').classList
     const tela = document.querySelector('.tela').classList
 
+    // Celular em pé: o menu abre por baixo da barra do topo; começa abaixo da altura real dela
+    // (a barra muda de altura conforme os ícones e o recorte da tela).
+    const barra = document.querySelector('.toolbar-top')
+    document.documentElement.style.setProperty('--toolbar-real', `${barra?.offsetHeight || 0}px`)
+
     menu.toggle('active')
     tela.toggle('active')
 

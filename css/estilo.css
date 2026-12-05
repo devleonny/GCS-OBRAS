@@ -1558,6 +1558,8 @@ input:focus {
         width: min(90vw, 300px);
         transform: translateX(-100%);
         transition: transform 0.3s ease;
+        /* Afastamento do topo: a barra (z-index maior) cobria a logo (--toolbar-real em mostrarMenus). */
+        padding-top: calc(var(--toolbar-real, 0px) + 12px);
     }
 
     .side-menu.active {

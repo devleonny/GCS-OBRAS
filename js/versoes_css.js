@@ -21,7 +21,7 @@ const VERSOES_CSS = {
     "dashboard_chamados": "fdb446cc",
     "dashboards": "6ba90254",
     "enderecos": "1165f40a",
-    "estilo": "a0a70b27",
+    "estilo": "97e33c7c",
     "estoque": "ff848a67",
     "excel_layout": "de02bfa0",
     "festas": "3ce3e654",
