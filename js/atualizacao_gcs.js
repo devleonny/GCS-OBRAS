@@ -341,7 +341,6 @@ const AtualizacaoGCS = (() => {
         const item = acessoDaTela(nome)
         if (item?.acesso && !pode(item.acesso)) return null
         if (item?.soAdm && acesso?.permissao !== 'adm') return null
-        if (item?.soUsuarios && !item.soUsuarios.includes(acesso?.usuario)) return null
         return nome === 'telaInicialGCS' ? null : v
     }
 

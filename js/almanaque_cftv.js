@@ -1,5 +1,5 @@
 // ALMANAQUE CFTV (menu "Almanaque CFTV", 05/12/2026): material de estudo sobre CFTV, das câmeras
-// ao orçamento. O item do menu só aparece para os usuários de soUsuarios (js/esquema_botoes.js).
+// ao orçamento. Menu e capítulos internos pela chave almanaque_cftv.ver (Central de Acessos).
 //
 // Aqui: a tela (índice, busca, capítulos), os desenhos em SVG e as calculadoras.
 // O texto dos capítulos e o glossário ficam em js/almanaque_cftv_conteudo.js (ALM_CAPITULOS, ALM_GLOSSARIO).
