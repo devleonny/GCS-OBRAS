@@ -1411,3 +1411,13 @@
 .fin-comp-celula { display: inline-flex; gap: 4px; }
 .fin-comp-anexar { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .fin-comp-anexar .fin-icone, .fin-comp-celula .fin-icone { width: 14px; height: 14px; }
+
+/* Contratos no layout financeiro (04/12/2026) */
+.ctr-tela .fin-barra { margin-left: auto; }
+.ctr-tela .ctr-linha { cursor: pointer; }
+.ctr-anexos { gap: 6px; }
+.ctr-anexos a { display: inline-flex; align-items: center; gap: 3px; max-width: 140px; color: #2f5d8a; text-decoration: none; }
+.ctr-anexos a:hover { text-decoration: underline; }
+.ctr-anexos a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctr-anexos a .fin-icone { width: 13px; height: 13px; flex: none; }
+.ctr-sem-anexo { color: #a6520c; font-size: 12px; }
