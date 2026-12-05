@@ -1412,12 +1412,23 @@
 .fin-comp-anexar { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .fin-comp-anexar .fin-icone, .fin-comp-celula .fin-icone { width: 14px; height: 14px; }
 
-/* Contratos no layout financeiro (04/12/2026) */
-.ctr-tela .fin-barra { margin-left: auto; }
-.ctr-tela .ctr-linha { cursor: pointer; }
-.ctr-anexos { gap: 6px; }
-.ctr-anexos a { display: inline-flex; align-items: center; gap: 3px; max-width: 140px; color: #2f5d8a; text-decoration: none; }
+/* Contratos no layout financeiro (04/12/2026): uma linha por contrato, o que não cabe termina em "..." */
+.ctr-tela .fin-barra { margin-left: auto; justify-content: flex-end; }
+.ctr-tela .tabela > tbody td { white-space: nowrap; line-height: 1.25; }
+.ctr-tela .tabela > tbody > tr.ctr-linha { cursor: pointer; }
+.ctr-tela .tabela th.fin-col-marcar,
+.ctr-tela .tabela td.fin-col-marcar { width: 1.6rem; min-width: 1.6rem; padding-inline: 4px; text-align: center; }
+.ctr-tela .tabela > tbody td.ctr-corta { max-width: 150px; overflow: hidden; }
+.ctr-tela .tabela > tbody td.ctr-corta.ctr-largo { max-width: 260px; }
+.ctr-tela .tabela > tbody td.ctr-corta > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctr-tela .tabela > tbody td.ctr-col-anexos { max-width: 220px; }
+.ctr-tela .tabela > tbody td.ctr-col-anexos > .ctr-anexos { display: flex; align-items: center; gap: 6px; }
+.ctr-anexos a { display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 140px; flex: 0 1 auto; color: #2f5d8a; text-decoration: none; }
 .ctr-anexos a:hover { text-decoration: underline; }
 .ctr-anexos a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctr-anexos a .fin-icone { width: 13px; height: 13px; flex: none; }
 .ctr-sem-anexo { color: #a6520c; font-size: 12px; }
+@media (min-width: 801px) {
+    .ctr-tela .fin-painel { height: 0; min-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+    .ctr-tela .fin-painel > * { flex-shrink: 0; }
+}
