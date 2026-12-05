@@ -217,10 +217,10 @@ const esquemaBotoes = {
         },
         {
             nome: 'Contratos',
-            img: 'contratos',
+            img: 'contratos', svg: 'contratos',
             sub: [
                 { nome: 'Adicionar Contrato', funcao: 'gerenciarContrato', acesso: 'contratos.adicionar', img: 'baixar' },
-                { nome: 'Ver Contratos', funcao: 'telaContratos', acesso: 'contratos.ver', img: 'contratos' }
+                { nome: 'Ver Contratos', funcao: 'telaContratos', acesso: 'contratos.ver', svg: 'contratos' }
             ]
         },
         {
