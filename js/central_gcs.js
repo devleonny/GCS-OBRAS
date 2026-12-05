@@ -1588,6 +1588,13 @@ async function painelClientes(idOrcamento = null) {
         }
     ]
 
+    // Comissionado (js/comissoes_orcamento.js): só para quem tem a chave na Central de Acessos; logo depois das Tags.
+    const linhaComissao = typeof linhaComissaoDadosCliente === 'function' ? await linhaComissaoDadosCliente(idOrcamento) : null
+    if (linhaComissao) {
+        const depoisTags = linhas.findIndex(l => String(l.texto).includes('<span>Tags</span>'))
+        linhas.splice(depoisTags < 0 ? linhas.length : depoisTags + 1, 0, linhaComissao)
+    }
+
     // Um "Dados do Cliente" por vez: os campos têm id fixo (salvarDadosCliente, tags e cxOpcoes leem
     // pelo id/nome) e dois abertos misturariam os dados entre orçamentos.
     const formExistente = document.querySelector('#dadosClienteOrc')
@@ -1864,12 +1871,15 @@ async function salvarDadosCliente(idOrcamento) {
             const salvo = await enviar(`dados_orcamentos/${idOrcamento}/dados_orcam`, orcamentoBase.dados_orcam)
             if (!salvo || salvo.mensagem)
                 return popup({ mensagem: salvo?.mensagem || 'Falha ao salvar os dados' })
+            if (typeof salvarComissaoDadosCliente === 'function') await salvarComissaoDadosCliente(painel, idOrcamento)
             await abrirAtalhos(idOrcamento)
             perguntarVinculadosCliente(salvo.vinculadosCliente)
 
         } else {
 
             // Tags estão dentro do objeto, serão salvas junto do orçamento;
+            // comissionado também fica no rascunho (comissao_pendente) e é gravado depois do salvamento.
+            if (typeof salvarComissaoDadosCliente === 'function') await salvarComissaoDadosCliente(painel, null, orcamentoBase)
 
             baseOrcamento(orcamentoBase)
         }

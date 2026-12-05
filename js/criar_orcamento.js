@@ -1255,7 +1255,8 @@ async function enviarDadosOrcamento() {
             orcamentoBase.id = crypto.randomUUID()
         baseOrcamento(orcamentoBase)
 
-        const { origem, ...orcamentoFinal } = orcamentoBase // Origem não precisa continuar no objeto;
+        // Origem não precisa continuar no objeto; comissao_pendente nunca vai para dados_orcamentos (js/comissoes_orcamento.js).
+        const { origem, comissao_pendente, ...orcamentoFinal } = orcamentoBase
 
         // O chamado nasce no servidor, no mesmo salvamento (SCRIPTS/orcamento_chamado.js): direto pelo
         // orçamento → chamado próprio; pelo chamado → o chamado G passa a ser o ORC, ou o orçamento nasce
@@ -1276,6 +1277,8 @@ async function enviarDadosOrcamento() {
 
             if (contrato == 'sequencial')
                 return popup({ mensagem: 'ORC_sequencial detectado: Fale com o suporte.' })
+
+            if (typeof aplicarComissaoPendente === 'function') await aplicarComissaoPendente(orcamentoBase.id, comissao_pendente)
 
             // Já com o contrato definitivo: deixa o PDF pronto no cache, em segundo plano (sem await).
             preaquecerPdfOrcamento(orcamentoBase.id)

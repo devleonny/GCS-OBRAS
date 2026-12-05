@@ -41,7 +41,7 @@ const VERSOES_CSS = {
     "mapa": "565b7d1b",
     "notificacoes": "c351f8f9",
     "ocorrencias": "6382c411",
-    "orcamento": "e024d78c",
+    "orcamento": "7a9cf6ff",
     "os": "423f800a",
     "pagamentos": "315df1ae",
     "pdf": "e66db2e0",

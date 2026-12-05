@@ -180,6 +180,9 @@ async function telaOrcamentos() {
             'Alteração': { chave: 'timestamp', tipoPesquisa: 'data', tipoOrdenacao: 'epoch' },
             'Usuário': { chave: 'usuario' },
             'Responsáveis': { chave: 'responsaveis' },
+            // Comissionado (js/comissoes_orcamento.js): só para quem tem a chave na Central de Acessos. O funil vai
+            // como "comissionado" e o servidor resolve presa a quem pesquisa; sem ordenação.
+            ...(typeof veComissao === 'function' && veComissao() ? { 'Comissionado': { chave: 'comissionado' } } : {}),
             'Valor original': { chave: 'total_bruto', tipoPesquisa: 'valor' },
             'Desc. / Acrés.': { chave: 'diferenca_pct', tipoPesquisa: 'valor' },
             'Diferença': { chave: 'diferenca', tipoPesquisa: 'valor' },
@@ -236,6 +239,10 @@ async function aposCarregarOrcamentos() {
         thMarcar.innerHTML = '<input type="checkbox" class="fin-marcar" data-marcar-todos-orc title="Marcar todos desta página" aria-label="Marcar todos desta página" onclick="event.stopPropagation(); marcarTodosOrcamentos(this)">'
     }
     prepararColunaPrioridadeOrc(tabela)
+    if (typeof prepararColunaComissaoOrc === 'function') {
+        prepararColunaComissaoOrc(tabela)
+        agendarComissoesOrcamentos()
+    }
     const filtroMarcar = tabela.querySelector(':scope > thead > tr:nth-child(2) > th:not(.tabela-coluna-detalhes)')
     if (filtroMarcar?.querySelector('img')) filtroMarcar.innerHTML = ''
     desenharSelecaoOrcamentos()
@@ -507,6 +514,7 @@ async function criarLinhaOrcamento(orcamento) {
         <td class="orc-col-data">${esc(data)}</td>
         ${texto(usuario)}
         ${texto(responsaveis)}
+        ${typeof veComissao === 'function' && veComissao() ? celulaComissaoOrc(id) : ''}
         <td class="fin-valor">${total_bruto ? dinheiro(total_bruto) : ''}</td>
         <td class="orc-col-dif-tipo">${dif.tipo}</td>
         <td class="fin-valor">${dif.valor}</td>
@@ -860,6 +868,9 @@ async function baixarExcelOrcamentos() {
             linhas = await buscarTodosOrcamentosFiltro(filtrosTabelaOrcamentos(ctrl), ordenar)
         }
         if (!ordenar) linhas.sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+        // Comissionado só para quem tem a chave (js/comissoes_orcamento.js).
+        const comComissao = typeof veComissao === 'function' && veComissao()
+        const comissoes = comComissao ? await consultarComissoes(linhas.map(o => o.id)) : null
 
         const filtros = ctrl && typeof descreverFiltrosFin === 'function'
             ? descreverFiltrosFin(ctrl).replace('nenhum (todas as faturas)', 'nenhum (todos os orçamentos)')
@@ -888,6 +899,7 @@ async function baixarExcelOrcamentos() {
                 { titulo: 'Última alteração', largura: 13, tipo: 'data', valor: o => o.timestamp ? new Date(Number(o.timestamp)) : '' },
                 { titulo: 'Usuário', largura: 16, valor: o => o.usuario || '' },
                 { titulo: 'Responsáveis', largura: 26, valor: o => lista(o.dados_orcam?.executor) },
+                ...(comComissao ? [{ titulo: 'Comissionado', largura: 22, valor: o => nomesComissao(comissoes.get(String(o.id)) || []) }] : []),
                 { titulo: 'Vinculados', largura: 20, valor: o => lista(o.vinculados) },
                 { titulo: 'Valor original', largura: 15, tipo: 'moeda', soma: true, valor: o => num(o.total_bruto) },
                 { titulo: 'Desc. / Acrés.', largura: 12, centro: true, valor: o => Number(o.diferenca) < 0 ? 'Desconto' : Number(o.diferenca) > 0 ? 'Acréscimo' : '' },

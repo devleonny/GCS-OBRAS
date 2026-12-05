@@ -769,6 +769,9 @@
 }
 .orc-sem-status,
 .orc-tag-incluir { color: #8a968f; font-size: 11px; white-space: nowrap; }
+/* Comissionado (js/comissoes_orcamento.js): só aparece para quem tem a chave na Central de Acessos. */
+.orc-tela .tabela td.orc-col-comissao { max-width: 200px; }
+.orc-comissao-chip { display: inline-block; padding: 1px 7px; border-radius: 9px; background: #fff4d6; color: #7a5600; border: 1px solid #ecd28c; font-size: 11px; white-space: nowrap; }
 .orc-tela .tabela td .etiqueta-revisao { flex: none; padding: 0 5px; font-size: 10px; line-height: 16px; }
 
 /* Desconto / acréscimo sobre o valor original. */
